@@ -40,6 +40,12 @@ def legacy_broker_simulation(request, monkeypatch, tmp_path):
     disable_socket(allow_unix_socket=True)
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     modules = {
+        "test_advisory.py": ("src.live.order_guard", "src.live.sdk_order_gate"),
+        "test_enforcement_l6.py": ("src.live.order_guard",),
+        "test_killswitch_blocks_orders.py": ("src.live.order_guard",),
+        "test_longbridge_runtime.py": ("src.api.live_routes",),
+        "test_security_auth_api.py": ("src.api.live_routes",),
+
         "test_alpaca_tap_routing.py": ("src.trading.connectors.alpaca.sdk", "src.live.sdk_order_gate"),
         "test_api_live_runtime.py": ("src.api.live_routes",),
         "test_mandate_enforcement.py": ("src.live.order_guard",),

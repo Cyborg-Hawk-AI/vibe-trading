@@ -100,6 +100,7 @@ def _write_mandate(live_runtime: Path) -> None:
     (broker / "mandate.json").write_text(json.dumps(payload), encoding="utf-8")
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_halt_blocks_order_no_remote_call(live_runtime: Path) -> None:
     _write_mandate(live_runtime)
     trip_halt(by="file", reason="test halt")  # global sentinel

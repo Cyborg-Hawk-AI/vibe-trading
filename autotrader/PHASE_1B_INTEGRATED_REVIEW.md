@@ -85,3 +85,11 @@ installed SDK's constructor signature and preserve discovery retry assertions.
 The Futu baseline case controls the gateway-down probe and verifies the public
 status envelope. These corrections are limited to tests. The broad regression
 comparison records remaining failures.
+
+The first broad comparison exposed additional legacy assertions for advisory,
+quantity quoting, HALT, connector runner capability and loopback authentication.
+Their simulated checks use the same explicit fixture. The standalone
+diagnostic CLI now tests that nonfinite kernel results become incomplete
+diagnostic records inside strict JSON. The native production-lock coverage
+continues to run with the real lock installed. No production routing code was
+altered by regression reconciliation.
