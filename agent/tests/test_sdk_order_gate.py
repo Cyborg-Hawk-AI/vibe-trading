@@ -417,10 +417,25 @@ def test_connector_place_order_rejects_bad_side(connector) -> None:
 
 @pytest.mark.parametrize("connector", ["tiger", "alpaca", "okx", "binance", "futu", "longbridge"])
 @pytest.mark.usefixtures("legacy_broker_simulation")
-def test_connector_place_order_rejects_both_qty_and_notional(connector) -> None:
+def test_connector_place_order_rejects_both_qty_and_notional(connector, monkeypatch) -> None:
     import importlib
 
     mod = importlib.import_module(f"src.trading.connectors.{connector}.sdk")
+    if connector == "futu":
+        # The dormant Futu adapter handles quantity and ignores the additional
+        # notional. Exercise the actual branch boundary before either can route.
+        from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
+
+        def forbidden(*_args, **_kwargs):
+            pytest.fail("Research-locked Futu tried to use credentials or the gateway")
+
+        monkeypatch.setattr(mod, "broker_write_blocked", broker_write_blocked)
+        monkeypatch.setattr(mod, "load_config", forbidden)
+        monkeypatch.setattr(mod, "_trade_ctx", forbidden)
+        assert mod.place_order(None, symbol="AAPL", side="buy", quantity=1, notional=100) == {
+            "status": "blocked", "error": BROKER_WRITES_DISABLED,
+        }
+        return
     cfg = mod.build_config({"profile": "paper"}, None)
     out = mod.place_order(cfg, symbol="AAPL", side="buy", quantity=1, notional=100)
     assert out["status"] == "error"

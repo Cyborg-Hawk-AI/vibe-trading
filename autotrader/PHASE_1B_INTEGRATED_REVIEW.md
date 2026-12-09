@@ -93,3 +93,10 @@ diagnostic CLI now tests that nonfinite kernel results become incomplete
 diagnostic records inside strict JSON. The native production-lock coverage
 continues to run with the real lock installed. No production routing code was
 altered by regression reconciliation.
+
+The broader socket-denied suite also exposed a misleading Futu dual-size
+fixture. Dormant Futu behavior ignores notional when quantity is present, so
+a generic error from a blocked gateway did not test size rejection. That case
+now asserts the native research refusal with credential and gateway traps.
+Other connectors retain their explicit downstream size-validation assertions.
+The Futu dormant dual-size semantics remain a Phase 9 review item.
