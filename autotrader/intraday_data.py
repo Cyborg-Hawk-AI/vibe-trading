@@ -35,6 +35,8 @@ from autotrader.universe import CRYPTO_TOP, PENNY_LIQUID, US_LIQUID
 
 ensure_agent_path()
 
+from backtest.research_access import read_unprotected_parquet, require_unprotected_range  # noqa: E402
+
 logger = logging.getLogger("autotrader.intraday")
 
 SNAPSHOT_BASE = "daytrade"
@@ -57,10 +59,12 @@ def _merge_save(snap: Path, code: str, frame: pd.DataFrame) -> int:
     path = snap / f"{code.replace('/', '_')}.parquet"
     if path.exists():
         try:
-            old = pd.read_parquet(path)
+            old = read_unprotected_parquet(path)
             frame = pd.concat([old, frame])
-        except Exception:  # noqa: BLE001 — a corrupt frame gets rebuilt
-            logger.warning("unreadable frame %s; rewriting", path.name)
+        except PermissionError:
+            raise
+        except (ValueError, OSError) as exc:
+            raise RuntimeError(f"Cannot safely merge snapshot {path.name}") from exc
     frame = frame[~frame.index.duplicated(keep="last")].sort_index()
     frame.to_parquet(path)
     return len(frame)
@@ -87,6 +91,11 @@ def backfill_equities(
     period: str = "60d",
     chunk: int = 40,
 ) -> dict[str, int]:
+    if not period.endswith("d") or not period[:-1].isdigit():
+        raise ValueError("Equity research backfill requires a day-count period")
+    end = pd.Timestamp.now(tz="America/New_York").date() + pd.Timedelta(days=1)
+    start = end - pd.Timedelta(days=int(period[:-1]))
+    require_unprotected_range(str(start), str(end))
     import yfinance as yf
 
     codes = codes or (US_LIQUID + PENNY_LIQUID)
@@ -99,7 +108,7 @@ def backfill_equities(
             tickers = [_yf_symbol(c) for c in batch]
             try:
                 df = yf.download(
-                    tickers=" ".join(tickers), period=period, interval=interval,
+                    tickers=" ".join(tickers), start=str(start), end=str(end), interval=interval,
                     group_by="ticker", threads=True, progress=False,
                     prepost=False, auto_adjust=False,
                 )
@@ -149,6 +158,7 @@ def _okx_history(inst_id: str, start_ts: int, end_ts: int, bar: str) -> pd.DataF
     import requests
 
     rows: list = []
+    require_unprotected_range(pd.Timestamp(start_ts, unit="ms"), pd.Timestamp(end_ts, unit="ms"))
     after = str(end_ts)
     for _ in range(400):  # 400 * 100 rows covers 60d of 5m with margin
         try:
@@ -250,9 +260,13 @@ def ingest_live_tape(
             if code is None:
                 continue
             try:
-                bars = pd.read_parquet(path)
-            except Exception:  # noqa: BLE001
-                continue
+                bars = read_unprotected_parquet(
+                    path, session_timezone="UTC" if code.endswith("-USDT") else "America/New_York",
+                )
+            except PermissionError:
+                raise
+            except (ValueError, OSError) as exc:
+                raise RuntimeError(f"Cannot safely ingest tape {path.name}") from exc
             if bars.empty or "close" not in bars.columns:
                 continue
             idx = pd.DatetimeIndex(bars.index)

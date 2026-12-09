@@ -56,6 +56,11 @@ _BROKER_CURATED_MAPS = {
 }
 
 
+def is_curated_broker_read(broker: str, tool: str) -> bool:
+    """Allow only curated reads through the research broker dispatch boundary."""
+    return _BROKER_CURATED_MAPS.get(broker, {}).get(tool) == ToolClass.READ
+
+
 def is_live_broker(server_name: str, url: str = "") -> bool:
     """Return whether an MCP server denotes a live-trading broker.
 

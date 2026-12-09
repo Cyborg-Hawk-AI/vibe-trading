@@ -444,7 +444,7 @@ def place_order(
         exchange_segment: NSE_EQ, NSE_FNO, BSE_EQ, etc.
         product_type: INTRADAY, CNC (delivery), MARGIN.
     """
-    cfg = config or load_config()
+    cfg = config or DhanConfig()
 
     # ---- HARD GUARD: structurally paper-only (must run before anything) ----
     if not cfg.is_paper:
@@ -503,7 +503,7 @@ def cancel_order(
     Like :func:`place_order`, the first check refuses any non-paper config —
     this connector never reaches a live order, so it never cancels one.
     """
-    cfg = config or load_config()
+    cfg = config or DhanConfig()
 
     # ---- HARD GUARD: structurally paper-only (must run before anything) ----
     if not cfg.is_paper:

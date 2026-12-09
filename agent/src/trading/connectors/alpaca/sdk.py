@@ -21,6 +21,8 @@ authoritative discriminator.
 
 from __future__ import annotations
 
+from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
+
 import hashlib
 import json
 import os
@@ -461,6 +463,9 @@ def place_order(
         submission failure ``{"status": "error", "error": <message>}`` — this
         function fails closed and never raises for caller-controlled mistakes.
     """
+    if broker_write_blocked():
+        return {"status": "blocked", "error": BROKER_WRITES_DISABLED}
+
     cfg = config or load_config()
 
     clean_symbol = str(symbol or "").strip().upper()
@@ -683,6 +688,9 @@ def cancel_order(
         "is_paper", "cancelled"}``. On invalid input or cancel failure
         ``{"status": "error", "error": <message>}`` — fails closed, never raises.
     """
+    if broker_write_blocked():
+        return {"status": "blocked", "error": BROKER_WRITES_DISABLED}
+
     cfg = config or load_config()
 
     clean_id = str(order_id or "").strip()

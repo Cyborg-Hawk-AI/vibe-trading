@@ -1,15 +1,4 @@
-"""Shadow paper-trading gate: the mandatory bridge between backtest and live.
-
-A hard-gate finalist is re-run on the most RECENT ``paper.lookback_days`` of
-market data — a window the evolutionary search never optimized against (the
-search snapshot is frozen; this fetches fresh bars). Same engine, same
-friction, no real orders. The candidate is "live-eligible" only if this
-recent shadow run clears ``PaperConfig`` (net return, drawdown, minimum
-activity).
-
-Verdicts are persisted to ``autotrader/state/paper/<gid>.json``;
-``live_connector`` refuses to arm without a passing record here.
-"""
+"""Shadow paper evaluation with diagnostic verdicts."""
 
 from __future__ import annotations
 
@@ -27,6 +16,8 @@ from autotrader.config import PipelineConfig
 from autotrader.data import load_snapshot, prefetch, snapshot_for_interval
 from autotrader.simulator import genome_interval, simulate_genome, warmup_bars
 from autotrader.strategy_space import genome_id
+
+from backtest.research_access import require_unprotected_range  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +70,7 @@ def load_paper_data_map(
     start = end - dt.timedelta(days=cfg.paper.lookback_days + pad_days)
     interval = genome_interval(genome, tuple(cfg.data.intervals))
     window = [str(start), str(end)]
+    require_unprotected_range(*window)
 
     # Preferred: long frozen daemon history, sliced to recent bars.
     daemon_snap = snapshot_for_interval(DAEMON_SNAPSHOT, interval)
@@ -188,9 +180,5 @@ def paper_verdict(gid: str) -> dict[str, Any] | None:
 
 
 def is_live_eligible(gid: str, max_age_days: float = 14.0) -> bool:
-    """True only for a PASSING paper record fresh enough to still mean something."""
-    record = paper_verdict(gid)
-    if not record or not record.get("passed"):
-        return False
-    age_days = (time.time() - float(record.get("ts", 0))) / 86400.0
-    return age_days <= max_age_days
+    """Paper verdicts confer no live eligibility in the research build."""
+    return False

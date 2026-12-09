@@ -353,34 +353,32 @@ class Registry:
         return [r for r in self.leaderboard(sleeve, limit=1000) if r["gate_passed"]]
 
     def export_json(self, path: str | Path) -> None:
-        """Dump leaderboards + generation history for the S3 artifact sync."""
+        """Share only Phase 1 training rankings and generation summaries."""
+        fields = (
+            "trial_id", "experiment_id", "generation", "gid", "sleeve", "interval",
+            "partition", "genome", "fitness", "train_pass_rate", "train_mean_window_ret",
+            "train_sharpe",
+        )
+        training = {
+            sleeve: [
+                {key: trial[key] for key in fields if key in trial}
+                for trial in self.research_leaderboard(sleeve, 20)
+            ]
+            for sleeve in ("equities", "equities_penny", "crypto")
+        }
+        generations = self._conn.execute(
+            """SELECT e.sleeve, g.experiment_id, g.generation, g.best_gid
+               FROM research_generations g JOIN research_experiments e ON e.id = g.experiment_id
+               WHERE e.partition = 'train'
+               ORDER BY e.sleeve, g.experiment_id, g.generation"""
+        )
         out = {
             "exported_at": time.time(),
-            "leaderboards": {s: self.leaderboard(s, 20) for s in ("equities", "crypto")},
-            "training_leaderboards": {
-                s: self.research_leaderboard(s, 20)
-                for s in ("equities", "equities_penny", "crypto")
-            },
-            "validation_leaderboards": {
-                s: self.validation_leaderboard(s, 20)
-                for s in ("equities", "equities_penny", "crypto")
-            },
-            "generations": [],
+            "leaderboards": training,
+            "training_leaderboards": training,
+            "generations": [
+                {"sleeve": sleeve, "experiment_id": experiment_id, "generation": gen, "best_gid": gid}
+                for sleeve, experiment_id, gen, gid in generations
+            ],
         }
-        cur = self._conn.execute(
-            "SELECT sleeve, generation, best_gid, best_fitness_json,"
-            " failure_counts_json, llm_memo FROM generations"
-            " ORDER BY sleeve, generation"
-        )
-        for sleeve, gen, gid, fit, fails, memo in cur.fetchall():
-            out["generations"].append(
-                {
-                    "sleeve": sleeve,
-                    "generation": gen,
-                    "best_gid": gid,
-                    "best_fitness": json.loads(fit or "[]"),
-                    "failure_counts": json.loads(fails or "{}"),
-                    "llm_memo": memo,
-                }
-            )
-        Path(path).write_text(json.dumps(out, indent=2), encoding="utf-8")
+        Path(path).write_text(json.dumps(out, indent=2, allow_nan=False), encoding="utf-8")

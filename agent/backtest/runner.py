@@ -1106,6 +1106,8 @@ def _fetch_auto(codes: List[str], config: dict, interval: str = "1D") -> dict:
             loader = LoaderCls()
 
         src_name = getattr(loader, "name", "unknown")
+        if src_name == "local" and config.get("_research_bounded_fetch"):
+            raise PermissionError("Strict research fetch requires a bounded provider or vetted snapshot")
         normalized_codes = _normalize_codes(market_codes, src_name)
         result_codes = normalized_codes
         fields = config.get("extra_fields") if src_name == "tushare" else None
@@ -1115,6 +1117,8 @@ def _fetch_auto(codes: List[str], config: dict, interval: str = "1D") -> dict:
         if not result:
             for fb_name in FALLBACK_CHAINS.get(market, []):
                 if fb_name == src_name or fb_name not in LOADER_REGISTRY:
+                    continue
+                if fb_name == "local" and config.get("_research_bounded_fetch"):
                     continue
                 fb_loader = LOADER_REGISTRY[fb_name]()
                 if not fb_loader.is_available():
@@ -1148,10 +1152,24 @@ def fetch_data_map(
         Data and effective routing metadata. The input config is not mutated.
     """
     config = copy.deepcopy(config)
+    bounds = None
+    if strict_dates:
+        from datetime import date, timedelta
+
+        from backtest.research_access import require_unprotected_range
+
+        bounds = (config["start_date"], config["end_date"])
+        require_unprotected_range(*bounds)
+        # The provider loaders accept inclusive calendar dates.
+        config["end_date"] = (date.fromisoformat(bounds[1]) - timedelta(days=1)).isoformat()
+        config["_research_bounded_fetch"] = True
+
     source = str(config.get("source") or "tushare")
     codes = list(config.get("codes") or [])
     interval = str(config.get("interval") or "1D")
 
+    if strict_dates and source == "local":
+        raise PermissionError("Strict research fetch requires a bounded provider or vetted snapshot")
     if source == "auto":
         data_map = _fetch_auto(codes, config, interval)
         loader: Any = _AutoLoader(data_map)
@@ -1179,6 +1197,8 @@ def fetch_data_map(
             for fallback_source in FALLBACK_CHAINS.get(market, []):
                 if fallback_source == source or fallback_source not in LOADER_REGISTRY:
                     continue
+                if strict_dates and fallback_source == "local":
+                    continue
                 fallback_loader = LOADER_REGISTRY[fallback_source]()
                 if not fallback_loader.is_available():
                     continue
@@ -1196,12 +1216,8 @@ def fetch_data_map(
                     loader = fallback_loader
                     break
 
-    if strict_dates:
-        data_map = _restrict_data_map(
-            data_map,
-            config["start_date"],
-            config["end_date"],
-        )
+    if bounds is not None:
+        data_map = _restrict_data_map(data_map, *bounds)
 
         if not data_map:
             raise ValueError(

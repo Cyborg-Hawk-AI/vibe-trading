@@ -41,6 +41,8 @@ from autotrader.strategy_space import genome_id, render_signal_engine
 
 ensure_agent_path()
 
+from backtest.research_access import PROTECTED_DATA_DISABLED, require_unprotected_range  # noqa: E402
+
 logger = logging.getLogger(__name__)
 
 SLEEVES = ("equities", "crypto", "equities_penny")
@@ -382,14 +384,16 @@ def simulate_genome(
     cfg.validate()
     if interval not in _BARS_PER_DAY or sleeve not in SLEEVES:
         raise ValueError("Unsupported simulation interval or sleeve")
-    if advanced_validation and partition != "validation":
-        raise ValueError("Advanced validation requires the validation partition")
+    if advanced_validation or partition in {"validation", "holdout"}:
+        raise PermissionError(PROTECTED_DATA_DISABLED)
     if partition == "paper" and paper_window is not None:
         bounds = paper_window
     elif paper_window is None:
         bounds = cfg.data.partition_bounds(partition)
     else:
         raise ValueError("Explicit dates are only accepted for paper replay")
+
+    require_unprotected_range(*bounds)
 
     gid = genome_id(genome)
     result = SimulationResult(

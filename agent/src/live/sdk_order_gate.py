@@ -23,6 +23,8 @@ returned payload carries the redacted record under ``live_action``.
 
 from __future__ import annotations
 
+from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
+
 import logging
 from datetime import datetime, timezone
 from typing import Any
@@ -83,6 +85,9 @@ def execute_live_order(
         ``live_action`` record attached). Otherwise a refusal envelope
         ``{"status":"blocked","decision",...}``.
     """
+    if broker_write_blocked():
+        return _deny(broker, session_id, BROKER_WRITES_DISABLED, ["research_lock"], None, intent=None)
+
     broker = (broker or "").strip().lower()
 
     mandate = load_mandate(broker)

@@ -14,7 +14,8 @@ def test_evolve_sleeve_end_to_end(data_map, tmp_path, monkeypatch):
     monkeypatch.setattr("autotrader.bootstrap.STATE_ROOT", tmp_path / "state")
     monkeypatch.setattr("autotrader.bootstrap.RUNS_ROOT", tmp_path / "runs")
     # Fixture symbols must be members of the configured universe slice.
-    write_frames(dict(data_map), snapshot="pytest_smoke")
+    training = {code: frame.loc[frame.index < "2025-09-01"] for code, frame in data_map.items()}
+    write_frames(training, snapshot="pytest_smoke")
     loaded = load_snapshot("pytest_smoke", list(data_map))
     assert set(loaded) == set(data_map)
 

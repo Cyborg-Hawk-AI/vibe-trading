@@ -35,6 +35,8 @@ broker. See the live-trading SPEC §7.5.
 
 from __future__ import annotations
 
+from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
+
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -47,8 +49,8 @@ from src.live.mandate.store import load_mandate
 from src.live.runtime.flatten import flatten_and_cancel
 from src.live.runtime.jobstore import JobStore
 from src.live.runtime.liveness import write_heartbeat
-from src.live.runtime.scheduler import Job, Scheduler
-from src.live.runtime.triggers import Trigger, due_now
+from src.live.runtime.scheduler import Job
+from src.live.runtime.triggers import Trigger
 
 logger = logging.getLogger(__name__)
 
@@ -422,6 +424,9 @@ class LiveRunner:
         Returns:
             A JSON-serializable tick result (see :meth:`TickResult.to_dict`).
         """
+        if broker_write_blocked():
+            return {"broker": self.broker, "status": "blocked", "error": BROKER_WRITES_DISABLED}
+
         now = self._clock()
         self._write_heartbeat(now)
 
@@ -696,6 +701,9 @@ class LiveRunner:
         Raises:
             RuntimeError: If no scheduler was injected.
         """
+        if broker_write_blocked():
+            raise RuntimeError(BROKER_WRITES_DISABLED)
+
         if self._scheduler is None:
             raise RuntimeError("run_loop requires an injected scheduler")
 

@@ -9,10 +9,9 @@ import pytest
 
 from autotrader import optimize_loop
 from autotrader.config import PipelineConfig
-from autotrader.data import describe_snapshot, load_snapshot, write_frames
+from autotrader.data import load_snapshot, write_frames
 from autotrader.registry import Registry
 from autotrader.simulator import (
-    VALIDATION_METHODS,
     SimulationResult,
     rerun_with_validation,
     simulate_genome,
@@ -37,11 +36,16 @@ def test_partition_boundaries_are_exclusive_on_snapshot_ingestion(data_map, time
         tz=timezone,
     )
     frame = frame.assign(open=frame.close, high=frame.close, low=frame.close)
-    write_frames({"AAPL.US": frame}, snapshot="boundaries")
     cfg = PipelineConfig()
-    for position, partition in enumerate(("train", "validation", "holdout")):
-        loaded = load_snapshot("boundaries", bounds=cfg.data.partition_bounds(partition))
-        pd.testing.assert_index_equal(loaded["AAPL.US"].index, frame.index[[position]])
+    write_frames({"AAPL.US": frame.iloc[[0]]}, snapshot="boundaries")
+    loaded = load_snapshot("boundaries", bounds=cfg.data.partition_bounds("train"))
+    pd.testing.assert_index_equal(loaded["AAPL.US"].index, frame.index[[0]])
+    write_frames({"AAPL.US": frame.iloc[[3]]}, snapshot="after-protection")
+    allowed = load_snapshot("after-protection", bounds=("2026-07-01", "2026-07-02"))
+    pd.testing.assert_index_equal(allowed["AAPL.US"].index, frame.index[[3]])
+    for partition in ("validation", "holdout"):
+        with pytest.raises(PermissionError, match="Protected validation"):
+            load_snapshot("boundaries", bounds=cfg.data.partition_bounds(partition))
 
 
 @pytest.mark.parametrize("overrides", [
@@ -96,20 +100,18 @@ def liquid_genome():
 
 @pytest.mark.parametrize("partition", ["train", "validation", "holdout"])
 def test_simulation_ranges_and_training_fitness(partition, data_map):
-    result = simulate_genome(
-        liquid_genome(), data_map, PipelineConfig(), "equities",
-        partition=partition, interval="1D", keep_run_dir=True,
-    )
+    args = (liquid_genome(), data_map, PipelineConfig(), "equities")
+    if partition != "train":
+        with pytest.raises(PermissionError, match="Protected validation"):
+            simulate_genome(*args, partition=partition, interval="1D")
+        return
+    result = simulate_genome(*args, partition=partition, interval="1D", keep_run_dir=True)
     assert result.ok, result.error
     start, end = PipelineConfig().data.partition_bounds(partition)
     curve = pd.read_csv(Path(result.run_dir) / "artifacts/equity.csv", index_col=0)
     assert start <= curve.index.min() <= curve.index.max() < end
     assert all(window.is_oos == (partition != "train") for window in result.windows)
-    if partition != "train":
-        assert result.fitness() == (-1, -1, -1)
-        assert result.train_sharpe is None
-    if partition != "validation":
-        assert not result.gate_passed
+    assert not result.gate_passed
 
 
 def test_missing_and_insufficient_observations(data_map):
@@ -117,7 +119,7 @@ def test_missing_and_insufficient_observations(data_map):
     cfg.data.equity_universe_size = 2
     later = {code: df.loc["2025-09-01":] for code, df in data_map.items()}
     write_frames(later, snapshot="later-only")
-    with pytest.raises(ValueError, match="No market data available in the training partition"):
+    with pytest.raises(PermissionError, match="Protected validation"):
         optimize_loop._load_interval_snapshots("later-only", list(data_map), cfg)
     short = {code: df.iloc[:20] for code, df in data_map.items()}
     result = simulate_genome(liquid_genome(), short, cfg, "equities",
@@ -205,40 +207,21 @@ def test_advanced_validation_fails_closed(monkeypatch, advanced):
     assert calls[0]["advanced_validation"] is True
 
 
-def test_frozen_validation_uses_supplied_snapshot_and_keeps_history(data_map, tmp_path):
+def test_frozen_candidate_stays_auditable_during_validation_lock(tmp_path):
     registry = Registry(tmp_path / "registry.db")
-    cfg = PipelineConfig()
-    genome = liquid_genome()
-    train = simulate_genome(genome, data_map, cfg, "equities", partition="train", interval="1D")
-    assert train.ok
-    config = {name: cfg.to_dict()[name] for name in ("data", "gate", "friction", "capital")}
-    exp = registry.start_experiment("equities", "train", {
-        "config": config, "dataset": {"1D": describe_snapshot(data_map)},
-    })
-    registry.record_trial(exp, 0, train.to_dict(), "seed")
-    registry.record_trial(exp, 1, train.to_dict(), "elite")
+    exp = registry.start_experiment("equities", "train", {})
+    result = SimulationResult({}, "fixture", "equities", True)
+    registry.record_trial(exp, 0, result.to_dict(), "seed")
+    registry.record_trial(exp, 1, result.to_dict(), "elite")
     board = registry.research_leaderboard("equities")
     assert len(board) == 2 and board[0]["trial_id"] != board[1]["trial_id"]
     candidate = registry.freeze_candidate(board[0]["trial_id"])
     assert candidate == registry.freeze_candidate(board[0]["trial_id"])
-
-    with pytest.raises(RuntimeError, match="Missing validation observations"):
-        validate_candidate(registry, candidate, "missing")
-    assert registry.validation_leaderboard("equities") == []
-    validation = {}
-    for code, source in data_map.items():
-        frame = source.loc["2025-09-01":"2026-01-31"].copy()
-        close = 100 + np.arange(len(frame)) * 0.1 + np.sin(np.arange(len(frame)) / 4)
-        validation[code] = frame.assign(open=close, high=close * 1.01, low=close * 0.99, close=close)
-    write_frames(validation, snapshot="validation")
-    output = validate_candidate(registry, candidate, "validation")
-    assert output["metrics"]["genome"] == train.genome
-    assert set(output["metrics"]["validation"]) == set(VALIDATION_METHODS)
-    assert output["metrics"]["partition"] == "validation"
-    assert output["metrics"]["fitness"] == [-1.0, -1.0, -1.0]
-    assert len(registry.validation_leaderboard("equities")) == 1
+    with pytest.raises(PermissionError, match="Protected validation"):
+        validate_candidate(registry, candidate, "access-denied")
+    assert registry.frozen_candidate(candidate)[0]["gid"] == "fixture"
     assert registry.research_leaderboard("equities") == board
-    assert registry.gate_passers("equities") == []
+    assert registry.validation_leaderboard("equities") == []
     registry.close()
 
 
@@ -254,16 +237,20 @@ def test_research_prefetch_requests_only_training_dates(monkeypatch):
 def test_ingestion_discards_provider_rows_past_exclusive_end(data_map, monkeypatch):
     from backtest import runner
 
-    monkeypatch.setattr(runner, "_fetch_auto", lambda *args: data_map)
+    def provider_bars(codes, config, interval):
+        assert config["end_date"] == "2025-08-31"  # Provider dates are inclusive.
+        return data_map
+
+    monkeypatch.setattr(runner, "_fetch_auto", provider_bars)
     result = runner.fetch_data_map(
-        {"source": "auto", "codes": list(data_map), "start_date": "2025-09-01",
-         "end_date": "2026-02-01", "interval": "1D"},
+        {"source": "auto", "codes": list(data_map), "start_date": "2024-07-01",
+         "end_date": "2025-09-01", "interval": "1D"},
         strict_dates=True,
     )
     assert set(result.codes) == set(data_map)
     for frame in result.data_map.values():
-        assert frame.index.min() >= pd.Timestamp("2025-09-01")
-        assert frame.index.max() < pd.Timestamp("2026-02-01")
+        assert frame.index.min() >= pd.Timestamp("2024-07-01")
+        assert frame.index.max() < pd.Timestamp("2025-09-01")
 
 
 def test_checkin_payload_excludes_validation_and_legacy_rows():

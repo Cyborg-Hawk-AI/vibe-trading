@@ -27,6 +27,8 @@ logger = logging.getLogger(__name__)
 
 ensure_agent_path()
 
+from backtest.research_access import read_unprotected_parquet, require_unprotected_range  # noqa: E402
+
 
 def snapshot_dir(name: str) -> Path:
     d = state_dir() / "data" / name
@@ -59,6 +61,7 @@ def prefetch(
     Returns a summary ``{"fetched": n, "skipped_short": n, "failed": n}``.
     Already-persisted symbols are not refetched.
     """
+    require_unprotected_range(start_date, end_date)
     from backtest.runner import fetch_data_map
 
     snap = snapshot_dir(snapshot)
@@ -135,7 +138,9 @@ def load_snapshot(
     *,
     bounds: tuple[str, str] | None = None,
 ) -> Dict[str, pd.DataFrame]:
-    """Load persisted frames. Missing symbols are silently omitted."""
+    """Load persisted frames whose footer proves that the rows are unprotected."""
+    if bounds is not None:
+        require_unprotected_range(*bounds)
     snap = snapshot_dir(snapshot)
     out: Dict[str, pd.DataFrame] = {}
     # Infer interval from snapshot name (daemon__1H → 1H; bare → 1D).
@@ -150,7 +155,7 @@ def load_snapshot(
         code = path.stem
         if want is not None and code not in want:
             continue
-        frame = pd.read_parquet(path)
+        frame = read_unprotected_parquet(path)
         out[code] = _normalize_daily_index(frame, interval)
     if bounds is not None:
         out = restrict_snapshot(out, bounds)
@@ -163,6 +168,7 @@ def restrict_snapshot(
     """Apply the same ordered OHLCV input rules at ingestion and simulation."""
     from backtest.runner import _restrict_data_map, _sanitize_data_map
 
+    require_unprotected_range(*bounds)
     restricted = _sanitize_data_map(_restrict_data_map(data_map, *bounds))
     out = {}
     for code, frame in restricted.items():

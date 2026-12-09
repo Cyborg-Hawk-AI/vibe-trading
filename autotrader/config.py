@@ -220,11 +220,7 @@ class PaperConfig:
 
 @dataclass
 class LiveConfig:
-    """Live execution interlocks. Everything defaults to OFF/paper.
-
-    ``AUTOTRADER_LIVE_ENABLE=1`` must be set explicitly in the environment to
-    arm live order routing — a config file alone can never do it.
-    """
+    """Legacy routing configuration retained for compatibility. Orders are disabled."""
 
     max_order_notional_usd: float = 50.0   # per-order cap
     max_daily_loss_usd: float = 20.0       # kill switch for the day

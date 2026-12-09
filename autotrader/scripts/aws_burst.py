@@ -19,11 +19,8 @@ import argparse
 import base64
 import json
 import logging
-import sqlite3
-import subprocess
 import sys
 import tarfile
-import tempfile
 import time
 from pathlib import Path
 
@@ -73,24 +70,7 @@ def _build_code_tarball(dest: Path) -> Path:
 
 
 def push() -> None:
-    s3 = _session().client("s3")
-    with tempfile.TemporaryDirectory() as tmp:
-        tar_path = _build_code_tarball(Path(tmp))
-        size_mb = tar_path.stat().st_size / 1e6
-        logger.info("code tarball: %.1f MB", size_mb)
-        s3.upload_file(str(tar_path), BUCKET, "code/vibe-code.tar.gz")
-    logger.info("code uploaded; syncing data snapshots (incremental)")
-    for interval in ("5m", "15m"):
-        local = STATE / "data" / f"daytrade__{interval}"
-        if local.exists():
-            subprocess.run(
-                ["aws", "s3", "sync", str(local), f"s3://{BUCKET}/data/daytrade__{interval}"],
-                check=True,
-            )
-    seed = STATE / "daytrade_gate_passers_seed.json"
-    if seed.exists():
-        s3.upload_file(str(seed), BUCKET, "state/daytrade_gate_passers_seed.json")
-    logger.info("push complete")
+    raise PermissionError("Bulk research snapshot upload is suspended pending dataset governance.")
 
 
 # ---------------------------------------------------------------------------
@@ -107,14 +87,13 @@ aws s3 cp s3://{BUCKET}/code/vibe-code.tar.gz . && tar xzf vibe-code.tar.gz
 mkdir -p autotrader/state/data
 aws s3 sync s3://{BUCKET}/data/daytrade__5m autotrader/state/data/daytrade__5m
 aws s3 sync s3://{BUCKET}/data/daytrade__15m autotrader/state/data/daytrade__15m
-aws s3 cp s3://{BUCKET}/state/daytrade_gate_passers_seed.json autotrader/state/ || true
 python3.11 -m venv .venv
 .venv/bin/pip install -q numpy pandas scipy pyarrow scikit-learn pydantic pyyaml requests httpx tenacity boto3 defusedxml yfinance
 RUN_ID=$(date +%Y%m%d-%H%M%S)
 echo "burst run $RUN_ID starting"
 timeout 6h .venv/bin/python -m autotrader.scripts.ga_burst_runner \\
     --population {population} --generations {generations} --workers {workers}
-for f in daytrade_registry.db daytrade_registry_export.json burst_summary.json; do
+for f in daytrade_registry_export.json burst_summary.json; do
   aws s3 cp autotrader/state/$f s3://{BUCKET}/runs/$RUN_ID/$f || true
 done
 echo "burst run $RUN_ID uploaded; terminating"
@@ -137,8 +116,14 @@ def _budget_spend_pct() -> float | None:
         return None
 
 
+def _burst_launch_disabled() -> bool:
+    return True
+
+
 def launch(instance_type: str, population: int, generations: int,
            workers: int, max_budget_pct: float) -> str:
+    if _burst_launch_disabled():
+        raise PermissionError("Remote research execution is suspended pending dataset governance.")
     pct = _budget_spend_pct()
     if pct is not None and pct >= max_budget_pct:
         raise SystemExit(
@@ -204,35 +189,7 @@ def _latest_run_prefix() -> str | None:
 
 
 def merge(run_prefix: str | None = None) -> dict:
-    s3 = _session().client("s3")
-    prefix = run_prefix or _latest_run_prefix()
-    if not prefix:
-        logger.warning("no burst runs found in s3://%s/runs/", BUCKET)
-        return {"merged": 0}
-    with tempfile.TemporaryDirectory() as tmp:
-        remote_db = Path(tmp) / "remote_registry.db"
-        s3.download_file(BUCKET, f"{prefix}daytrade_registry.db", str(remote_db))
-        for name in ("burst_summary.json", "daytrade_registry_export.json"):
-            try:
-                s3.download_file(BUCKET, f"{prefix}{name}", str(STATE / f"burst_{name}"))
-            except Exception:  # noqa: BLE001
-                pass
-        local_db = STATE / "daytrade_registry.db"
-        conn = sqlite3.connect(local_db)
-        counts: dict[str, int] = {}
-        try:
-            conn.execute("ATTACH DATABASE ? AS remote", (str(remote_db),))
-            for table in ("strategies", "results"):
-                before = conn.total_changes
-                conn.execute(
-                    f"INSERT OR IGNORE INTO {table} SELECT * FROM remote.{table}"
-                )
-                counts[table] = conn.total_changes - before
-            conn.commit()
-        finally:
-            conn.close()
-    logger.info("merged from %s: %s", prefix, counts)
-    return {"run": prefix, "merged": counts}
+    raise PermissionError("Raw registry import requires a restricted audit workflow.")
 
 
 def main() -> int:
