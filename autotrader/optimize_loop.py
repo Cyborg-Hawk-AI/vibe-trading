@@ -83,16 +83,36 @@ def _init_worker(snapshot: str, codes: list[str], cfg_dict: dict[str, Any], slee
 
 
 def _load_interval_snapshots(
-    snapshot: str, codes: list[str], cfg: PipelineConfig
+    snapshot: str,
+    codes: list[str],
+    cfg: PipelineConfig,
 ) -> dict[str, dict[str, Any]]:
-    """interval -> data_map for every configured interval with data on disk."""
-    maps: dict[str, dict[str, Any]] = {}
-    for interval in cfg.data.intervals:
-        dm = load_snapshot(snapshot_for_interval(snapshot, interval), codes)
-        if dm:
-            maps[interval] = dm
-    return maps
+    """Load training-only snapshots for research."""
+    from backtest.runner import _restrict_data_map
 
+    cfg.data.validate_dates()
+
+    maps: dict[str, dict[str, Any]] = {}
+
+    for interval in cfg.data.intervals:
+        dm = load_snapshot(
+            snapshot_for_interval(snapshot, interval),
+            codes,
+        )
+
+        if dm:
+            maps[interval] = _restrict_data_map(
+                dm,
+                cfg.data.start_date,
+                cfg.data.train_end_date,
+            )
+
+    if not any(maps.values()):
+        raise ValueError(
+            "No market data available in the training partition."
+        )
+
+    return maps
 
 def _apply_dict(cfg: PipelineConfig, overrides: dict[str, Any]) -> None:
     for section, values in overrides.items():
@@ -112,25 +132,58 @@ def _apply_dict(cfg: PipelineConfig, overrides: dict[str, Any]) -> None:
 # Raised 30 -> 45 after the engine hot-loop rewrite made evals ~7.6x cheaper.
 _5M_MAX_SESSIONS = 45
 
+def _training_data_for_genome(
+    genome: dict[str, Any],
+    data_maps: dict[str, dict[str, Any]],
+    cfg: PipelineConfig,
+    sleeve: str,
+) -> tuple[str, dict[str, Any]]:
+    from autotrader.simulator import (
+        bars_per_trading_day,
+        genome_interval,
+    )
+    from backtest.runner import _restrict_data_map
 
+    cfg.data.validate_dates()
+
+    interval = genome_interval(genome, tuple(data_maps))
+
+    data_map = _restrict_data_map(
+        data_maps[interval],
+        cfg.data.start_date,
+        cfg.data.train_end_date,
+    )
+
+    if interval == "5m":
+        tail = _5M_MAX_SESSIONS * bars_per_trading_day(
+            interval, sleeve
+        )
+        data_map = {
+            c: df.tail(tail)
+            for c, df in data_map.items()
+        }
+
+    return interval, data_map
+  
 def _eval_genome(
     genome: dict[str, Any],
     data_maps: dict[str, dict[str, Any]],
     cfg: PipelineConfig,
     sleeve: str,
 ) -> SimulationResult:
-    """Evaluate one genome on the interval its timeframe gene selects."""
-    from autotrader.simulator import bars_per_trading_day, genome_interval
-
-    interval = genome_interval(genome, tuple(data_maps))
-    data_map = data_maps[interval]
-    if interval == "5m":
-        tail = _5M_MAX_SESSIONS * bars_per_trading_day(interval, sleeve)
-        data_map = {c: df.tail(tail) for c, df in data_map.items()}
-    return simulate_genome(
-        genome, data_map, cfg, sleeve, interval=interval
+    """Evaluate one genome using training data only."""
+    interval, data_map = _training_data_for_genome(
+        genome, data_maps, cfg, sleeve
     )
 
+    return simulate_genome(
+        genome,
+        data_map,
+        cfg,
+        sleeve,
+        interval=interval,
+        partition="train",
+    )
 
 def _eval_worker(genome: dict[str, Any]) -> dict[str, Any]:
     result = _eval_genome(
@@ -294,7 +347,7 @@ def evolve_sleeve(
             reg_injected += 1
         if reg_injected:
             logger.info(
-                "[%s] seeded %d registry-leaderboard genomes (best oos_pass=%.2f)",
+                "[%s] seeded %d registry-leaderboard genomes (best train_pass=%.2f)",
                 sleeve, reg_injected, board[0].get("train_pass_rate") or 0.0,
             )
     except Exception as exc:  # noqa: BLE001 — seeding must not kill evolve
@@ -334,9 +387,15 @@ def evolve_sleeve(
 
             # Diagnostics on the top half's losing trades
             reports = []
-            for _g, r in scored[: max(len(scored) // 2, 1)]:
+            for g, r in scored[: max(len(scored) // 2, 1)]:
                 if r.ok and r.trades_csv:
-                    reports.append(diagnose(r.trades_csv, data_map))
+                    _, diagnostic_data = _training_data_for_genome(
+                        g, data_maps, cfg, sleeve
+                    )
+
+                    reports.append(
+                        diagnose(r.trades_csv, diagnostic_data)
+                    )
             gen_report = merge_reports(reports)
 
             # Winner attribution on the best performer (why did the winners win?)
@@ -345,9 +404,15 @@ def evolve_sleeve(
                 try:
                     from autotrader.attribution import attribute_run
 
+                    _, attribution_data = _training_data_for_genome(
+                        best_genome, data_maps, cfg, sleeve
+                    )
+
                     attribution = attribute_run(
-                        best.trades_csv, data_map, cfg,
-                        include_news=cfg.llm.available,
+                        best.trades_csv,
+                        attribution_data,
+                        cfg,
+                        include_news=False,
                     )
                 except Exception as exc:  # noqa: BLE001 — attribution must not kill the loop
                     logger.warning("[%s] attribution failed: %s", sleeve, exc)
