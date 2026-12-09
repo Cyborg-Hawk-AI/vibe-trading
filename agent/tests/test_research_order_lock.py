@@ -82,7 +82,9 @@ def test_scheduler_and_halt_sweep_never_call_broker_or_agent():
     live = runner.LiveRunner.__new__(runner.LiveRunner)
     live.broker = "fixture"
     live._clock = unexpected
-    assert asyncio.run(live.run_once())["status"] == "blocked"
+    tick = asyncio.run(live.run_once())
+    assert tick["outcome"] == runner.TICK_RESEARCH_LOCKED
+    assert tick["agent_result"] is None
     with pytest.raises(RuntimeError, match="Phase 9"):
         live.run_loop()
     report = flatten.flatten_and_cancel("fixture", unexpected, unexpected, unexpected, allow_flatten=True)

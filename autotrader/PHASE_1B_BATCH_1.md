@@ -61,3 +61,24 @@ out of research environments.
 Batch 2 remains pending. This commit does not add an attempt ID journal,
 modify a return-series definition, run an optimization experiment against
 market data, or introduce statistical calibration.
+
+## Operational controls for the research environment
+
+- Use an isolated identity with no broker credentials, TAP keys, OAuth caches,
+  trading-profile secrets, or broker SDK sessions. Keep operator credential
+  stores and trading tools outside the research process's mounts and service
+  identity. Restrict broker and generic proxy egress at the environment level.
+- Keep validation and diagnostic datasets in custodian-controlled storage.
+  Research jobs receive approved training shards only. Never mount a mixed
+  archive, protected cache, or raw protected-data bucket in the research
+  environment. The temporary date and footer checks complement storage ACLs.
+- Quarantine historical export copies in restricted audit storage. Inventory
+  local exports, mirrors, backups and shared artifacts. Republish training-only
+  exports using the locked build, and remove access to the historical copies
+  from training readers while preserving the original records.
+- Inventory separately running processes and installed builds, including
+  workers, schedulers, containers, agents and broker sidecars. Stop or isolate
+  any legacy research process with live connectivity before relying on this
+  branch. Handle existing orders through separately authorized operational
+  controls. This code cannot revoke an external session or cancel orders from
+  an earlier build.

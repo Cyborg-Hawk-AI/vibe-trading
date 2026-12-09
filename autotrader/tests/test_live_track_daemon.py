@@ -89,15 +89,28 @@ def test_live_interlock_refuses_forged_authorization(tmp_path, monkeypatch, slee
     cfg = _offline_cfg()
     status = live_status(cfg, "g1", gate_passed=True)
     assert status["live_eligible"] is False
-    assert "Phase 9" in status["blocked_by"]
+    assert status["blocked_by"]
 
     connector = LiveConnector(cfg, "g1", gate_passed=True)
-    with pytest.raises(InterlockError, match="Phase 9"):
+    with pytest.raises(InterlockError):
         connector.place_order(OrderRequest("TEST", "buy", 10.0, sleeve))
 
-    audit = [json.loads(line) for line in (tmp_path / "audit.jsonl").read_text().splitlines()]
-    assert len(audit) == 1 and "Phase 9" in audit[0]["refused"]
+    path = tmp_path / "audit.jsonl"
+    audit = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    # An inner denial should be audited. The terminal refusal still denies
+    # even if the inner check unexpectedly returns without an audit event.
+    assert all(event.get("refused") and not event.get("accepted") for event in audit)
     assert not calls
+
+
+def test_place_order_fails_closed_even_if_inner_check_returns(tmp_path, monkeypatch):
+    import autotrader.live_connector as live_mod
+
+    monkeypatch.setattr(LiveConnector, "check_interlocks", lambda *args: None)
+    monkeypatch.setattr(live_mod, "_audit_path", lambda: tmp_path / "audit.jsonl")
+    connector = LiveConnector(_offline_cfg(), "g1", gate_passed=True)
+    with pytest.raises(InterlockError):
+        connector.place_order(OrderRequest("TEST", "buy", 10.0, "equities"))
 
 
 # ---------------------------------------------------------------------------

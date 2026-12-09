@@ -55,6 +55,7 @@ from src.live.runtime.triggers import Trigger
 logger = logging.getLogger(__name__)
 
 #: Tick outcome codes (the ``outcome`` key of :meth:`LiveRunner.run_once`).
+TICK_RESEARCH_LOCKED = "research_locked"
 TICK_HALTED = "halted"
 TICK_NO_MANDATE = "no_mandate"
 TICK_EXPIRED = "expired"
@@ -425,7 +426,9 @@ class LiveRunner:
             A JSON-serializable tick result (see :meth:`TickResult.to_dict`).
         """
         if broker_write_blocked():
-            return {"broker": self.broker, "status": "blocked", "error": BROKER_WRITES_DISABLED}
+            return TickResult(
+                outcome=TICK_RESEARCH_LOCKED, broker=self.broker, reason=BROKER_WRITES_DISABLED,
+            ).to_dict()
 
         now = self._clock()
         self._write_heartbeat(now)
