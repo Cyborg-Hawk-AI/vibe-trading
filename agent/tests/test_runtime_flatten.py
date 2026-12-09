@@ -60,6 +60,7 @@ def _read_ledger() -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_cancel_only_default_when_mandate_absent(live_runtime: Path) -> None:
     # No mandate on file → fail-closed to cancel-only; positions untouched.
     broker = _Broker(
@@ -76,6 +77,7 @@ def test_cancel_only_default_when_mandate_absent(live_runtime: Path) -> None:
     assert all(action == "cancel" for action, _ in broker.calls)
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_cancel_then_flatten_order(live_runtime: Path) -> None:
     broker = _Broker(
         open_orders=[{"order_id": "o1"}],
@@ -113,6 +115,7 @@ def test_zero_qty_position_skipped(live_runtime: Path) -> None:
     assert broker.calls == []
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_errored_cancel_is_not_retried(live_runtime: Path) -> None:
     broker = _Broker(
         open_orders=[{"order_id": "o1"}, {"order_id": "o2"}],
@@ -132,6 +135,7 @@ def test_errored_cancel_is_not_retried(live_runtime: Path) -> None:
     ]
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_errored_flatten_is_not_retried(live_runtime: Path) -> None:
     broker = _Broker(
         open_orders=[],
@@ -153,6 +157,7 @@ def test_errored_flatten_is_not_retried(live_runtime: Path) -> None:
     ]
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_every_action_is_audited(live_runtime: Path) -> None:
     broker = _Broker(
         open_orders=[{"order_id": "o1"}],
@@ -180,6 +185,7 @@ def test_every_action_is_audited(live_runtime: Path) -> None:
     assert placed["server"] == "robinhood"
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_read_failure_recorded_not_raised(live_runtime: Path) -> None:
     def boom_orders() -> list[dict[str, Any]]:
         raise RuntimeError("read failed")
@@ -191,6 +197,7 @@ def test_read_failure_recorded_not_raised(live_runtime: Path) -> None:
     assert {"phase": "read_open_orders", "error": "read failed"} in report["errors"]
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_mandate_flatten_flag_honored(
     live_runtime: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

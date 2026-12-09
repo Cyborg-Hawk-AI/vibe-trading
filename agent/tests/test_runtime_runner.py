@@ -225,6 +225,7 @@ def test_pin_mandate_prompt_includes_full_mandate() -> None:
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_happy_path_tick_ordering() -> None:
     tracker = _OrderTracker()
     runner = _build_runner(tracker)
@@ -238,6 +239,7 @@ def test_happy_path_tick_ordering() -> None:
     assert tracker.agent_prompts and "Max trades per UTC day: 5" in tracker.agent_prompts[0]
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_halt_aborts_before_anything_else() -> None:
     tracker = _OrderTracker()
     runner = _build_runner(tracker, halt_flag_fn=lambda broker: True)
@@ -250,6 +252,7 @@ def test_halt_aborts_before_anything_else() -> None:
     assert not tracker.agent_prompts
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_no_mandate_aborts_with_block() -> None:
     tracker = _OrderTracker()
     runner = _build_runner(tracker, load_mandate_fn=lambda broker: None)
@@ -260,6 +263,7 @@ def test_no_mandate_aborts_with_block() -> None:
     assert not tracker.agent_prompts
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_proactive_expiry_trips_stop_and_never_invokes() -> None:
     tracker = _OrderTracker()
     runner = _build_runner(
@@ -284,6 +288,7 @@ def test_proactive_expiry_trips_stop_and_never_invokes() -> None:
     assert tracker.audits[-1]["kind"] == "halt_tripped"
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_reconcile_unsafe_aborts_no_resend() -> None:
     tracker = _OrderTracker()
     runner = _build_runner(tracker, reconcile_fn=lambda *a: _UnsafeReport())
@@ -296,6 +301,7 @@ def test_reconcile_unsafe_aborts_no_resend() -> None:
     assert tracker.audits[-1]["kind"] == "breach"
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_reconcile_error_is_failclosed() -> None:
     tracker = _OrderTracker()
 
@@ -310,6 +316,7 @@ def test_reconcile_error_is_failclosed() -> None:
     assert not tracker.agent_prompts
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_agent_invocation_error_is_audited() -> None:
     tracker = _OrderTracker()
 
@@ -325,6 +332,7 @@ def test_agent_invocation_error_is_audited() -> None:
     assert tracker.audits[-1]["outcome"] == "error"
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_expired_mandate_never_reaches_invoke_even_if_reconcile_safe() -> None:
     # Regression guard for the §7.5 #7 invariant: expiry precedes reconcile.
     tracker = _OrderTracker()
@@ -374,6 +382,7 @@ class _FakeScheduler:
         self.jobs = [j for j in self.jobs if j.id != job_id]
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_run_loop_recomputes_and_starts() -> None:
     tracker = _OrderTracker()
     sched = _FakeScheduler()
@@ -384,6 +393,7 @@ def test_run_loop_recomputes_and_starts() -> None:
     assert [j.id for j in sched.jobs] == ["watch-1"]
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_run_loop_refuses_without_mandate() -> None:
     tracker = _OrderTracker()
     sched = _FakeScheduler()
@@ -394,6 +404,7 @@ def test_run_loop_refuses_without_mandate() -> None:
     assert sched.jobs == []
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_run_loop_refuses_when_expired_and_trips() -> None:
     tracker = _OrderTracker()
     sched = _FakeScheduler()
@@ -415,6 +426,7 @@ def test_run_loop_requires_scheduler() -> None:
         runner.run_loop()
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_run_loop_synthesizes_jobs_from_triggers() -> None:
     # No explicit jobs, no durable store entries -> the runner must recompute its
     # watch cadence from the injected triggers (R3) so it actually wakes, instead
@@ -446,6 +458,7 @@ def test_run_loop_synthesizes_jobs_from_triggers() -> None:
     assert getattr(store, "saved", None) is not None  # synthesized jobs persisted
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_market_watch_cadence_is_operator_configurable() -> None:
     # The MARKET watch cadence is no longer a hardcoded constant — it is an
     # injectable operational knob (default 60s). A custom value flows into the
@@ -474,6 +487,7 @@ def test_market_watch_cadence_is_operator_configurable() -> None:
     assert [j.schedule for j in sched.jobs] == ["interval:15000"]
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_market_watch_cadence_defaults_when_nonpositive() -> None:
     from src.live.runtime.triggers import Trigger
 
@@ -499,6 +513,7 @@ def test_market_watch_cadence_defaults_when_nonpositive() -> None:
     assert [j.schedule for j in sched.jobs] == ["interval:60000"]
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_run_loop_resumes_persisted_jobs_over_triggers() -> None:
     # A restart with durable jobs must resume THEM (resume-via-recompute), not
     # re-synthesize from triggers.
@@ -539,11 +554,12 @@ def test_stop_loop_idempotent() -> None:
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_real_audit_write_on_halt(monkeypatch, tmp_path) -> None:
     # Isolate the runtime root so the real ledger lands under tmp.
     monkeypatch.setattr("src.config.paths.Path.home", lambda: tmp_path)
     from src.live.audit import audit_ledger_path, write_live_action
-    from src.live.halt import halt_flag_set, trip_halt
+    from src.live.halt import trip_halt
 
     tracker = _OrderTracker()
     runner = LiveRunner(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 from typing import Any
@@ -297,13 +298,20 @@ def test_build_mcp_tool_wrappers_disambiguates_colliding_local_names() -> None:
     assert len(set(names)) == 2
 
 
+def _connection_closed():
+    data = mcp_types.ErrorData(code=mcp_types.CONNECTION_CLOSED, message="Connection closed")
+    if "code" in inspect.signature(McpError).parameters:
+        return McpError(code=data.code, message=data.message)
+    return McpError(data)
+
+
 def test_build_mcp_tool_wrappers_retries_transient_discovery_failure() -> None:
     state = {
         "list_calls": 0,
         "call_calls": 0,
         "call_records": [],
         "list_outcomes": [
-            [McpError(mcp_types.ErrorData(code=mcp_types.CONNECTION_CLOSED, message="Connection closed"))][0],
+            _connection_closed(),
             [mcp_types.Tool(name="quote", description="Quote", inputSchema={"type": "object"})],
         ],
         "call_outcomes": [],
@@ -323,9 +331,7 @@ def test_build_mcp_tool_wrappers_single_attempt_does_not_retry_discovery() -> No
     authorize path passes max_list_tools_attempts=1 so the first transient
     failure propagates immediately and exactly one client context is opened.
     """
-    transient = McpError(
-        mcp_types.ErrorData(code=mcp_types.CONNECTION_CLOSED, message="Connection closed")
-    )
+    transient = _connection_closed()
     state = {
         "list_calls": 0,
         "call_calls": 0,

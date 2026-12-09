@@ -527,8 +527,16 @@ def test_futu_classification() -> None:
 
 def test_futu_service_unconfigured_gateway_down(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(ft, "get_runtime_root", lambda: tmp_path)
+    probes = []
+
+    def gateway_down(host, port):
+        probes.append((host, port))
+        return False
+
+    monkeypatch.setattr(ft, "tcp_port_open", gateway_down)
     result = service.check_connection("futu-paper-sdk")
-    # OpenD gateway is not running in CI → clean error, not a crash.
+    assert probes
+    assert result["gateway"]["open"] is False
     assert result["status"] == "error"
     assert result["connector"] == "futu"
     assert result["transport"] == "broker_sdk"

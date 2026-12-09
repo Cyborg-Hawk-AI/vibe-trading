@@ -20,3 +20,37 @@ def _reset_env_config():
     reset_env_config()
     yield
     reset_env_config()
+
+
+@pytest.fixture
+def legacy_broker_simulation(request, monkeypatch, tmp_path):
+    """Exercise dormant broker contracts with offline doubles only.
+
+    The production research lock is asserted before replacing narrowly scoped
+    test seams. Native research-lock tests never use this fixture.
+    """
+    import importlib
+    import socket
+
+    from pytest_socket import disable_socket
+    from src.live import research_lock
+
+    assert research_lock.broker_write_blocked() is True
+    monkeypatch.setattr(socket, "socket", socket.socket)
+    disable_socket(allow_unix_socket=True)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    modules = {
+        "test_alpaca_tap_routing.py": ("src.trading.connectors.alpaca.sdk", "src.live.sdk_order_gate"),
+        "test_api_live_runtime.py": ("src.api.live_routes",),
+        "test_mandate_enforcement.py": ("src.live.order_guard",),
+        "test_runtime_flatten.py": ("src.live.runtime.flatten",),
+        "test_runtime_runner.py": ("src.live.runtime.runner",),
+        "test_sdk_order_gate.py": (
+            "src.live.sdk_order_gate", "src.trading.service",
+            *(f"src.trading.connectors.{broker}.sdk"
+              for broker in ("alpaca", "binance", "futu", "longbridge", "okx", "tiger")),
+        ),
+        "test_tap_forward.py": ("src.trading.tap_forward",),
+    }
+    for name in modules[request.path.name]:
+        monkeypatch.setattr(importlib.import_module(name), "broker_write_blocked", lambda: False)

@@ -121,6 +121,7 @@ def _intent(notional=500.0, qty=None, asset=AssetClass.US_EQUITY):
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_gate_denies_without_mandate(monkeypatch) -> None:
     _patch_gate(monkeypatch, mandate=None)
     conn = _FakeConnector()
@@ -133,6 +134,7 @@ def test_gate_denies_without_mandate(monkeypatch) -> None:
     assert conn.placed == []  # never reached the broker
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_gate_denies_on_halt(monkeypatch) -> None:
     _patch_gate(monkeypatch, mandate=_mandate(), halted=True)
     conn = _FakeConnector()
@@ -145,6 +147,7 @@ def test_gate_denies_on_halt(monkeypatch) -> None:
     assert conn.placed == []
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_gate_allows_in_bounds_and_places(monkeypatch) -> None:
     _patch_gate(monkeypatch, mandate=_mandate())
     conn = _FakeConnector()
@@ -201,6 +204,7 @@ def test_gate_quantity_order_priced_and_enforced(monkeypatch) -> None:
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_service_place_order_paper_is_direct(monkeypatch) -> None:
     """Paper profile places directly (sandbox), bypassing the live gate."""
     conn = _FakeConnector()
@@ -260,6 +264,7 @@ def _expired_mandate():
     )
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_gate_denies_expired_mandate(monkeypatch) -> None:
     _patch_gate(monkeypatch, mandate=_expired_mandate())
     conn = _FakeConnector()
@@ -271,6 +276,7 @@ def test_gate_denies_expired_mandate(monkeypatch) -> None:
     assert conn.placed == []
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_gate_count_consumed_only_on_success(monkeypatch) -> None:
     increments: list[str] = []
     monkeypatch.setattr(gate, "load_mandate", lambda b: _mandate())
@@ -293,6 +299,7 @@ def test_gate_count_consumed_only_on_success(monkeypatch) -> None:
     assert increments == []  # failed placement must not consume a daily count
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_concurrent_orders_share_one_daily_cap_permit(
     tmp_path,
     monkeypatch,
@@ -348,6 +355,7 @@ def test_concurrent_orders_share_one_daily_cap_permit(
     assert sorted(output["status"] for output in outputs) == ["blocked", "ok"]
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_gate_connector_raise_is_caught(monkeypatch) -> None:
     _patch_gate(monkeypatch, mandate=_mandate())
 
@@ -362,6 +370,7 @@ def test_gate_connector_raise_is_caught(monkeypatch) -> None:
     assert out["status"] == "error"  # raise converted to error envelope, not propagated
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_gate_quantity_unpriceable_denies(monkeypatch) -> None:
     _patch_gate(monkeypatch, mandate=_mandate())
 
@@ -384,6 +393,7 @@ def test_gate_quantity_unpriceable_denies(monkeypatch) -> None:
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_longbridge_place_order_paper_only_guard() -> None:
     from src.trading.connectors.longbridge import sdk as lb
 
@@ -395,6 +405,7 @@ def test_longbridge_place_order_paper_only_guard() -> None:
 
 
 @pytest.mark.parametrize("connector", ["tiger", "alpaca", "okx", "binance", "futu", "longbridge"])
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_connector_place_order_rejects_bad_side(connector) -> None:
     import importlib
 
@@ -405,6 +416,7 @@ def test_connector_place_order_rejects_bad_side(connector) -> None:
 
 
 @pytest.mark.parametrize("connector", ["tiger", "alpaca", "okx", "binance", "futu", "longbridge"])
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_connector_place_order_rejects_both_qty_and_notional(connector) -> None:
     import importlib
 

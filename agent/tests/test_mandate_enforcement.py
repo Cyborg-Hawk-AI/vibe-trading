@@ -270,6 +270,7 @@ def _guard(adapter, **kwargs):
     return order_guard.LiveOrderGuardTool(adapter, _spec(), broker="robinhood", session_id="s1", **kwargs)
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_guard_forwards_in_mandate_order(live_runtime: Path) -> None:
     _write_mandate(live_runtime, _mandate())
     adapter = _MockAdapter(positions=[], balance=5000.0)
@@ -283,6 +284,7 @@ def test_guard_forwards_in_mandate_order(live_runtime: Path) -> None:
     assert counter["count"] == 1
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_mcp_guard_serializes_the_daily_cap_with_submission(live_runtime: Path) -> None:
     """MCP placements share the same one-permit transaction as SDK orders."""
     _write_mandate(live_runtime, _mandate(max_trades_per_day=1))
@@ -328,6 +330,7 @@ def test_mcp_guard_serializes_the_daily_cap_with_submission(live_runtime: Path) 
     assert sorted(output["status"] for output in outputs) == ["blocked", "ok"]
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_guard_blocks_over_notional_with_breach(live_runtime: Path) -> None:
     _write_mandate(live_runtime, _mandate())
     adapter = _MockAdapter(positions=[], balance=5000.0)
@@ -340,6 +343,7 @@ def test_guard_blocks_over_notional_with_breach(live_runtime: Path) -> None:
     assert adapter.order_calls == []  # never forwarded
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_guard_blocks_opening_short_above_gross_exposure_cap(live_runtime: Path) -> None:
     """A sell from zero opens short exposure; it does not reduce risk."""
     _write_mandate(
@@ -411,6 +415,7 @@ def test_sell_that_only_reduces_long_exposure_stays_allowed() -> None:
     )
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_guard_structural_breach_denies_no_reauth(live_runtime: Path) -> None:
     _write_mandate(live_runtime, _mandate())
     adapter = _MockAdapter(positions=[], balance=5000.0)
@@ -432,6 +437,7 @@ def test_guard_no_mandate_denies(live_runtime: Path) -> None:
     assert adapter.order_calls == []
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_guard_expired_mandate_denies_with_reauth(live_runtime: Path) -> None:
     _write_mandate(live_runtime, _mandate(expires_in_days=-1))
     adapter = _MockAdapter(positions=[], balance=5000.0)
@@ -490,6 +496,7 @@ def _read_audit_records(live_runtime: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_failed_forward_does_not_consume_count_or_audit_accepted(live_runtime: Path) -> None:
     """H2: an in-mandate order whose forward errors must NOT consume a daily
     count and must NOT write an ``accepted`` record."""
@@ -519,6 +526,7 @@ def test_failed_forward_does_not_consume_count_or_audit_accepted(live_runtime: P
     assert errored[0]["kind"] == "order_rejected"
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_successful_forward_consumes_count_and_audits_accepted(live_runtime: Path) -> None:
     """Counterpart to H2: a non-error forward consumes exactly one count and
     writes one ``order_placed``/``accepted`` record carrying ``live_action``."""
@@ -566,6 +574,7 @@ class _QuoteAdapter:
         return {"status": "ok", "order_id": "rh_test_1", "state": "accepted"}
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_notional_quantity_bypass_is_closed(live_runtime: Path) -> None:
     """H3: an order carrying a tiny notional but a huge quantity is enforced on
     the quantity-implied notional, so it is NOT waved through."""
