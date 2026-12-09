@@ -624,7 +624,7 @@ class BaseEngine(ABC):
         close_mat = {c: close_df[c].to_numpy() for c in close_df.columns}
         prev_fast = self._fast_bars
         self._fast_bars = {
-            "stores": stores, "tp": tp_mat, "close": close_mat, "dates": dates,
+            "stores": stores, "tp": tp_mat, "close": close_mat, "dates": dates, "open_only": close_times is not None,
         }
         try:
             self._execute_bars_fast(
@@ -681,6 +681,8 @@ class BaseEngine(ABC):
                         else:
                             self._rebalance(c, 0.0, data_map.get(c), ts, equity)
                     except Exception as exc:
+                        if fast.get("open_only"):
+                            raise
                         logger.warning(
                             "Rebalance close failed for %s at %s: %s", c, ts, exc
                         )
@@ -715,6 +717,8 @@ class BaseEngine(ABC):
                             c, target_w * scale, frame, ts, equity
                         )
                     except Exception as exc:
+                        if fast.get("open_only"):
+                            raise
                         logger.warning(
                             "Rebalance open plan failed for %s at %s: %s",
                             c,
@@ -824,6 +828,15 @@ class BaseEngine(ABC):
             return None
         return df.loc[ts]
 
+    def _execution_bar(self, symbol, frame, timestamp):
+        bar = self._bar_at(symbol, frame, timestamp)
+        if not self._fast_bars or not self._fast_bars.get("open_only"):
+            return bar
+        price = None if bar is None else bar.get("open")
+        if price is None or not np.isfinite(price) or price <= 0:
+            raise ValueError("Missing valid managed execution open")
+        return pd.Series({"open": float(price)}, name=timestamp)
+
     def _calc_open_equity(
         self,
         data_map: Dict[str, pd.DataFrame],
@@ -842,8 +855,10 @@ class BaseEngine(ABC):
 
         equity = self.capital
         for sym, pos in self.positions.items():
-            current_price = self._price_at(close_df, ts, sym, pos.entry_price)
-            bar = self._bar_at(sym, data_map.get(sym), ts)
+            bar = self._execution_bar(sym, data_map.get(sym), ts)
+            current_price = bar.get("open") if bar is not None else None
+            if current_price is None or not np.isfinite(current_price) or current_price <= 0:
+                current_price = self._price_at(close_df, ts, sym, pos.entry_price)
             if bar is not None:
                 open_price = bar.get("open")
                 if (
@@ -913,7 +928,7 @@ class BaseEngine(ABC):
         # Nothing to do
         if current_pos is None and target_dir == 0:
             return
-        bar = self._bar_at(symbol, df, ts)
+        bar = self._execution_bar(symbol, df, ts)
         if bar is None:
             return
 
@@ -946,7 +961,7 @@ class BaseEngine(ABC):
         direction = 1 if target_weight > 1e-9 else (-1 if target_weight < -1e-9 else 0)
         if direction == 0 or symbol in self.positions:
             return None
-        bar = self._bar_at(symbol, df, ts)
+        bar = self._execution_bar(symbol, df, ts)
         if bar is None:
             return None
         if not self.can_execute(symbol, direction, bar):

@@ -36,7 +36,8 @@ class ScoredCohort:
     @cached_property
     def specification(self) -> dict:
         return {
-            "version": 1,
+            "version": 2,
+            "execution_policy": "strictly_later_open_last_complete_bar_open_exit_v1",
             "interval": self.interval,
             "symbols": self.symbols,
             "calendar": self.calendar,
@@ -87,7 +88,12 @@ def build_scored_cohort(interval: str, codes: list[str], cfg: PipelineConfig) ->
     # Round up to a whole session so all candidates begin on the same open.
     lead = int(sessions.searchsorted(sessions[LEAD_IN_BARS - 1], side="right"))
     scored = sessions[lead:]
-    minimum = max(MIN_SCORED_BARS, cfg.gate.window_trading_days + 1)
+    from autotrader.simulator import bars_per_trading_day
+
+    window_bars = cfg.gate.window_trading_days * bars_per_trading_day(
+        interval, "crypto" if venue == "24/7" else "equities",
+    )
+    minimum = MIN_SCORED_BARS if interval in {"5m", "15m"} else max(MIN_SCORED_BARS, window_bars + 1)
     if len(scored) < minimum or (interval in {"5m", "15m"} and scored.nunique() < MIN_DAYTRADE_SESSIONS):
         raise ValueError("Insufficient common scored coverage")
     exits = ()

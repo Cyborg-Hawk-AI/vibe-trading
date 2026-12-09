@@ -220,3 +220,68 @@ def test_terminal_mark_does_not_invent_an_exit(tmp_path):
     assert engine.positions and engine.equity_snapshots[-1].positions == 2
     assert set(fills.leg) == {"entry"}
     assert not engine.trades
+
+
+def test_drawdown_uses_preceding_close_and_marks_insolvency():
+    from autotrader.simulator import marked_drawdown, slice_sessions
+
+    equity = pd.Series([100., 90., 90., 90., 0., -5.], index=pd.to_datetime([
+        "2025-08-11 15:00", "2025-08-12 09:30", "2025-08-12 12:00",
+        "2025-08-12 15:00", "2025-08-13 09:30", "2025-08-13 15:00",
+    ]))
+    windows = slice_sessions(equity, skip_bars=0, session_max_drawdown=.15,
+                             oos_fraction=0., return_capital=100.)
+    assert [w.max_dd for w in windows] == pytest.approx([0., .10, 1.])
+    assert marked_drawdown(equity.iloc[:3], 110.) == pytest.approx(20 / 110)
+    assert marked_drawdown(equity, 100.) == 1.
+
+
+@pytest.mark.parametrize("crypto", [False, True])
+@pytest.mark.parametrize("interval", ["1D", "4H", "1H", "15m", "5m"])
+def test_open_orders_are_invariant_to_current_bar_future(monkeypatch, crypto, interval):
+    from backtest.engines.crypto import CryptoEngine
+    from backtest.engines.global_equity import GlobalEquityEngine
+
+    from autotrader.scored_cohort import INTERVALS
+
+    venue_engine = CryptoEngine if crypto else GlobalEquityEngine
+    codes = ["BTC-USDT", "ETH-USDT"] if crypto else CODES
+    dates = pd.date_range("2025-02-01", periods=4, tz="UTC", freq=INTERVALS.get(interval, "1D"))
+    width = pd.Timedelta(INTERVALS.get(interval, "6h"))
+    openings = []
+    check = venue_engine.can_execute
+
+    def can_execute(self, code, direction, bar):
+        assert set(bar.index) == {"open"}
+        return check(self, code, direction, bar)
+
+    monkeypatch.setattr(venue_engine, "can_execute", can_execute)
+    for future_close in (10., 1.):
+        engine = venue_engine({"initial_cash": 1000.})
+        raw = pd.DataFrame({"open": 10., "high": 12., "low": 8., "close": 10., "volume": 50.}, index=dates)
+        raw.loc[dates[1], ["high", "low", "close", "volume"]] = [40., .1, future_close, 500.]
+        frames = dict.fromkeys(codes, raw)
+        targets = pd.DataFrame([[.9, 0.], [.9, -.9], [0., 0.], [0., 0.]], index=dates, columns=codes)
+        closes = pd.DataFrame({code: raw.close for code in codes})
+        engine._execute_bars(dates, frames, closes, targets, codes, liquidate_at_end=False,
+                             scheduled_exits=frozenset({dates[2]}), close_times=dates + width)
+        openings.append(sorted((t.symbol, t.entry_time, t.entry_price, t.size)
+                               for t in engine.trades))
+    assert len(openings[0]) == 2
+    assert openings[0] == openings[1]
+
+
+def test_managed_rejects_unaudited_engine_configuration(tmp_path):
+    from backtest.engines.global_equity import GlobalEquityEngine
+    from autotrader.simulator import _run_scored_execution
+
+    cohort = build_scored_cohort("1D", CODES, PipelineConfig())
+    with pytest.raises(ValueError, match="Unsupported managed"):
+        _run_scored_execution(GlobalEquityEngine({"leverage": 2.}), cohort, {}, None, tmp_path, 252)
+
+
+def test_computational_floor_counts_actual_hourly_window():
+    cfg = PipelineConfig()
+    cfg.gate.window_trading_days = 1000
+    with pytest.raises(ValueError, match="Insufficient common scored coverage"):
+        build_scored_cohort("1H", CODES, cfg)

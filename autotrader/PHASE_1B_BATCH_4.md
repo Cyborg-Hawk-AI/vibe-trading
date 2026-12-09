@@ -72,3 +72,22 @@ vendor delivery delays, auction microstructure or market impact. The approval
 register identifies externally approved datasets. The journal, calendar and
 execution checks do not prove historical data availability. The protected-data
 and Phase 9 routing restrictions remain active.
+
+## Verification addendum
+
+Session marked drawdown starts with the previous session close (or initial cash
+for the first managed session). Rolling-window drawdown starts at that window's
+first equity mark, the same mark that begins its return interval. Full-period
+drawdown starts with initial cash. Observed insolvency counts as 100% drawdown.
+These are mark-to-mark measures. Intrabar extremes and execution microstructure
+are outside this evidence.
+
+The managed execution policy exposes only positive observed opens to order
+constraints, sizing, margin and slippage. US equities and unlevered crypto use
+price-based sizing and static friction. The crypto funding and liquidation hooks
+consume completed OHLCV only, at the modeled availability time. Unsupported
+engines, venues and leverage fail closed. The strictly later-open policy and
+last-complete-bar opening exits are versioned modeling assumptions. Latency and
+fill calibration are deferred. For rolling-window intervals the minimum scored
+grid must support the configured window in actual scoring bars plus its initial
+mark. This is a computational floor.

@@ -178,6 +178,16 @@ def warmup_bars(genome: dict[str, Any]) -> int:
     )
 
 
+def marked_drawdown(equity: pd.Series, baseline: float) -> float:
+    """Peak-to-trough loss at observable marks, with insolvency capped at 100%."""
+    values = np.r_[baseline, equity.to_numpy(dtype=float)]
+    if not np.isfinite(values).all():
+        raise ValueError("Nonfinite equity mark")
+    if (values <= 0).any():
+        return 1.0
+    return float((1 - values / np.maximum.accumulate(values)).max())
+
+
 def slice_windows(
     equity: pd.Series,
     *,
@@ -213,8 +223,7 @@ def slice_windows(
         if return_capital is None and base <= 0:
             continue
         ret = (float(w.iloc[-1]) - base) / (return_capital if return_capital is not None else base)
-        peak = w.cummax()
-        mdd = 1.0 if (peak <= 0).any() else float((w / peak - 1.0).min()) * -1.0
+        mdd = marked_drawdown(w, base)
         results.append(
             WindowResult(
                 start=str(w.index[0].date()),
@@ -263,8 +272,7 @@ def slice_sessions(
         if return_capital is None and base <= 0:
             continue
         ret = (float(w.iloc[-1]) - base) / (return_capital if return_capital is not None else base)
-        peak = w.cummax()
-        mdd = 1.0 if (peak <= 0).any() else float((w / peak - 1.0).min()) * -1.0
+        mdd = marked_drawdown(w, base)
         results.append(
             WindowResult(
                 start=str(day.date()),
@@ -610,7 +618,14 @@ def simulate_genome(
 
 
 def _run_scored_execution(engine, cohort, data_map, signal_engine, run_dir, bars_per_year) -> dict:
+    from backtest.engines.crypto import CryptoEngine
+    from backtest.engines.global_equity import GlobalEquityEngine
     from backtest.metrics import calc_metrics
+
+    expected = CryptoEngine if cohort.calendar == "24/7" else GlobalEquityEngine
+    if (type(engine) is not expected or engine.default_leverage != 1.0
+            or (expected is GlobalEquityEngine and engine.market != "us")):
+        raise ValueError("Unsupported managed execution configuration")
 
     from autotrader.scored_cohort import available_signal_offsets, execution_targets
 
@@ -643,6 +658,7 @@ def _run_scored_execution(engine, cohort, data_map, signal_engine, run_dir, bars
         equity, engine.trades, engine.initial_capital, bars_per_year, benchmark, targets,
         turnover_series=turnover,
     )
+    metrics["max_drawdown"] = marked_drawdown(equity, engine.initial_capital)
     engine._write_artifacts(
         run_dir, frames, dates, equity, engine.initial_capital * (1 + benchmark).cumprod(),
         benchmark, targets, metrics, list(cohort.symbols),
