@@ -20,6 +20,7 @@ from autotrader.checkin import build_cycle_payload, checkin_cycle, objective_tex
 from autotrader.config import PipelineConfig
 from autotrader.daemon import _StopFlag, apply_amendments, merge_amendments, write_track_record
 from autotrader.intraday_data import SNAPSHOT_BASE
+from autotrader.llm import capture_chat
 from autotrader.optimize_loop import evolve_sleeve, prefetch_sleeves
 from autotrader.registry import Registry
 from autotrader.strategy_space import apply_gene_bounds
@@ -178,14 +179,18 @@ def run_daemon(
             r for s in summaries.values()
             for r in ([s["best_ever"]] if s.get("best_ever") else [])
         ]
-        record = checkin_cycle(
-            cfg,
-            build_cycle_payload(
-                "daytrade:" + "+".join(sleeves), cycle, all_results, {},
-                next(iter(summaries.values()), {}).get("leaderboard", []),
-                objective=objective_text(cfg),
-            ),
-        )
+        experiment_ids = [s["experiment_id"] for s in summaries.values() if "experiment_id" in s]
+        with capture_chat(lambda event: registry.journal.append(
+            None, "llm_response", dict(event, experiment_ids=experiment_ids, cycle=cycle),
+        )):
+            record = checkin_cycle(
+                cfg,
+                build_cycle_payload(
+                    "daytrade:" + "+".join(sleeves), cycle, all_results, {},
+                    next(iter(summaries.values()), {}).get("leaderboard", []),
+                    objective=objective_text(cfg),
+                ),
+            )
         accepted = dict(record.get("amendments", {}))
         merge_amendments(state, dict(accepted))
 

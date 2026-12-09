@@ -23,19 +23,21 @@ import argparse
 import json
 import logging
 import math
+import multiprocessing
 import random
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import CancelledError, ProcessPoolExecutor, as_completed
+from concurrent.futures.process import BrokenProcessPool
 from typing import Any
 
-from autotrader.bootstrap import ensure_agent_path, state_dir
+from autotrader.bootstrap import ensure_agent_path, runs_dir, state_dir
 from autotrader.config import PipelineConfig
 from autotrader.data import describe_snapshot, load_snapshot, prefetch, restrict_snapshot, snapshot_for_interval
 from autotrader.diagnostics import diagnose, llm_memo, merge_reports
-from autotrader.llm import chat, extract_json_block
+from autotrader.llm import capture_chat, chat, extract_json_block, redact_evidence
 from autotrader.registry import Registry
-from autotrader.simulator import SimulationResult, simulate_genome
+from autotrader.simulator import SimulationResult, genome_interval, simulate_genome
 from autotrader.strategy_space import (
     GENE_SPACE,
     clamp_to_risk_bounds,
@@ -69,8 +71,13 @@ def sleeve_codes(sleeve: str, cfg: PipelineConfig) -> list[str]:
 
 def _init_worker(
     data_maps: dict[str, dict[str, Any]], cfg_dict: dict[str, Any], sleeve: str,
+    artifact_root=None,
 ) -> None:
     """Receive the same restricted snapshot and validated config as serial runs."""
+    if artifact_root is not None:
+        from autotrader import bootstrap
+
+        bootstrap.RUNS_ROOT = artifact_root
     cfg = PipelineConfig.from_overrides(cfg_dict)
     bounds = cfg.data.partition_bounds("train")
     restricted = {interval: restrict_snapshot(dm, bounds) for interval, dm in data_maps.items()}
@@ -105,7 +112,7 @@ def _training_data_for_genome(
     cfg: PipelineConfig,
     sleeve: str,
 ) -> tuple[str, dict[str, Any]]:
-    from autotrader.simulator import bars_per_trading_day, genome_interval
+    from autotrader.simulator import bars_per_trading_day
 
     interval = genome_interval(genome, cfg.data.intervals)
     data_map = restrict_snapshot(
@@ -160,11 +167,13 @@ def llm_propose_genomes(
     failure_counts: dict[str, int],
     n: int,
     rng: random.Random,
-) -> list[dict[str, Any]]:
+) -> list[tuple[dict[str, Any], str]]:
     """Ask the LLM for structural genome variants; fall back to random."""
     if n <= 0:
         return []
-    fallback = [clamp_to_risk_bounds(random_genome(rng), cfg) for _ in range(n)]
+    fallback = [
+        (clamp_to_risk_bounds(random_genome(rng), cfg), "llm_random_fallback") for _ in range(n)
+    ]
     if not cfg.llm.available:
         return fallback
     space_desc = {
@@ -195,7 +204,7 @@ def llm_propose_genomes(
     parsed = extract_json_block(reply or "")
     if not isinstance(parsed, list):
         return fallback
-    proposals: list[dict[str, Any]] = []
+    proposals: list[tuple[dict[str, Any], str]] = []
     for item in parsed[:n]:
         if not isinstance(item, dict):
             continue
@@ -208,7 +217,7 @@ def llm_propose_genomes(
             from autotrader.strategy_space import _cast, _repair
 
             genome = _repair({k: _cast(k, v) for k, v in genome.items()})
-            proposals.append(clamp_to_risk_bounds(genome, cfg))
+            proposals.append((clamp_to_risk_bounds(genome, cfg), "llm_proposal"))
         except (TypeError, ValueError, KeyError):
             continue
     while len(proposals) < n:
@@ -232,6 +241,62 @@ def prefetch_sleeves(
             logger.info("[%s/%s] prefetch: %s", sleeve, interval, summary)
 
 
+def _evaluate_population(
+    registry, experiment_id, generation, population, data_maps, cfg, sleeve, pool,
+) -> list[SimulationResult]:
+    proposals = [
+        (genome, origin, parent, genome_interval(genome, cfg.data.intervals))
+        for genome, origin, parent in population
+    ]
+    attempt_ids = registry.journal.prepare_generation(
+        experiment_id, generation, proposals, cfg.evolution.population_size,
+    )
+    genomes = [genome for genome, _, _, _ in proposals[:len(attempt_ids)]]
+    results = [None] * len(genomes)
+    if pool is None:
+        for slot, (attempt_id, genome) in enumerate(zip(attempt_ids, genomes, strict=True)):
+            registry.journal.dispatch(attempt_id)
+            registry.journal.submitted(attempt_id)
+            try:
+                result = _eval_genome(genome, data_maps, cfg, sleeve)
+            except Exception as exc:
+                registry.journal.outcome(attempt_id, "failed", error=type(exc).__name__)
+                raise
+            registry.record_attempt_result(attempt_id, result.to_dict())
+            results[slot] = result
+        return results
+
+    futures = {}
+    first_error = None
+    for slot, (attempt_id, genome) in enumerate(zip(attempt_ids, genomes, strict=True)):
+        registry.journal.dispatch(attempt_id)
+        try:
+            futures[pool.submit(_eval_worker, genome)] = slot
+        except Exception as exc:
+            status = "interrupted" if isinstance(exc, BrokenProcessPool) else "failed"
+            registry.journal.outcome(attempt_id, status, error=type(exc).__name__)
+            first_error = exc
+            break
+        registry.journal.submitted(attempt_id)
+    for future in as_completed(futures):
+        slot = futures[future]
+        attempt_id = attempt_ids[slot]
+        try:
+            result = _result_from_dict(future.result())
+        except (BrokenProcessPool, CancelledError) as exc:
+            registry.journal.outcome(attempt_id, "interrupted", error=type(exc).__name__)
+            first_error = first_error or exc
+        except Exception as exc:
+            registry.journal.outcome(attempt_id, "failed", error=type(exc).__name__)
+            first_error = first_error or exc
+        else:
+            registry.record_attempt_result(attempt_id, result.to_dict())
+            results[slot] = result
+    if first_error is not None:
+        raise first_error
+    return results
+
+
 def evolve_sleeve(
     sleeve: str,
     cfg: PipelineConfig,
@@ -251,7 +316,6 @@ def evolve_sleeve(
             "gate_passers": [], "best_ever": None, "generations": 0,
         }
 
-    data_maps = _load_interval_snapshots(snapshot, codes, cfg)
     effective = cfg.to_dict()
     evaluation_config = {
         section: effective[section]
@@ -262,116 +326,124 @@ def evolve_sleeve(
     evaluation_cfg = PipelineConfig.from_overrides(evaluation_config)
     experiment_id = registry.start_experiment(sleeve, "train", {
         "snapshot": snapshot,
-        "dataset": {interval: describe_snapshot(dm) for interval, dm in data_maps.items()},
         "requested_symbols": codes,
         "config": evaluation_config,
         "evolution": effective["evolution"],
         "gene_space": GENE_SPACE,
-        "llm": {"disabled": cfg.llm.disabled, "model": cfg.llm.model,
-                "providers": cfg.llm.provider_order},
+        "llm": redact_evidence({
+            "disabled": cfg.llm.disabled, "model": cfg.llm.model, "providers": cfg.llm.provider_order,
+        }, cfg.llm.api_key),
         "seed": seed,
         "methodology": "training-only windows or sessions; post-warmup bar Sharpe",
         "max_5m_bars": _5M_MAX_SESSIONS * bars_per_trading_day("5m", sleeve),
     })
-    ev = cfg.evolution
-    population = [
-        (clamp_to_risk_bounds(random_genome(rng), cfg), "seed", None)
-        for _ in range(ev.population_size)
-    ]
-    pool = (
-        ProcessPoolExecutor(
-            max_workers=workers, initializer=_init_worker,
-            initargs=(data_maps, evaluation_config, sleeve),
-        )
-        if workers > 1 else None
-    )
-
+    pool = None
+    completed = False
     from autotrader.checkin import build_cycle_payload, checkin_cycle, objective_text
 
-    best_ever = None
     try:
-        for gen in range(ev.generations):
-            t0 = time.time()
-            genomes = [genome for genome, _, _ in population]
-            if pool is None:
-                results = [_eval_genome(g, data_maps, evaluation_cfg, sleeve) for g in genomes]
-            else:
-                results = [_result_from_dict(row) for row in pool.map(_eval_worker, genomes)]
-            for (_, origin, parent), result in zip(population, results, strict=True):
-                registry.record_trial(experiment_id, gen, result.to_dict(), origin, parent)
-
-            scored = sorted(zip(genomes, results), key=lambda pair: pair[1].fitness(), reverse=True)
-            best_genome, best = scored[0]
-            if best.ok and (best_ever is None or best.fitness() > best_ever.fitness()):
-                best_ever = best
-
-            reports = []
-            for genome, result in scored[:max(len(scored) // 2, 1)]:
-                if result.ok and result.trades_csv:
-                    _, diagnostic_data = _training_data_for_genome(genome, data_maps, cfg, sleeve)
-                    reports.append(diagnose(result.trades_csv, diagnostic_data))
-            gen_report = merge_reports(reports)
-
-            attribution: dict[str, Any] = {"attributions": [], "gene_bias": {}}
-            if best.ok and best.trades_csv:
-                try:
-                    from autotrader.attribution import attribute_run
-
-                    _, attribution_data = _training_data_for_genome(best_genome, data_maps, cfg, sleeve)
-                    attribution = attribute_run(
-                        best.trades_csv, attribution_data, cfg, include_news=False,
-                    )
-                except Exception:
-                    logger.exception("[%s] training attribution failed", sleeve)
-
-            checkin = checkin_cycle(cfg, build_cycle_payload(
-                sleeve, gen, [r.to_dict() for _, r in scored], gen_report.failure_counts,
-                [], attribution["attributions"], objective=objective_text(cfg),
-            ))
-            memo = checkin["memo"] or llm_memo(gen_report, cfg.llm, sleeve=sleeve, generation=gen)
-            registry.record_research_generation(
-                experiment_id, gen, best.gid,
-                {"failures": gen_report.to_dict(), "attribution": attribution}, memo,
-            )
-            logger.info(
-                "[%s] gen %d/%d best training fitness=%s failures=%s (%.1fs)",
-                sleeve, gen + 1, ev.generations, best.fitness(),
-                gen_report.failure_counts, time.time() - t0,
-            )
-            if gen == ev.generations - 1:
-                break
-
-            leaderboard = [
-                {"genome": genome, "fitness": result.fitness()}
-                for genome, result in scored[:5] if result.ok
-            ]
-            llm_children = llm_propose_genomes(
-                cfg, leaderboard, gen_report.failure_counts, ev.llm_proposals_per_gen, rng,
+        data_maps = _load_interval_snapshots(snapshot, codes, cfg)
+        registry.record_experiment_inputs(
+            experiment_id, {interval: describe_snapshot(dm) for interval, dm in data_maps.items()},
+        )
+        ev = cfg.evolution
+        population = [
+            (clamp_to_risk_bounds(random_genome(rng), cfg), "seed", None)
+            for _ in range(ev.population_size)
+        ]
+        if workers > 1:
+            pool = ProcessPoolExecutor(
+                max_workers=workers, mp_context=multiprocessing.get_context("spawn"),
+                initializer=_init_worker, initargs=(data_maps, evaluation_config, sleeve, runs_dir()),
             )
 
-            def tournament() -> dict[str, Any]:
-                contenders = rng.sample(scored, min(ev.tournament_size, len(scored)))
-                return max(contenders, key=lambda pair: pair[1].fitness())[0]
+        best_ever = None
+        with capture_chat(lambda event: registry.journal.append(experiment_id, "llm_response", event)):
+            for gen in range(ev.generations):
+                t0 = time.time()
+                results = _evaluate_population(
+                    registry, experiment_id, gen, population, data_maps, evaluation_cfg, sleeve, pool,
+                )
+                genomes = [genome for genome, _, _ in population[:len(results)]]
+                scored = sorted(zip(genomes, results), key=lambda pair: pair[1].fitness(), reverse=True)
+                best_genome, best = scored[0]
+                if best.ok and (best_ever is None or best.fitness() > best_ever.fitness()):
+                    best_ever = best
 
-            next_pop = [(g, "elite", genome_id(g)) for g, _ in scored[:ev.elite_keep]]
-            next_pop.extend((g, "llm_proposal", None) for g in llm_children)
-            next_pop.extend(
-                (clamp_to_risk_bounds(random_genome(rng), cfg), "exploration", None)
-                for _ in range(max(2, int(ev.population_size * 0.15)))
-            )
-            while len(next_pop) < ev.population_size:
-                parent = tournament()
-                child = mutate(crossover(parent, tournament(), rng), rng, ev.mutation_sigma)
-                next_pop.append((clamp_to_risk_bounds(child, cfg), "mutation", genome_id(parent)))
-            population = next_pop[:ev.population_size]
+                reports = []
+                for genome, result in scored[:max(len(scored) // 2, 1)]:
+                    if result.ok and result.trades_csv:
+                        _, diagnostic_data = _training_data_for_genome(genome, data_maps, cfg, sleeve)
+                        reports.append(diagnose(result.trades_csv, diagnostic_data))
+                gen_report = merge_reports(reports)
+
+                attribution: dict[str, Any] = {"attributions": [], "gene_bias": {}}
+                if best.ok and best.trades_csv:
+                    try:
+                        from autotrader.attribution import attribute_run
+
+                        _, attribution_data = _training_data_for_genome(best_genome, data_maps, cfg, sleeve)
+                        attribution = attribute_run(
+                            best.trades_csv, attribution_data, cfg, include_news=False,
+                        )
+                    except Exception:
+                        logger.exception("[%s] training attribution failed", sleeve)
+
+                checkin = checkin_cycle(cfg, build_cycle_payload(
+                    sleeve, gen, [r.to_dict() for _, r in scored], gen_report.failure_counts,
+                    [], attribution["attributions"], objective=objective_text(cfg),
+                ))
+                memo = checkin["memo"] or llm_memo(gen_report, cfg.llm, sleeve=sleeve, generation=gen)
+                registry.record_research_generation(
+                    experiment_id, gen, best.gid,
+                    {"failures": gen_report.to_dict(), "attribution": attribution}, memo,
+                )
+                logger.info(
+                    "[%s] gen %d/%d best training fitness=%s failures=%s (%.1fs)",
+                    sleeve, gen + 1, ev.generations, best.fitness(),
+                    gen_report.failure_counts, time.time() - t0,
+                )
+                if gen == ev.generations - 1:
+                    break
+
+                leaderboard = [
+                    {"genome": genome, "fitness": result.fitness()}
+                    for genome, result in scored[:5] if result.ok
+                ]
+                llm_children = llm_propose_genomes(
+                    cfg, leaderboard, gen_report.failure_counts, ev.llm_proposals_per_gen, rng,
+                )
+
+                def tournament() -> dict[str, Any]:
+                    contenders = rng.sample(scored, min(ev.tournament_size, len(scored)))
+                    return max(contenders, key=lambda pair: pair[1].fitness())[0]
+
+                next_pop = [(g, "elite", genome_id(g)) for g, _ in scored[:ev.elite_keep]]
+                next_pop.extend((g, origin, None) for g, origin in llm_children)
+                next_pop.extend(
+                    (clamp_to_risk_bounds(random_genome(rng), cfg), "exploration", None)
+                    for _ in range(max(2, int(ev.population_size * 0.15)))
+                )
+                while len(next_pop) < ev.population_size:
+                    parent = tournament()
+                    child = mutate(crossover(parent, tournament(), rng), rng, ev.mutation_sigma)
+                    next_pop.append((clamp_to_risk_bounds(child, cfg), "mutation", genome_id(parent)))
+                population = next_pop
+        registry.journal.finish(experiment_id, "completed")
+        completed = True
+    except BaseException as exc:
+        status = "interrupted" if isinstance(exc, (KeyboardInterrupt, SystemExit, BrokenProcessPool)) else "failed"
+        registry.journal.finish(experiment_id, status, reason=type(exc).__name__)
+        raise
     finally:
         if pool is not None:
-            pool.shutdown()
+            pool.shutdown(wait=completed, cancel_futures=not completed)
 
     return {
         "sleeve": sleeve,
         "generations": ev.generations,
         "experiment_id": experiment_id,
+        "accounting": registry.journal.accounting(experiment_id),
         "gate_passers": [],
         "best_ever": best_ever.to_dict() if best_ever else None,
         "leaderboard": registry.research_leaderboard(sleeve, experiment_id=experiment_id),

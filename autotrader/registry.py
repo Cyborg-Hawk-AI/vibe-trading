@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from autotrader.bootstrap import state_dir
+from autotrader.journal import SCHEMA as JOURNAL_SCHEMA, ResearchJournal, digest
+from autotrader.llm import redact_text
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS strategies (
@@ -109,23 +111,15 @@ CREATE TABLE IF NOT EXISTS frozen_candidates (
 class Registry:
     def __init__(self, path: str | Path | None = None):
         self.path = Path(path) if path else state_dir() / "registry.db"
-        self._conn = sqlite3.connect(str(self.path))
+        self._conn = sqlite3.connect(str(self.path), timeout=30)
         self._conn.execute("PRAGMA foreign_keys = ON")
-        self._conn.executescript(_SCHEMA)
-
-        columns = {
-            row[1]
-            for row in self._conn.execute(
-                "PRAGMA table_info(results)"
-            )
-        }
-
-        if "train_sharpe" not in columns:
-            self._conn.execute(
-                "ALTER TABLE results ADD COLUMN train_sharpe REAL"
-            )
-
-        self._conn.commit()
+        self._conn.execute("PRAGMA synchronous = FULL")
+        self._conn.executescript(_SCHEMA + JOURNAL_SCHEMA)
+        self.journal = ResearchJournal(self._conn)
+        with self.journal.transaction():
+            columns = {row[1] for row in self._conn.execute("PRAGMA table_info(results)")}
+            if "train_sharpe" not in columns:
+                self._conn.execute("ALTER TABLE results ADD COLUMN train_sharpe REAL")
 
     def close(self) -> None:
         self._conn.close()
@@ -225,17 +219,65 @@ class Registry:
 
     def start_experiment(self, sleeve: str, partition: str, metadata: dict) -> str:
         experiment_id = uuid.uuid4().hex
-        with self._conn:
+        with self.journal.transaction():
             self._conn.execute(
                 "INSERT INTO research_experiments VALUES (?,?,?,?,?)",
                 (experiment_id, sleeve, partition, json.dumps(metadata, allow_nan=False), time.time()),
             )
+            self.journal.append_locked(experiment_id, "experiment_started", {
+                "sleeve": sleeve, "partition": partition, "metadata_sha256": digest(metadata),
+            })
         return experiment_id
+
+    def record_experiment_inputs(self, experiment_id: str, dataset: dict) -> None:
+        with self.journal.transaction():
+            self.journal.running_sleeve_locked(experiment_id)
+            raw, = self._conn.execute(
+                "SELECT metadata_json FROM research_experiments WHERE id = ?", (experiment_id,),
+            ).fetchone()
+            metadata = json.loads(raw)
+            if "dataset" in metadata:
+                raise ValueError("Experiment input fingerprint already exists")
+            metadata["dataset"] = dataset
+            self._conn.execute(
+                "UPDATE research_experiments SET metadata_json = ? WHERE id = ?",
+                (json.dumps(metadata, allow_nan=False), experiment_id),
+            )
+            self.journal.append_locked(experiment_id, "experiment_inputs", {
+                "metadata_sha256": digest(metadata), "dataset_sha256": digest(dataset),
+            })
+
+    def record_attempt_result(self, attempt_id: str, result: dict) -> None:
+        """Commit the trial projection and terminal attempt event atomically."""
+        with self.journal.transaction():
+            experiment_id, intent, _ = self.journal.attempt_locked(attempt_id)
+            if any(result[key] != intent[key] for key in ("genome", "interval", "sleeve")):
+                raise ValueError("Trial does not match evaluation intent")
+            result = dict(result, error=redact_text(result.get("error") or ""))
+            trial_id = self._insert_trial(
+                experiment_id, intent["generation"], result, intent["origin"], intent["parent_gid"],
+            )
+            self.journal.outcome_locked(
+                attempt_id, "successful" if result["ok"] else "failed",
+                trial_id=trial_id, error=redact_text(result.get("error") or "") or None,
+                result_sha256=digest(result),
+            )
 
     def record_trial(
         self, experiment_id: str, generation: int, result: dict,
         origin: str, parent_gid: str | None = None,
     ) -> None:
+        """Compatibility API for recording historical or externally produced trial rows."""
+        with self.journal.transaction():
+            managed = self._conn.execute(
+                "SELECT 1 FROM research_journal WHERE experiment_id = ? AND kind = 'experiment_inputs'",
+                (experiment_id,),
+            ).fetchone()
+            if managed is not None:
+                raise ValueError("Journaled experiments must record results against a dispatched attempt")
+            self._insert_trial(experiment_id, generation, result, origin, parent_gid)
+
+    def _insert_trial(self, experiment_id, generation, result, origin, parent_gid) -> int:
         sleeve, partition = self._conn.execute(
             "SELECT sleeve, partition FROM research_experiments WHERE id = ?",
             (experiment_id,),
@@ -253,15 +295,15 @@ class Registry:
                 raise ValueError("Successful validation requires all advanced methods")
             scores = (int(result["gate_passed"]), result["oos_pass_rate"],
                       result["oos_mean_window_ret"])
-        with self._conn:
-            self._conn.execute(
-                """INSERT INTO research_trials (
-                    experiment_id, generation, gid, origin, parent_gid, ok,
-                    score_a, score_b, score_c, result_json
-                ) VALUES (?,?,?,?,?,?,?,?,?,?)""",
-                (experiment_id, generation, result["gid"], origin, parent_gid,
-                 int(result["ok"]), *scores, json.dumps(result, allow_nan=False)),
-            )
+        row = self._conn.execute(
+            """INSERT INTO research_trials (
+                experiment_id, generation, gid, origin, parent_gid, ok,
+                score_a, score_b, score_c, result_json
+            ) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            (experiment_id, generation, result["gid"], origin, parent_gid,
+             int(result["ok"]), *scores, json.dumps(result, allow_nan=False)),
+        )
+        return row.lastrowid
 
     def record_research_generation(
         self, experiment_id: str, generation: int, best_gid: str,
@@ -281,7 +323,7 @@ class Registry:
                FROM research_trials t JOIN research_experiments e ON e.id = t.experiment_id
                WHERE e.sleeve = ? AND e.partition = ? AND t.ok = 1
                  AND (? IS NULL OR e.id = ?)
-               ORDER BY score_a DESC, score_b DESC, score_c DESC, t.id
+               ORDER BY score_a DESC, score_b DESC, score_c DESC, t.generation, t.gid, t.id
                LIMIT ?""",
             (sleeve, partition, experiment_id, experiment_id, limit),
         )

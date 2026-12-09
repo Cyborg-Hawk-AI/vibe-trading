@@ -18,11 +18,63 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from autotrader.config import LlmConfig
 
 logger = logging.getLogger(__name__)
+
+
+_EVIDENCE = ContextVar("research_llm_evidence", default=None)
+_CREDENTIAL_PATTERNS = (
+    re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+"),
+    re.compile(r"(?i)(?:[\w-]*(?:api[_-]?key|token|secret|password|credentials?)[\w-]*)(?:[\"']?\s*[:=]\s*)(?:\"[^\"]*\"|'[^']*'|[^\s,;}]+)"),
+    re.compile(r"\b(?:gh[pousr]_|github_pat_|xox[baprs]-|sk-(?:proj-)?)[A-Za-z0-9_-]{12,}"),
+    re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
+    re.compile(r"https?://[^\s/:]+:[^\s/@]+@"),
+)
+
+
+def redact_text(value: str, known_secret: str = "") -> str:
+    if known_secret:
+        value = value.replace(known_secret, "[REDACTED]")
+    for pattern in _CREDENTIAL_PATTERNS:
+        value = pattern.sub('[REDACTED]', value)
+    return value
+
+
+_SENSITIVE_FIELDS = re.compile(
+    r"(?:^|[_-])(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password|credentials?|authorization)(?:$|[_-])",
+    re.IGNORECASE,
+)
+
+
+def redact_evidence(value: Any, known_secret: str = "") -> Any:
+    if isinstance(value, str):
+        return redact_text(value, known_secret)
+    if isinstance(value, dict):
+        return {
+            redact_text(key, known_secret): (
+                "[REDACTED]" if _SENSITIVE_FIELDS.search(key) else redact_evidence(item, known_secret)
+            )
+            for key, item in value.items()
+        }
+    if isinstance(value, (tuple, list)):
+        return [redact_evidence(item, known_secret) for item in value]
+    return value
+
+
+@contextmanager
+def capture_chat(record):
+    """Capture sanitized model-visible inputs and responses for one research context."""
+    token = _EVIDENCE.set(record)
+    try:
+        yield
+    finally:
+        _EVIDENCE.reset(token)
 
 
 def _chat_kimi(
@@ -68,7 +120,7 @@ def _chat_kimi(
             return None
         return content
     except Exception as exc:  # noqa: BLE001 — any failure routes to the next provider
-        logger.warning("Kimi call failed (%s); trying next provider", exc)
+        logger.warning("Kimi call failed (%s); trying next provider", type(exc).__name__)
         return None
 
 
@@ -99,7 +151,7 @@ def _chat_bedrock(
         parts = response["output"]["message"]["content"]
         return "".join(p.get("text", "") for p in parts)
     except Exception as exc:  # noqa: BLE001 — degrade to deterministic pipeline
-        logger.warning("Bedrock call failed (%s); continuing without LLM", exc)
+        logger.warning("Bedrock call failed (%s); continuing without LLM", type(exc).__name__)
         return None
 
 
@@ -114,17 +166,32 @@ def chat(
     max_tokens: int = 1200,
 ) -> str | None:
     """One chat completion through the provider chain. None if all fail."""
+    record = _EVIDENCE.get()
+    settings = {"max_tokens": max_tokens}
+    prompt = {"system": system, "user": user}
     if not llm.available:
+        if record is not None:
+            record(redact_evidence({"provider": None, "model": llm.model, "settings": settings,
+                                    "prompt": prompt, "response": None}, llm.api_key))
         return None
     for name in llm.provider_order:
         fn = _PROVIDERS.get(name)
         if fn is None:
             continue
+        provider_settings = {**settings, **(
+            {"temperature": 0.6} if name == "bedrock" else {"reasoning_effort": "low"}
+        )}
+        model = llm.bedrock_model if name == "bedrock" else llm.model
         reply = fn(llm, system, user, max_tokens=max_tokens)
+        if record is not None:
+            record(redact_evidence({
+                "provider": name, "model": model, "settings": provider_settings,
+                "prompt": prompt, "response": reply,
+            }, llm.api_key))
         if reply:
             if name != llm.provider_order[0]:
                 logger.info("LLM reply served by fallback provider %r", name)
-            return reply
+            return redact_text(reply, llm.api_key)
     return None
 
 

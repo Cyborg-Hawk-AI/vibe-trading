@@ -16,7 +16,7 @@ from typing import Any
 
 from autotrader.bootstrap import state_dir
 from autotrader.config import PipelineConfig
-from autotrader.llm import chat, extract_json_block
+from autotrader.llm import chat, extract_json_block, redact_evidence
 from autotrader.strategy_space import HARD_GENE_SPACE
 
 logger = logging.getLogger(__name__)
@@ -184,6 +184,7 @@ def checkin_cycle(
     path = checkins_dir() / (
         f"{payload.get('sleeve','all')}_cycle{payload.get('cycle',0):04d}_{uuid.uuid4().hex}.json"
     )
+    record = redact_evidence(record, cfg.llm.api_key)
     path.write_text(json.dumps(record, indent=2, default=str), encoding="utf-8")
     logger.info(
         "[checkin] %s cycle %s -> memo %d chars, %d amendments accepted",
