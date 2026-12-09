@@ -211,8 +211,11 @@ def test_frozen_candidate_stays_auditable_during_validation_lock(tmp_path):
     registry = Registry(tmp_path / "registry.db")
     exp = registry.start_experiment("equities", "train", {})
     result = SimulationResult({}, "fixture", "equities", True)
-    registry.record_trial(exp, 0, result.to_dict(), "seed")
-    registry.record_trial(exp, 1, result.to_dict(), "elite")
+    for generation, origin in enumerate(("seed", "elite")):
+        attempt, = registry.journal.prepare_generation(exp, generation, [({}, origin, None, "1D")], 1)
+        registry.journal.dispatch(attempt)
+        registry.journal.submitted(attempt)
+        registry.record_attempt_result(attempt, result.to_dict())
     board = registry.research_leaderboard("equities")
     assert len(board) == 2 and board[0]["trial_id"] != board[1]["trial_id"]
     candidate = registry.freeze_candidate(board[0]["trial_id"])
@@ -268,7 +271,10 @@ def test_checkin_payload_excludes_validation_and_legacy_rows():
 
 def test_ordinary_validation_cannot_be_recorded_as_success(tmp_path):
     registry = Registry(tmp_path / "registry.db")
-    experiment = registry.start_experiment("equities", "validation", {})
+    experiment = "historical-validation"
+    with registry._conn:
+        registry._conn.execute("INSERT INTO research_experiments VALUES (?,?,?,?,?)",
+                               (experiment, "equities", "validation", "{}", 0))
     ordinary = SimulationResult(
         {}, "trial", "equities", True, partition="validation", gate_passed=True,
     )

@@ -86,14 +86,22 @@ def test_shared_export_strips_legacy_validation_and_unshared_attributes(tmp_path
     train = registry.start_experiment("equities", "train", {})
     record = simulator.SimulationResult({}, "training-evidence", "equities", True)
     record.run_dir = "/internal/path"
-    registry.record_trial(train, 0, record.to_dict(), "seed")
+    attempt, = registry.journal.prepare_generation(train, 0, [({}, "seed", None, "1D")], 1)
+    registry.journal.dispatch(attempt)
+    registry.journal.submitted(attempt)
+    registry.record_attempt_result(attempt, record.to_dict())
     registry.record_research_generation(train, 0, record.gid, {}, "training-memo")
-    valid = registry.start_experiment("equities", "validation", {})
+    valid = "historical-validation"
+    with registry._conn:
+        registry._conn.execute("INSERT INTO research_experiments VALUES (?,?,?,?,?)",
+                               (valid, "equities", "validation", "{}", 0))
     record.partition = "validation"
     record.gid = "private-evidence"
     record.validation = {method: {"value": 1} for method in simulator.VALIDATION_METHODS}
     registry.record_trial(valid, 0, record.to_dict(), "fixture")
-    registry.record_research_generation(valid, 0, record.gid, {}, "private-memo")
+    with registry._conn:
+        registry._conn.execute("INSERT INTO research_generations VALUES (?,?,?,?,?)",
+                               (valid, 0, record.gid, "{}", "private-memo"))
 
     target = tmp_path / "shared.json"
     assert registry.leaderboard("equities")[0]["gid"] == "legacy-evidence"

@@ -157,22 +157,12 @@ def run_daemon(
             registry.close()
             break
 
-        # Rough simulated-trade counter: sum of trade_count over leaderboard-
-        # recorded results is an undercount; use best-effort registry scan.
-        try:
-            cur = registry._conn.execute(  # noqa: SLF001 — internal daemon use
-                "SELECT COALESCE(SUM(json_extract(result_json, '$.trade_count')), 0)"
-                " FROM research_trials t JOIN research_experiments e ON e.id = t.experiment_id"
-                " WHERE e.partition = 'train'"
-            )
-            total_registry_trades = int(cur.fetchone()[0])
-            cycle_trades = max(total_registry_trades - state.get("_registry_trades_seen", 0), 0)
-            state["_registry_trades_seen"] = total_registry_trades
-            state["simulated_trades_total"] = (
-                int(state.get("simulated_trades_total", 0)) + cycle_trades
-            )
-        except Exception:  # noqa: BLE001
-            pass
+        total_registry_trades = registry.training_trade_count()
+        cycle_trades = max(total_registry_trades - state.get("_registry_trades_seen", 0), 0)
+        state["_registry_trades_seen"] = total_registry_trades
+        state["simulated_trades_total"] = (
+            int(state.get("simulated_trades_total", 0)) + cycle_trades
+        )
 
         # Cycle-level LLM check-in + amendments.
         all_results = [

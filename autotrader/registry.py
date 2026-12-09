@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from autotrader.bootstrap import state_dir
-from autotrader.journal import SCHEMA as JOURNAL_SCHEMA, ResearchJournal, digest
+from autotrader.journal import SCHEMA as JOURNAL_SCHEMA, ResearchJournal, digest, trial_scores
 from autotrader.llm import redact_text
 
 _SCHEMA = """
@@ -232,10 +232,12 @@ class Registry:
     def record_experiment_inputs(self, experiment_id: str, dataset: dict) -> None:
         with self.journal.transaction():
             self.journal.running_sleeve_locked(experiment_id)
-            raw, = self._conn.execute(
-                "SELECT metadata_json FROM research_experiments WHERE id = ?", (experiment_id,),
-            ).fetchone()
-            metadata = json.loads(raw)
+            metadata = self.journal.experiment_metadata_locked(experiment_id)
+            if self._conn.execute(
+                "SELECT 1 FROM research_journal WHERE experiment_id = ? AND kind = 'intent'",
+                (experiment_id,),
+            ).fetchone():
+                raise ValueError("Experiment inputs must be recorded before evaluation intent")
             if "dataset" in metadata:
                 raise ValueError("Experiment input fingerprint already exists")
             metadata["dataset"] = dataset
@@ -270,7 +272,7 @@ class Registry:
         """Compatibility API for recording historical or externally produced trial rows."""
         with self.journal.transaction():
             managed = self._conn.execute(
-                "SELECT 1 FROM research_journal WHERE experiment_id = ? AND kind = 'experiment_inputs'",
+                "SELECT 1 FROM research_journal WHERE experiment_id = ? AND kind = 'experiment_started'",
                 (experiment_id,),
             ).fetchone()
             if managed is not None:
@@ -287,21 +289,18 @@ class Registry:
         if partition == "train":
             if result["gate_passed"]:
                 raise ValueError("Training cannot record a promotion pass")
-            scores = result["fitness"]
         else:
             from autotrader.simulator import incomplete_validation_methods
 
             if result["ok"] and incomplete_validation_methods(result.get("validation", {})):
                 raise ValueError("Successful validation requires all advanced methods")
-            scores = (int(result["gate_passed"]), result["oos_pass_rate"],
-                      result["oos_mean_window_ret"])
         row = self._conn.execute(
             """INSERT INTO research_trials (
                 experiment_id, generation, gid, origin, parent_gid, ok,
                 score_a, score_b, score_c, result_json
             ) VALUES (?,?,?,?,?,?,?,?,?,?)""",
             (experiment_id, generation, result["gid"], origin, parent_gid,
-             int(result["ok"]), *scores, json.dumps(result, allow_nan=False)),
+             int(result["ok"]), *trial_scores(result), json.dumps(result, allow_nan=False)),
         )
         return row.lastrowid
 
@@ -309,11 +308,15 @@ class Registry:
         self, experiment_id: str, generation: int, best_gid: str,
         diagnostics: dict, memo: str,
     ) -> None:
-        with self._conn:
+        with self.journal.transaction():
+            self.journal.running_sleeve_locked(experiment_id)
             self._conn.execute(
                 "INSERT INTO research_generations VALUES (?,?,?,?,?)",
                 (experiment_id, generation, best_gid, json.dumps(diagnostics), memo),
             )
+            self.journal.append_locked(experiment_id, "generation_recorded", {
+                "generation": generation, "sha256": digest([best_gid, diagnostics, memo]),
+            })
 
     def _partition_leaderboard(
         self, sleeve: str, partition: str, limit: int, experiment_id: str | None,
@@ -335,13 +338,27 @@ class Registry:
     def research_leaderboard(
         self, sleeve: str, limit: int = 10, *, experiment_id: str | None = None,
     ) -> list[dict]:
-        return self._partition_leaderboard(sleeve, "train", limit, experiment_id)
+        with self.journal.read_snapshot():
+            self.journal.verify_projections_locked()
+            return self._partition_leaderboard(sleeve, "train", limit, experiment_id)
+
+    def training_trade_count(self) -> int:
+        with self.journal.read_snapshot():
+            self.journal.verify_projections_locked()
+            return self._conn.execute(
+                """SELECT COALESCE(SUM(json_extract(t.result_json, '$.trade_count')), 0)
+                   FROM research_trials t JOIN research_experiments e ON e.id = t.experiment_id
+                   WHERE e.partition = 'train'"""
+            ).fetchone()[0]
 
     def validation_leaderboard(self, sleeve: str, limit: int = 10) -> list[dict]:
-        return self._partition_leaderboard(sleeve, "validation", limit, None)
+        with self.journal.read_snapshot():
+            self.journal.verify_projections_locked()
+            return self._partition_leaderboard(sleeve, "validation", limit, None)
 
     def freeze_candidate(self, trial_id: int) -> str:
-        with self._conn:
+        with self.journal.transaction():
+            self.journal.verify_projections_locked()
             trial = self._conn.execute(
                 """SELECT t.id FROM research_trials t
                    JOIN research_experiments e ON e.id = t.experiment_id
@@ -359,16 +376,18 @@ class Registry:
             ).fetchone()[0]
 
     def frozen_candidate(self, candidate_id: str) -> tuple[dict, dict]:
-        row = self._conn.execute(
-            """SELECT t.result_json, e.metadata_json, e.id FROM frozen_candidates c
-               JOIN research_trials t ON t.id = c.trial_id
-               JOIN research_experiments e ON e.id = t.experiment_id
-               WHERE c.id = ?""",
-            (candidate_id,),
-        ).fetchone()
-        if row is None:
-            raise ValueError(f"Unknown frozen candidate: {candidate_id}")
-        return dict(json.loads(row[0]), experiment_id=row[2]), json.loads(row[1])
+        with self.journal.read_snapshot():
+            self.journal.verify_projections_locked()
+            row = self._conn.execute(
+                """SELECT t.result_json, e.metadata_json, e.id FROM frozen_candidates c
+                   JOIN research_trials t ON t.id = c.trial_id
+                   JOIN research_experiments e ON e.id = t.experiment_id
+                   WHERE c.id = ?""",
+                (candidate_id,),
+            ).fetchone()
+            if row is None:
+                raise ValueError(f"Unknown frozen candidate: {candidate_id}")
+            return dict(json.loads(row[0]), experiment_id=row[2]), json.loads(row[1])
 
     def leaderboard(self, sleeve: str, limit: int = 10) -> list[dict[str, Any]]:
         cur = self._conn.execute(
@@ -401,26 +420,31 @@ class Registry:
             "partition", "genome", "fitness", "train_pass_rate", "train_mean_window_ret",
             "train_sharpe",
         )
-        training = {
-            sleeve: [
-                {key: trial[key] for key in fields if key in trial}
-                for trial in self.research_leaderboard(sleeve, 20)
-            ]
-            for sleeve in ("equities", "equities_penny", "crypto")
-        }
-        generations = self._conn.execute(
-            """SELECT e.sleeve, g.experiment_id, g.generation, g.best_gid
-               FROM research_generations g JOIN research_experiments e ON e.id = g.experiment_id
-               WHERE e.partition = 'train'
-               ORDER BY e.sleeve, g.experiment_id, g.generation"""
-        )
-        out = {
-            "exported_at": time.time(),
-            "leaderboards": training,
-            "training_leaderboards": training,
-            "generations": [
-                {"sleeve": sleeve, "experiment_id": experiment_id, "generation": gen, "best_gid": gid}
-                for sleeve, experiment_id, gen, gid in generations
-            ],
-        }
+        with self.journal.read_snapshot():
+            self.journal.verify_projections_locked()
+            training = {
+                sleeve: [
+                    {key: trial[key] for key in fields if key in trial}
+                    for trial in self._partition_leaderboard(sleeve, "train", 20, None)
+                ]
+                for sleeve in ("equities", "equities_penny", "crypto")
+            }
+            generations = self._conn.execute(
+                """SELECT e.sleeve, g.experiment_id, g.generation, g.best_gid
+                   FROM research_generations g JOIN research_experiments e ON e.id = g.experiment_id
+                   WHERE e.partition = 'train'
+                     AND EXISTS (SELECT 1 FROM research_journal j WHERE j.experiment_id = g.experiment_id
+                                 AND j.kind = 'generation_recorded'
+                                 AND json_extract(j.payload_json, '$.generation') = g.generation)
+                   ORDER BY e.sleeve, g.experiment_id, g.generation"""
+            )
+            out = {
+                "exported_at": time.time(),
+                "leaderboards": training,
+                "training_leaderboards": training,
+                "generations": [
+                    {"sleeve": sleeve, "experiment_id": experiment_id, "generation": gen, "best_gid": gid}
+                    for sleeve, experiment_id, gen, gid in generations
+                ],
+            }
         Path(path).write_text(json.dumps(out, indent=2, allow_nan=False), encoding="utf-8")

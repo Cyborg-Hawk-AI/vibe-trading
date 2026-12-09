@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import re
 import json
 import sqlite3
 import time
@@ -67,6 +68,60 @@ def verify_checkpoint(events: list[dict], checkpoint: dict) -> None:
         raise ValueError("Journal does not match the independently retained checkpoint")
 
 
+def trial_scores(result: dict) -> tuple:
+    """Derive ranking fields from the authenticated result."""
+    if result["partition"] == "train":
+        return tuple(result["fitness"])
+    return int(result["gate_passed"]), result["oos_pass_rate"], result["oos_mean_window_ret"]
+
+
+def retry_context(metadata: dict, interval: str) -> str:
+    from dataclasses import fields
+    from datetime import datetime
+
+    from autotrader.config import (
+        CapitalConfig, DataConfig, DaytradeGateConfig, FrictionConfig, GateConfig, PipelineConfig, RiskConfig,
+    )
+
+    sections = {
+        "capital": CapitalConfig, "friction": FrictionConfig, "gate": GateConfig,
+        "daytrade_gate": DaytradeGateConfig, "risk": RiskConfig, "data": DataConfig,
+    }
+    config = metadata.get("config")
+    dataset = metadata.get("dataset")
+    symbols = metadata.get("requested_symbols")
+    if (not isinstance(config, dict) or config.keys() != sections.keys()
+            or not isinstance(dataset, dict) or not isinstance(symbols, list)
+            or not symbols or any(not isinstance(code, str) or not code for code in symbols)
+            or len(set(symbols)) != len(symbols)):
+        raise ValueError("Retry requires complete evaluation context")
+    for section, cls in sections.items():
+        values = config[section]
+        if not isinstance(values, dict) or values.keys() != {field.name for field in fields(cls)}:
+            raise ValueError("Retry requires complete evaluation configuration")
+    try:
+        dates = PipelineConfig.from_overrides(config).data
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Retry requires valid evaluation configuration") from exc
+    coverage = dataset.get(interval)
+    if (interval not in dates.intervals or not isinstance(coverage, dict)
+            or set(coverage) != set(symbols)):
+        raise ValueError("Retry requires complete dataset fingerprints")
+    for entry in coverage.values():
+        if (not isinstance(entry, dict) or type(entry.get("bars")) is not int or entry["bars"] <= 0
+                or not re.fullmatch(r"[0-9a-f]{64}", str(entry.get("sha256", "")))):
+            raise ValueError("Retry requires valid dataset fingerprints")
+        try:
+            first = datetime.fromisoformat(entry["first_bar"])
+            last = datetime.fromisoformat(entry["last_bar"])
+            if (first > last or not dates.start_date <= first.date().isoformat()
+                    or not last.date().isoformat() < dates.train_end_date):
+                raise ValueError
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Retry requires valid dataset coverage") from exc
+    return digest({"config": config, "dataset": dataset, "requested_symbols": symbols})
+
+
 class ResearchJournal:
     def __init__(self, connection: sqlite3.Connection):
         self._conn = connection
@@ -81,6 +136,48 @@ class ResearchJournal:
         except BaseException:
             self._conn.rollback()
             raise
+
+    @contextmanager
+    def read_snapshot(self):
+        """Read projections and evidence in the same SQLite snapshot."""
+        self._conn.execute("BEGIN")
+        try:
+            yield
+        finally:
+            self._conn.rollback()
+
+    def _verify_experiment(self, experiment_id, started, inputs) -> dict:
+        row = self._conn.execute(
+            "SELECT sleeve, partition, metadata_json FROM research_experiments WHERE id = ?",
+            (experiment_id,),
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"Missing experiment projection {experiment_id}")
+        sleeve, partition, raw = row
+        metadata = json.loads(raw)
+        original = dict(metadata)
+        if inputs is not None:
+            if ("dataset" not in original or digest(metadata) != inputs["metadata_sha256"]
+                    or digest(original.pop("dataset")) != inputs["dataset_sha256"]):
+                raise ValueError(f"Experiment input projection does not match journal for {experiment_id}")
+        if (sleeve != started["sleeve"] or partition != started["partition"]
+                or digest(original) != started["metadata_sha256"]):
+            raise ValueError(f"Experiment projection does not match journal for {experiment_id}")
+        return metadata
+
+    def experiment_metadata_locked(self, experiment_id: str, *, require_inputs=False) -> dict:
+        records = {
+            kind: json.loads(raw) for kind, raw in self._conn.execute(
+                "SELECT kind, payload_json FROM research_journal WHERE experiment_id = ? "
+                "AND kind IN ('experiment_started', 'experiment_inputs') ORDER BY seq",
+                (experiment_id,),
+            )
+        }
+        if "experiment_started" not in records or (require_inputs and "experiment_inputs" not in records):
+            raise ValueError("Expected journaled experiment with complete input evidence")
+        return self._verify_experiment(
+            experiment_id, records["experiment_started"], records.get("experiment_inputs"),
+        )
 
     def append_locked(self, experiment_id, kind, payload, attempt_id=None) -> None:
         if not self._conn.in_transaction:
@@ -116,6 +213,7 @@ class ResearchJournal:
         ).fetchone()
         if row is None:
             raise ValueError("Expected a running, journaled training experiment")
+        self.experiment_metadata_locked(experiment_id)
         return row[0]
 
     def prepare_generation(self, experiment_id, generation, proposals, limit) -> list[str]:
@@ -209,15 +307,11 @@ class ResearchJournal:
             ).fetchone()
             if row is None or json.loads(row[0])["status"] not in TERMINAL_FAILURES or payload["sleeve"] != sleeve:
                 raise ValueError("Retry requires an earlier unsuccessful attempt in the same sleeve")
-            contexts = []
-            for identifier in (previous_experiment, experiment_id):
-                raw, = self._conn.execute(
-                    "SELECT metadata_json FROM research_experiments WHERE id = ?", (identifier,),
-                ).fetchone()
-                metadata = json.loads(raw)
-                contexts.append(digest({
-                    "config": metadata.get("config"), "dataset": metadata.get("dataset"),
-                }))
+            self.verify_projections_locked()
+            contexts = [
+                retry_context(self.experiment_metadata_locked(identifier, require_inputs=True), payload["interval"])
+                for identifier in (previous_experiment, experiment_id)
+            ]
             if contexts[0] != contexts[1]:
                 raise ValueError("Retry requires the earlier attempt's evaluation context")
             attempt_id = uuid.uuid4().hex
@@ -303,23 +397,72 @@ class ResearchJournal:
             for seq, experiment_id, attempt_id, kind, now, raw, previous, sha in rows
         ]
 
+    def verify_projections_locked(self) -> tuple[list[dict], dict]:
+        """Check the complete managed projection, including rows excluded by ranking filters."""
+        events = self.events()
+        checkpoint = {"version": VERSION, "event_count": len(events),
+                      "head_sha256": events[-1]["sha256"] if events else GENESIS}
+        verify_checkpoint(events, checkpoint)
+        starts, inputs, intents, outcomes, generations = {}, {}, {}, {}, {}
+        for event in events:
+            experiment_id, kind, payload = event["experiment_id"], event["kind"], event["payload"]
+            attempt_id = event["attempt_id"]
+            if kind == "experiment_started":
+                starts[experiment_id] = payload
+            elif kind == "experiment_inputs":
+                inputs[experiment_id] = payload
+            elif kind == "intent":
+                intents[attempt_id] = (experiment_id, payload)
+            elif kind == "outcome" and payload.get("trial_id") is not None:
+                trial_id = payload["trial_id"]
+                if trial_id in outcomes:
+                    raise ValueError(f"Duplicate trial evidence {trial_id}")
+                outcomes[trial_id] = (experiment_id, attempt_id, payload)
+            elif kind == "generation_recorded":
+                generations[experiment_id, payload["generation"]] = payload["sha256"]
+        for experiment_id, started in starts.items():
+            self._verify_experiment(experiment_id, started, inputs.get(experiment_id))
+
+        seen = set()
+        rows = self._conn.execute(
+            """SELECT id, experiment_id, generation, gid, origin, parent_gid,
+                      ok, score_a, score_b, score_c, result_json FROM research_trials"""
+        )
+        for trial_id, experiment_id, generation, gid, origin, parent, ok, a, b, c, raw in rows:
+            if trial_id not in outcomes:
+                if experiment_id in starts:
+                    raise ValueError(f"Managed trial {trial_id} lacks journal evidence")
+                continue
+            recorded_experiment, attempt_id, outcome = outcomes[trial_id]
+            intent_experiment, intent = intents.get(attempt_id, (None, {}))
+            result = json.loads(raw)
+            if (
+                not intent or experiment_id != recorded_experiment or experiment_id != intent_experiment
+                or digest(result) != outcome["result_sha256"]
+                or (generation, origin, parent) != (intent["generation"], intent["origin"], intent["parent_gid"])
+                or gid != result["gid"] or ok != int(result["ok"])
+                or (a, b, c) != trial_scores(result)
+                or any(result[key] != intent[key] for key in ("sleeve", "interval", "genome"))
+                or result["partition"] != starts[experiment_id]["partition"]
+                or outcome["status"] != ("successful" if ok else "failed")
+            ):
+                raise ValueError(f"Trial projection does not match journal for trial {trial_id}")
+            seen.add(trial_id)
+        if set(outcomes) != seen:
+            raise ValueError("Missing journaled trial projection")
+        for (experiment_id, generation), expected in generations.items():
+            row = self._conn.execute(
+                """SELECT best_gid, diagnostics_json, llm_memo FROM research_generations
+                   WHERE experiment_id = ? AND generation = ?""",
+                (experiment_id, generation),
+            ).fetchone()
+            if row is None or digest([row[0], json.loads(row[1]), row[2]]) != expected:
+                raise ValueError("Generation projection does not match journal")
+        return events, checkpoint
+
     def export(self, events_path: Path, checkpoint_path: Path) -> None:
-        self._conn.execute("BEGIN")
-        try:
-            events = self.events()
-            checkpoint = {"version": VERSION, "event_count": len(events),
-                          "head_sha256": events[-1]["sha256"] if events else GENESIS}
-            verify_checkpoint(events, checkpoint)
-            for event in events:
-                if event["kind"] != "outcome" or event["payload"].get("trial_id") is None:
-                    continue
-                row = self._conn.execute(
-                    "SELECT result_json FROM research_trials WHERE id = ?", (event["payload"]["trial_id"],),
-                ).fetchone()
-                if row is None or digest(json.loads(row[0])) != event["payload"]["result_sha256"]:
-                    raise ValueError(f"Trial projection does not match journal event {event['seq']}")
-        finally:
-            self._conn.rollback()
+        with self.read_snapshot():
+            events, checkpoint = self.verify_projections_locked()
         for path, value in ((events_path, events), (checkpoint_path, checkpoint)):
             with path.open("x", encoding="utf-8") as handle:
                 handle.write(canonical(value) + "\n")

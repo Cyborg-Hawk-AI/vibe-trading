@@ -75,3 +75,27 @@ or provider SDK state. Known API keys and common secret forms are redacted.
 Text redaction cannot identify every novel or transformed secret. Keep secrets
 out of research prompts and apply restricted access to checkpoint exports.
 The shared training export does not contain journal prompts or replies.
+
+## Verification addendum
+
+Journal-managed experiments are identified by their committed start event.
+The legacy trial writer is available only for historical experiments with no
+start event. Existing rows are preserved. Rankings, candidate reads and
+freezes, training totals, and journal and shared exports check managed
+projections in the same database snapshot as the read. They compare
+experiment identity and configuration, input fingerprints, ranking scores,
+trial identity, generation, proposal origin, parent lineage, and result
+content with canonical evidence. Pre-addendum generation summaries without
+corresponding journal events remain local audit records and are omitted
+from shared generation summaries.
+
+Retries require complete effective evaluation configuration, a committed
+input event, and coverage fingerprints for every requested symbol in the
+evaluated interval. Missing or changed context cannot establish a retry.
+The external checkpoint remains the independent trust anchor for the
+journal itself. Projection verification scans managed history before ranking
+so corrupted rows cannot hide outside a top-N query.
+
+The integrated Phase 1B regression backlog retains all 78 intentional
+legacy broker-policy conflicts and three pre-existing failures from the
+affected suites, with their original node IDs and classifications.

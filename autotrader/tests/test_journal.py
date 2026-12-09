@@ -68,15 +68,30 @@ def test_duplicate_hypotheses_have_distinct_attempts_and_keep_unselected_proposa
     registry.close()
 
 
+def evaluation_context():
+    fields = ("capital", "friction", "gate", "daytrade_gate", "risk", "data")
+    config = PipelineConfig().to_dict()
+    metadata = {"config": {field: config[field] for field in fields}, "requested_symbols": ["SYNTH.US"]}
+    dataset = {"1D": {"SYNTH.US": {
+        "bars": 30, "first_bar": "2025-01-02", "last_bar": "2025-02-14",
+        "sha256": digest({"fixture": "synthetic frames"}),
+    }}}
+    return metadata, dataset
+
+
 def test_parent_exit_recovers_committed_intents_and_preserves_retry_lineage(tmp_path):
     db = tmp_path / "abrupt.db"
+    metadata, dataset = evaluation_context()
     fixture = """
+import json
 import os
 from pathlib import Path
 from autotrader.registry import Registry
 from autotrader.simulator import SimulationResult
 registry = Registry(os.environ['TEST_JOURNAL_PATH'])
-experiment = registry.start_experiment('equities', 'train', {})
+metadata, dataset = json.loads(os.environ['TEST_CONTEXT'])
+experiment = registry.start_experiment('equities', 'train', metadata)
+registry.record_experiment_inputs(experiment, dataset)
 proposals = [({}, 'seed', None, '1D')] * 3
 first, second, third = registry.journal.prepare_generation(experiment, 0, proposals, 3)
 registry.journal.dispatch(first)
@@ -87,7 +102,8 @@ os._exit(42)
 """
     process = subprocess.run(
         [sys.executable, "-c", fixture],
-        env={"PATH": "/usr/bin:/bin", "AUTOTRADER_LLM_DISABLE": "1", "TEST_JOURNAL_PATH": str(db)},
+        env={"PATH": "/usr/bin:/bin", "AUTOTRADER_LLM_DISABLE": "1", "TEST_JOURNAL_PATH": str(db),
+             "TEST_CONTEXT": json.dumps((metadata, dataset))},
         check=False,
     )
     assert process.returncode == 42
@@ -105,7 +121,8 @@ os._exit(42)
     assert counts["dispatch_requests"] == 2
     assert counts["submitted"] == counts["completed_evaluations"] == 1
     assert counts["unresolved"] == 0
-    followup = registry.start_experiment("equities", "train", {})
+    followup = registry.start_experiment("equities", "train", metadata)
+    registry.record_experiment_inputs(followup, dataset)
     retry = registry.journal.retry(second, followup)
     assert retry not in outcomes
     event = registry.journal.events()[-1]
@@ -304,8 +321,71 @@ def test_failed_trial_remains_recorded_and_excluded_from_leaderboard(tmp_path):
 def test_managed_experiment_rejects_legacy_result_insertion(tmp_path):
     registry = Registry(tmp_path / "managed.db")
     experiment = registry.start_experiment("equities", "train", {})
-    registry.record_experiment_inputs(experiment, {"1D": {}})
     with pytest.raises(ValueError, match="dispatched attempt"):
         registry.record_trial(experiment, 0, result(), "seed")
     assert registry.research_leaderboard("equities") == []
     registry.close()
+
+
+@pytest.mark.parametrize("change", [
+    "UPDATE research_trials SET score_a = 7",
+    "UPDATE research_trials SET score_b = 7",
+    "UPDATE research_trials SET score_c = 7",
+    "UPDATE research_trials SET origin = 'modified'",
+    "UPDATE research_trials SET parent_gid = 'modified'",
+    "UPDATE research_trials SET gid = 'modified'",
+    "UPDATE research_trials SET generation = 900",
+    "UPDATE research_trials SET ok = 0",
+    "UPDATE research_experiments SET metadata_json = json_set(metadata_json, '$.config.capital.equities_usd', 5)",
+    "UPDATE research_generations SET best_gid = 'modified'",
+    "DELETE FROM research_trials",
+])
+def test_consumer_and_export_reject_inconsistent_projections(tmp_path, change):
+    db = tmp_path / "tamper.db"
+    registry = Registry(db)
+    metadata, dataset = evaluation_context()
+    exp = registry.start_experiment("equities", "train", metadata)
+    registry.record_experiment_inputs(exp, dataset)
+    attempt, = intents(registry, exp, [({}, "elite", "parent", "1D")])
+    registry.journal.dispatch(attempt)
+    registry.journal.submitted(attempt)
+    registry.record_attempt_result(attempt, result())
+    registry.record_research_generation(exp, 0, "fixture", {}, "")
+    trial = registry.research_leaderboard("equities")[0]["trial_id"]
+    candidate = registry.freeze_candidate(trial)
+    with sqlite3.connect(db) as conn:
+        conn.execute(change)
+    for consume in (
+        lambda: registry.research_leaderboard("equities", limit=1),
+        lambda: registry.freeze_candidate(trial),
+        lambda: registry.frozen_candidate(candidate),
+        lambda: registry.export_json(tmp_path / "shared"),
+        lambda: registry.journal.export(tmp_path / "events", tmp_path / "checkpoint"),
+    ):
+        with pytest.raises(ValueError, match="projection"):
+            consume()
+    assert not (tmp_path / "checkpoint").exists()
+    registry.close()
+
+
+@pytest.mark.parametrize("invalid", ["both_absent", "empty", "missing_symbol", "different_config", "different_hash"])
+def test_retry_refuses_incomplete_or_changed_context(tmp_path, invalid):
+    reg = Registry(tmp_path / "retry.db")
+    metadata, dataset = evaluation_context()
+    old = reg.start_experiment("equities", "train", {} if invalid == "both_absent" else metadata)
+    if invalid != "both_absent":
+        reg.record_experiment_inputs(old, {"1D": {}} if invalid == "missing_symbol" else dataset)
+    attempt, = intents(reg, old, [({}, "seed", None, "1D")])
+    reg.journal.finish(old, "interrupted")
+    if invalid == "different_config":
+        metadata["config"]["capital"]["equities_usd"] = 900.0
+    if invalid == "different_hash":
+        dataset["1D"]["SYNTH.US"]["sha256"] = digest("different fixture")
+    new = reg.start_experiment("equities", "train", {} if invalid == "both_absent" else metadata)
+    if invalid != "both_absent":
+        reg.record_experiment_inputs(new, {} if invalid == "empty" else dataset)
+    before = reg.journal.events()
+    with pytest.raises(ValueError, match="complete|context|fingerprints"):
+        reg.journal.retry(attempt, new)
+    assert reg.journal.events() == before
+    reg.close()
