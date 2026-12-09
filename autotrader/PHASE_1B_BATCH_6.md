@@ -88,3 +88,29 @@ configuration when a prospective holdout is sealed. Do not rely on those
 settings to control data custody. Prospective holdout payloads must remain in
 external storage without a release path to research. This batch adds no
 prospective holdout evaluation policy. The Phase 9 routing lock remains in force.
+
+## Verification addendum
+
+Validation protocols, candidate approvals and releases use authorization version 2.
+Candidate approvals carry both the protocol ID and the exact signed protocol
+payload SHA-256. The candidate and release must match that digest. Version 1
+validation authorizations require fresh authority approval. Holdout seals and
+paper blackouts retain their original version. An exact, unexpired holdout seal
+can be checked repeatedly. Any change to its signed payload, including its
+expiry or either date, is a conflict. There is no automatic renewal pathway.
+An independent authority and custodian must approve a future renewal protocol
+before any replacement is supported. The original ledger commitment is retained.
+
+The private custody ledger's sibling `<ledger>.private-evidence` holds durable
+gzip objects. A completed attempt binds the signed approvals, frozen candidate
+digest, attempt ID, exact released dataset digest, and the full Batch 5
+execution ledger. Custody rereads and reconstructs the object before accepting
+completion. Failed writes leave the grant consumed. Private references and
+metrics remain inside custody. Only the coarse receipt leaves the process.
+
+The supervisor must pin a trusted external public key, authoritative ledger,
+immutable private payload volume, and measured runtime on the custodian host.
+The isolated subprocess tests use synthetic payloads and a test-only issuer.
+They demonstrate ordering and interface behavior. Real independent operation
+requires separate account or machine ownership and custody of the key, ledger,
+payloads and execution environment.

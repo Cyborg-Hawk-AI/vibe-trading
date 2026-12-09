@@ -248,7 +248,7 @@ def completed(engine, cohort, frames, config: dict, dataset: dict, result, bars_
     }
 
 
-def _approved_model(evidence: dict):
+def _approved_model(evidence: dict, *, partition="train"):
     from autotrader.config import PipelineConfig
     from autotrader.simulator import SLEEVES
     from autotrader.strategy_space import TIMEFRAMES, bars_per_year_for
@@ -256,7 +256,7 @@ def _approved_model(evidence: dict):
     evaluation = evidence["evaluation"]
     sleeve, interval = evaluation["sleeve"], evaluation["interval"]
     cohort = evidence["cohort"]
-    if (sleeve not in SLEEVES or interval not in TIMEFRAMES or evaluation["partition"] != "train"
+    if (sleeve not in SLEEVES or interval not in TIMEFRAMES or evaluation["partition"] != partition
             or cohort["interval"] != interval or cohort.get("execution_policy") != EXECUTION_POLICY
             or cohort.get("terminal_policy") != "mark_only"):
         raise ValueError("Unsupported approved execution policy")
@@ -280,13 +280,13 @@ def _approved_model(evidence: dict):
     return cfg, fee, assumptions
 
 
-def reconstruct(evidence: dict) -> dict:
+def reconstruct(evidence: dict, *, partition="train") -> dict:
     """Rebuild the managed result's performance and ranking metrics."""
     from autotrader.simulator import SimulationResult, _score_equity, marked_drawdown
 
     if evidence["status"] != "completed":
         raise ValueError("No completed return series")
-    cfg, fee, assumptions = _approved_model(evidence)
+    cfg, fee, assumptions = _approved_model(evidence, partition=partition)
     cohort = evidence["cohort"]
     grid = evidence["grid"]
     lead = cohort["lead_bars"]

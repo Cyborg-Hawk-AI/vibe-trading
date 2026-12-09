@@ -20,12 +20,12 @@ from autotrader.registry import Registry
 from autotrader.scored_cohort import _build_scored_grid, build_scored_cohort
 from autotrader.tests.test_dataset_manifest import approve, write_test_manifest
 from autotrader.tests.test_scored_cohort import CODES, frames_for
-from autotrader.validation_custody import ValidationCustodian
+from autotrader.validation_custody import AUTHORIZATION_VERSION, ValidationCustodian
 
 
 def sign(key, kind, **fields):
     expires = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
-    payload = dict(version=1, kind=kind, expires_at=expires, **fields)
+    payload = dict(version=AUTHORIZATION_VERSION[kind], kind=kind, expires_at=expires, **fields)
     return {"payload": payload, "signature": key.sign(canonical(payload).encode()).hex()}
 
 
@@ -62,7 +62,8 @@ def setup_custody(tmp_path, training):
     protocol = sign(authority, "validation_protocol", protocol_id="demo", attempt_limit=2,
                     lead_start="2024-07-01", scored_start="2025-09-02", scored_end="2025-11-04",
                     interval="1D", symbols=CODES)
-    approval = sign(authority, "candidate_approval", candidate_sha256=candidate["sha256"], protocol_id="demo")
+    approval = sign(authority, "candidate_approval", candidate_sha256=candidate["sha256"], protocol_id="demo",
+                    protocol_sha256=digest(protocol["payload"]))
     cfg = PipelineConfig.from_overrides(candidate["identity"]["config"])
     cohort = _build_scored_grid("1D", CODES, cfg, ("2024-07-01", "2025-11-04"), scored_date="2025-09-02")
     dataset = {code: {"timestamps": [ts.isoformat() for ts in frame.index], "ohlcv": frame.to_numpy().tolist()}
@@ -132,7 +133,12 @@ def test_signed_release_operates_without_exporting_validation(setup_custody, tra
         assert conn.execute("SELECT COUNT(*) FROM attempts WHERE granted=1").fetchone() == (1,)
         assert conn.execute("SELECT COUNT(*) FROM custody_events WHERE status='repeated'").fetchone() == (1,)
         private = json.loads(conn.execute("SELECT outcome_json FROM attempts WHERE id=?", (receipt["attempt_id"],)).fetchone()[0])
-        assert set(private["metrics"]) == {"total_return", "max_drawdown", "trade_count"}
+        from autotrader.execution_evidence import read
+
+        saved = read(service.private_evidence, private["evidence"])
+        assert saved["scope"]["attempt_id"] == receipt["attempt_id"]
+        assert saved["execution"]["evaluation"]["partition"] == "validation"
+        assert len(saved["execution"]["observations"]) == saved["execution"]["cohort"]["scored_bars"]
     registry = Registry(training[0] / "training.db")
     registry.export_json(tmp_path / "shared.json")
     registry.close()
@@ -249,3 +255,65 @@ def test_external_cli_returns_receipt_only(setup_custody, tmp_path):
     (tmp_path / "public-receipt.json").write_text(canonical(receipt) + "\n")
     (tmp_path / "synthetic-custody-events.json").write_text(canonical([dict(event) for event in events]) + "\n")
     assert [event["status"] for event in events] == ["requested", "reserved", "completed"]
+
+
+@pytest.mark.parametrize("change", [
+    {"attempt_limit": 30}, {"scored_start": "2025-09-03"}, {"protocol_id": "other"},
+])
+def test_old_candidate_approval_cannot_authorize_changed_protocol(setup_custody, monkeypatch, change):
+    service, request, key = setup_custody
+    proposal = request("stale")
+    protocol = {k: v for k, v in proposal["protocol"]["payload"].items() if k not in {"kind", "version", "expires_at"}}
+    proposal["protocol"] = sign(key, "validation_protocol", **dict(protocol, **change))
+    release = {k: v for k, v in proposal["release"]["payload"].items() if k not in {"kind", "version", "expires_at"}}
+    proposal["release"] = sign(key, "validation_release", **dict(release, protocol_sha256=digest(proposal["protocol"]["payload"])))
+    monkeypatch.setattr("autotrader.validation_custody.verify_candidate", lambda *_: pytest.fail("stale scope accepted"))
+    assert service.evaluate(proposal)["status"] == "denied"
+
+
+def test_seal_rejects_conflicting_dates(setup_custody):
+    service, _, key = setup_custody
+    fields = dict(dataset_id="seal-identity", dataset_sha256="b" * 64, start="2026-08-01", end="2026-12-01")
+    original = sign(key, "holdout_seal", **fields)
+    assert service.verify_holdout_seal(original)["status"] == "sealed"
+    assert service.verify_holdout_seal(original)["status"] == "sealed"
+    with pytest.raises(ValueError, match="identity"):
+        service.verify_holdout_seal(sign(key, "holdout_seal", **dict(fields, end="2026-12-02")))
+
+
+def test_validation_cannot_commit_after_private_evidence_write_failure(setup_custody, monkeypatch):
+    service, request, _ = setup_custody
+
+    def unavailable(*_):
+        raise OSError("fixture write failure")
+
+    monkeypatch.setattr("autotrader.validation_custody.persist", unavailable)
+    receipt = service.evaluate(request("no-durable-evidence"))
+    assert receipt["status"] == "failed"
+    with sqlite3.connect(service.database) as conn:
+        assert conn.execute("SELECT granted,status,outcome_json FROM attempts WHERE id=?",
+                            (receipt["attempt_id"],)).fetchone() == (1, "failed", None)
+
+
+def test_signed_ambiguous_expiry_and_malformed_payload_fail_closed(setup_custody, monkeypatch):
+    service, request, key = setup_custody
+    monkeypatch.setattr(service, "_payload", lambda *_: pytest.fail("unauthorized read"))
+    for changes in ({"expires_at": "2026-12-09T23:00:00"}, {"unrelated": 123}):
+        proposal = request("bad-metadata")
+        payload = dict(proposal["protocol"]["payload"], **changes)
+        proposal["protocol"] = {"payload": payload, "signature": key.sign(canonical(payload).encode()).hex()}
+        assert service.evaluate(proposal)["status"] == "denied"
+
+
+def test_unapproved_observation_fails_after_reservation(setup_custody):
+    service, request, _ = setup_custody
+    target = service.protected / "synthetic.json"
+    data = json.loads(target.read_bytes())
+    data["AAPL.US"]["timestamps"][0] += "+00:00"
+    raw = canonical(data).encode()
+    target.write_bytes(raw)
+    receipt = service.evaluate(request("unexpected-timestamp", sha256(raw).hexdigest()))
+    assert receipt["status"] == "failed"
+    with sqlite3.connect(service.database) as conn:
+        assert conn.execute("SELECT granted,status FROM attempts WHERE id=?",
+                            (receipt["attempt_id"],)).fetchone() == (1, "failed")

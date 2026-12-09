@@ -27,18 +27,25 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from autotrader.candidate_identity import verify_candidate
 from autotrader.config import PipelineConfig
 from autotrader.dataset_manifest import _unique_object
+from autotrader.execution_evidence import VERSION as EVIDENCE_VERSION, completed, persist, read, reconstruct
 from autotrader.journal import canonical, digest
 from autotrader.scored_cohort import _build_scored_grid
-from autotrader.simulator import _build_config, _run_scored_execution
+from autotrader.simulator import SimulationResult, _build_config, _run_scored_execution
 from autotrader.strategy_space import bars_per_year_for
 
 SCHEMAS = {
     "validation_protocol": {"protocol_id", "attempt_limit", "lead_start", "scored_start", "scored_end",
                             "interval", "symbols"},
-    "candidate_approval": {"candidate_sha256", "protocol_id"},
+    "candidate_approval": {"candidate_sha256", "protocol_id", "protocol_sha256"},
     "validation_release": {"protocol_sha256", "candidate_sha256", "dataset_id", "dataset_sha256", "release_id"},
     "holdout_seal": {"dataset_id", "dataset_sha256", "start", "end"},
     "paper_blackouts": {"ranges"},
+}
+
+
+AUTHORIZATION_VERSION = {
+    kind: 2 if kind in {"validation_protocol", "validation_release", "candidate_approval"} else 1
+    for kind in SCHEMAS
 }
 
 
@@ -46,13 +53,16 @@ def signed_record(key: Ed25519PublicKey, envelope: dict, kind: str, now: datetim
     payload = envelope["payload"]
     if set(envelope) != {"payload", "signature"} or set(payload) != SCHEMAS[kind] | {"kind", "version", "expires_at"}:
         raise ValueError("Unexpected custody approval schema")
-    if payload["kind"] != kind or type(payload["version"]) is not int or payload["version"] != 1:
+    if payload["kind"] != kind or type(payload["version"]) is not int or payload["version"] != AUTHORIZATION_VERSION[kind]:
         raise ValueError("Wrong custody approval type")
     try:
         key.verify(bytes.fromhex(envelope["signature"]), canonical(payload).encode())
     except (InvalidSignature, TypeError, ValueError) as exc:
         raise ValueError("Invalid external custody signature") from exc
-    expires = datetime.fromisoformat(payload["expires_at"])
+    expiry = payload["expires_at"]
+    if not isinstance(expiry, str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)", expiry):
+        raise ValueError("Approval requires an unambiguous ISO 8601 expiry")
+    expires = datetime.fromisoformat(expiry)
     if expires.tzinfo is None or expires <= now:
         raise ValueError("External custody approval expired")
     return payload
@@ -79,6 +89,7 @@ class ValidationCustodian:
 
     def __init__(self, database: Path, protected: Path, training_evidence: Path, authority: Ed25519PublicKey):
         self.database = database
+        self.private_evidence = database.with_name(database.name + ".private-evidence")
         self.protected = protected.resolve(strict=True)
         self.training_evidence = training_evidence.resolve(strict=True)
         if self.protected == self.training_evidence or self.protected in self.training_evidence.parents:
@@ -175,7 +186,9 @@ class ValidationCustodian:
         release = signed_record(self.authority, request["release"], "validation_release", now)
         if type(protocol["attempt_limit"]) is not int or not 1 <= protocol["attempt_limit"]:
             raise ValueError("Invalid validation attempt budget")
-        if (release["protocol_sha256"] != digest(protocol) or candidate["protocol_id"] != protocol["protocol_id"]
+        if (release["protocol_sha256"] != digest(protocol)
+                or candidate["protocol_sha256"] != release["protocol_sha256"]
+                or candidate["protocol_id"] != protocol["protocol_id"]
                 or release["candidate_sha256"] != candidate["candidate_sha256"]):
             raise ValueError("Custody approvals do not bind the same protocol and candidate")
         _identifier(release["release_id"])
@@ -210,7 +223,17 @@ class ValidationCustodian:
             raise ValueError("Protected dataset does not match released universe")
         frames = {}
         for symbol, document in dataset.items():
-            labels = pd.DatetimeIndex(pd.to_datetime(document["timestamps"], utc=True))
+            if set(document) != {"timestamps", "ohlcv"}:
+                raise ValueError("Unexpected protected observation fields")
+            raw_labels = document["timestamps"]
+            if cohort.interval == "1D":
+                if any(not isinstance(item, str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT00:00:00", item)
+                       for item in raw_labels):
+                    raise ValueError("Daily observations require unambiguous midnight session labels")
+            elif any(not isinstance(item, str) or not re.search(r"(Z|[+-]\d\d:\d\d)$", item)
+                     for item in raw_labels):
+                raise ValueError("Intraday observation timestamps require explicit UTC offsets")
+            labels = pd.DatetimeIndex(pd.to_datetime(raw_labels, utc=True))
             labels = labels.tz_localize(None) if cohort.interval == "1D" else labels.tz_convert(cohort.timezone)
             frames[symbol] = pd.DataFrame(document["ohlcv"], columns=["open", "high", "low", "close", "volume"],
                                           index=labels, dtype=float)
@@ -240,7 +263,23 @@ class ValidationCustodian:
 
         try:
             frames = self._payload(release, cohort)
-            outcome = self._evaluate_frozen(identity, cfg, cohort, frames)
+            execution = self._evaluate_frozen(identity, cfg, cohort, frames)
+            scope = {
+                "attempt_id": attempt, "candidate_sha256": digest(identity),
+                "approvals": {key: request[key] for key in ("protocol", "candidate_approval", "release")},
+                "dataset_sha256": release["dataset_sha256"],
+            }
+            envelope = {
+                "version": EVIDENCE_VERSION, "status": "completed", "scope": scope, "execution": execution,
+            }
+            ref = persist(self.private_evidence, envelope)
+            saved = read(self.private_evidence, ref)
+            if digest(saved) != digest(envelope):
+                raise ValueError("Private validation evidence did not survive persistence")
+            metrics = reconstruct(saved["execution"], partition="validation")
+            if not metrics["ok"]:
+                raise ValueError("Validation observations cannot support the predeclared scoring")
+            outcome = {"evidence": ref, "metrics": metrics}
             canonical(outcome)
         except Exception as exc:
             self._finish(attempt, "failed", detail=type(exc).__name__)
@@ -256,6 +295,9 @@ class ValidationCustodian:
         codes = list(cohort.symbols)
         config = _build_config(codes, cfg, sleeve, cohort.interval, cohort.bounds)
         engine = _create_market_engine(_detect_primary_source(codes, "auto"), config, codes)
+        engine.research_events = []
+        engine.research_positions = []
+        annualization = bars_per_year_for(cohort.interval, sleeve)
         with tempfile.TemporaryDirectory(prefix="custody-run-", dir=self.database.parent) as root:
             source = Path(root) / "frozen_signal.py"
             source.write_text(identity["executable"], encoding="utf-8")
@@ -263,12 +305,12 @@ class ValidationCustodian:
             _validate_signal_engine_class(module.SignalEngine)
             signal = module.SignalEngine()
             signal.approved_cohort_clock = (cohort.lead, cohort.exits)
-            metrics = _run_scored_execution(engine, cohort, frames, signal, Path(root),
-                                            bars_per_year_for(cohort.interval, sleeve))
-        return {
-            "cohort": cohort.specification,
-            "metrics": {key: float(metrics[key]) for key in ("total_return", "max_drawdown", "trade_count")},
-        }
+            _run_scored_execution(engine, cohort, frames, signal, Path(root), annualization)
+        result = SimulationResult(
+            genome=identity["result"]["genome"], gid=identity["result"]["gid"], sleeve=sleeve,
+            partition="validation", interval=cohort.interval, ok=False,
+        )
+        return completed(engine, cohort, frames, identity["config"], {}, result, annualization)
 
     def recover(self, attempt: str, *, writer_confirmed_stopped: bool) -> None:
         if not writer_confirmed_stopped:
@@ -297,9 +339,9 @@ class ValidationCustodian:
                 raise ValueError("Previously released validation content cannot be sealed as prospective holdout")
             conn.execute("INSERT OR IGNORE INTO holdout_seals VALUES (?,?,?)",
                          (payload["dataset_id"], payload["dataset_sha256"], digest(payload)))
-            saved, = conn.execute("SELECT dataset_sha256 FROM holdout_seals WHERE id=?",
+            saved, = conn.execute("SELECT seal_sha256 FROM holdout_seals WHERE id=?",
                                   (payload["dataset_id"],)).fetchone()
-            if saved != payload["dataset_sha256"]:
+            if saved != digest(payload):
                 raise ValueError("Holdout identity already committed")
         return {"dataset_id": payload["dataset_id"], "status": "sealed"}
 
