@@ -33,7 +33,8 @@ from typing import Any
 
 from autotrader.bootstrap import ensure_agent_path, runs_dir, state_dir
 from autotrader.config import PipelineConfig
-from autotrader.data import describe_snapshot, load_snapshot, prefetch, restrict_snapshot, snapshot_for_interval
+from autotrader.data import describe_snapshot, prefetch, restrict_snapshot, snapshot_for_interval
+from autotrader.dataset_manifest import load_manifested_snapshot
 from autotrader.diagnostics import diagnose, llm_memo, merge_reports
 from autotrader.llm import capture_chat, chat, extract_json_block, redact_evidence
 from autotrader.registry import Registry
@@ -88,16 +89,17 @@ def _load_interval_snapshots(
     snapshot: str,
     codes: list[str],
     cfg: PipelineConfig,
-) -> dict[str, dict[str, Any]]:
-    """Load the chronological training partition from each requested interval."""
+    *,
+    sleeve: str,
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict]]:
+    """Load and verify the predeclared data for every requested training interval."""
     bounds = cfg.data.partition_bounds("train")
-    maps = {
-        interval: load_snapshot(snapshot_for_interval(snapshot, interval), codes, bounds=bounds)
-        for interval in cfg.data.intervals
-    }
-    if not any(maps.values()):
-        raise ValueError("No market data available in the training partition")
-    return maps
+    maps, manifests = {}, {}
+    for interval in cfg.data.intervals:
+        maps[interval], manifests[interval] = load_manifested_snapshot(
+            snapshot_for_interval(snapshot, interval), sleeve, interval, codes, bounds,
+        )
+    return maps, manifests
 
 
 # 5m evaluations are ~3x the engine cost of 15m; cap them to the most
@@ -342,9 +344,16 @@ def evolve_sleeve(
     from autotrader.checkin import build_cycle_payload, checkin_cycle, objective_text
 
     try:
-        data_maps = _load_interval_snapshots(snapshot, codes, cfg)
+        data_maps, manifests = _load_interval_snapshots(snapshot, codes, cfg, sleeve=sleeve)
         registry.record_experiment_inputs(
-            experiment_id, {interval: describe_snapshot(dm) for interval, dm in data_maps.items()},
+            experiment_id,
+            {
+                interval: {
+                    code: {**entry, "manifest": manifests[interval]}
+                    for code, entry in describe_snapshot(dm).items()
+                }
+                for interval, dm in data_maps.items()
+            },
         )
         ev = cfg.evolution
         population = [

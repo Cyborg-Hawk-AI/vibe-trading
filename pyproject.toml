@@ -182,6 +182,7 @@ channels = [
     "wecom-aibot-sdk>=1.0.0",
 ]
 dev = [
+    "exchange-calendars==4.11.3",
     "black>=24.0,<27",
     "pytest>=7.0",
     "pytest-cov>=4.0",

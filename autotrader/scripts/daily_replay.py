@@ -74,7 +74,7 @@ def _replay_sleeve(sleeve: str, cfg: PipelineConfig) -> dict[str, Any] | None:
     if not codes:
         return None
     try:
-        data_maps = _load_interval_snapshots("daytrade", codes, cfg)
+        data_maps, _ = _load_interval_snapshots("daytrade", codes, cfg, sleeve=sleeve)
     except ValueError as exc:
         return {"sleeve": sleeve, "gid": champ["gid"], "ok": False, "error": str(exc)}
     interval, data_map = _training_data_for_genome(genome, data_maps, cfg, sleeve)

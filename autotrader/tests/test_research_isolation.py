@@ -119,8 +119,11 @@ def test_missing_and_insufficient_observations(data_map):
     cfg.data.equity_universe_size = 2
     later = {code: df.loc["2025-09-01":] for code, df in data_map.items()}
     write_frames(later, snapshot="later-only")
+    from autotrader.tests.test_dataset_manifest import write_test_manifest
+
+    write_test_manifest("later-only", list(later), cfg.data.partition_bounds("train"))
     with pytest.raises(PermissionError, match="Protected validation"):
-        optimize_loop._load_interval_snapshots("later-only", list(data_map), cfg)
+        optimize_loop._load_interval_snapshots("later-only", list(data_map), cfg, sleeve="equities")
     short = {code: df.iloc[:20] for code, df in data_map.items()}
     result = simulate_genome(liquid_genome(), short, cfg, "equities",
                              partition="train", interval="1D")

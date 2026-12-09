@@ -1,25 +1,37 @@
 """Optimize loop: end-to-end mini evolution on a fixture snapshot."""
 
+import hashlib
+import json
 import sqlite3
 
 import pytest
 
 from autotrader.config import PipelineConfig
 from autotrader.data import load_snapshot, write_frames
-from autotrader.optimize_loop import evolve_sleeve
 from autotrader.registry import Registry
+from autotrader.session_calendar import expected_bar_index
+from autotrader.tests.test_dataset_manifest import write_test_manifest
+from autotrader.optimize_loop import evolve_sleeve
 
 
 def test_evolve_sleeve_end_to_end(data_map, tmp_path, monkeypatch):
     monkeypatch.setattr("autotrader.bootstrap.STATE_ROOT", tmp_path / "state")
     monkeypatch.setattr("autotrader.bootstrap.RUNS_ROOT", tmp_path / "runs")
-    # Fixture symbols must be members of the configured universe slice.
-    training = {code: frame.loc[frame.index < "2025-09-01"] for code, frame in data_map.items()}
+    cfg = PipelineConfig()
+    bounds = cfg.data.partition_bounds("train")
+    dates = expected_bar_index("XNYS", "1D", *bounds, "America/New_York")
+    training = {
+        code: frame.loc[dates].assign(
+            high=frame[["open", "high", "close"]].max(axis=1),
+            low=frame[["open", "low", "close"]].min(axis=1),
+        )
+        for code, frame in data_map.items()
+    }
     write_frames(training, snapshot="pytest_smoke")
+    manifest_path, _ = write_test_manifest("pytest_smoke", list(training), bounds)
     loaded = load_snapshot("pytest_smoke", list(data_map))
     assert set(loaded) == set(data_map)
 
-    cfg = PipelineConfig()
     cfg.data.equity_universe_size = 2  # AAPL.US, MSFT.US head the list
     cfg.capital.equities_usd = 137.0
     cfg.friction.equity_slippage = 0.0012
@@ -34,6 +46,14 @@ def test_evolve_sleeve_end_to_end(data_map, tmp_path, monkeypatch):
         "equities", cfg, registry, snapshot="pytest_smoke", workers=0
     )
 
+    with sqlite3.connect(tmp_path / "registry.db") as conn:
+        raw_metadata, = conn.execute(
+            "SELECT metadata_json FROM research_experiments WHERE id=?",
+            (summary["experiment_id"],),
+        ).fetchone()
+    entry = json.loads(raw_metadata)["dataset"]["1D"]["AAPL.US"]
+    assert entry["manifest"]["sha256"] == hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    assert entry["manifest"]["classification"] == "diagnostic"
     assert summary["best_ever"] is not None
     assert summary["leaderboard"], "leaderboard must not be empty"
     best = summary["best_ever"]
