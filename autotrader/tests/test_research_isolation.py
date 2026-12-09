@@ -66,7 +66,7 @@ def test_invalid_overrides_rejected_at_worker_and_cli_boundaries(overrides):
         optimize_loop._init_worker({}, overrides, "equities")
 
 
-def test_worker_only_retains_training_data_and_truncation_follows_partition(data_map, monkeypatch):
+def test_worker_and_training_loader_preserve_all_authorized_bars(data_map, monkeypatch):
     cfg = PipelineConfig.from_overrides({"data": {"intervals": ["5m", "1D"]}})
     genome = dict(random_genome(random.Random(9)), timeframe=4)
     frame = next(iter(data_map.values())).iloc[:4].copy()
@@ -79,11 +79,9 @@ def test_worker_only_retains_training_data_and_truncation_follows_partition(data
     optimize_loop._init_worker(maps, {"data": {"intervals": ["5m", "1D"]}}, "equities")
     workers = optimize_loop._WORKER_STATE["data_maps"]
     assert workers["5m"]["AAPL.US"].index.equals(frame.index[:3])
-    monkeypatch.setattr(optimize_loop, "_5M_MAX_SESSIONS", 1)
-    monkeypatch.setattr("autotrader.simulator.bars_per_trading_day", lambda *_: 2)
     interval, evaluation = optimize_loop._training_data_for_genome(genome, maps, cfg, "equities")
     assert interval == "5m"
-    assert evaluation["AAPL.US"].index.equals(frame.index[1:3])
+    assert evaluation["AAPL.US"].index.equals(frame.index[:3])
 
     result = optimize_loop._eval_genome(genome, {"5m": {}, "1D": data_map}, cfg, "equities")
     assert not result.ok and result.interval == "5m"

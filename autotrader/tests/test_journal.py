@@ -258,12 +258,15 @@ def test_concurrent_writers_and_additive_migration(tmp_path):
         registry.record_attempt_result(attempt, result())
         registry.journal.finish(experiment, "interrupted")
         registry.close()
+        return experiment
 
     with ThreadPoolExecutor(max_workers=6) as pool:
-        list(pool.map(writer, range(12)))
+        experiments = list(pool.map(writer, range(12)))
     registry = Registry(path)
     assert registry.leaderboard("equities")[0]["gid"] == "original"
-    assert len(registry.research_leaderboard("equities", limit=50)) == 12
+    assert len(set(experiments)) == 12
+    assert all(len(registry.research_leaderboard("equities", experiment_id=exp)) == 1 for exp in experiments)
+    assert len(registry.research_leaderboard("equities", limit=50)) == 1
     events_path, checkpoint_path = tmp_path / "events", tmp_path / "checkpoint"
     registry.journal.export(events_path, checkpoint_path)
     events = json.loads(events_path.read_text())

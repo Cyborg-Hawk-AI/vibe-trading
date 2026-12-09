@@ -165,24 +165,30 @@ def run_daemon(
         )
 
         # Cycle-level LLM check-in + amendments.
-        all_results = [
-            r for s in summaries.values()
-            for r in ([s["best_ever"]] if s.get("best_ever") else [])
+        cohort_summaries = [
+            cohort for summary in summaries.values()
+            for cohort in (summary.get("cohorts") or {"single": summary}).values()
+            if "experiment_id" in cohort
         ]
-        experiment_ids = [s["experiment_id"] for s in summaries.values() if "experiment_id" in s]
-        with capture_chat(lambda event: registry.journal.append(
-            None, "llm_response", dict(event, experiment_ids=experiment_ids, cycle=cycle),
-        )):
-            record = checkin_cycle(
-                cfg,
-                build_cycle_payload(
-                    "daytrade:" + "+".join(sleeves), cycle, all_results, {},
-                    next(iter(summaries.values()), {}).get("leaderboard", []),
-                    objective=objective_text(cfg),
-                ),
-            )
-        accepted = dict(record.get("amendments", {}))
-        merge_amendments(state, dict(accepted))
+        all_results = []
+        accepted = {}
+        if len(cohort_summaries) == 1:
+            summary = cohort_summaries[0]
+            all_results = [summary["best_ever"]] if summary.get("best_ever") else []
+            experiment_ids = [summary["experiment_id"]]
+            with capture_chat(lambda event: registry.journal.append(
+                None, "llm_response", dict(event, experiment_ids=experiment_ids, cycle=cycle),
+            )):
+                record = checkin_cycle(
+                    cfg,
+                    build_cycle_payload(
+                        "daytrade:" + "+".join(sleeves), cycle, all_results, {},
+                        summary.get("leaderboard", []),
+                        objective=objective_text(cfg),
+                    ),
+                )
+            accepted = dict(record.get("amendments", {}))
+            merge_amendments(state, dict(accepted))
 
         # Never let an amendment widen timeframe out of the day-trade band.
         state.setdefault("gene_bounds", {})["timeframe"] = DAYTRADE_TIMEFRAME_BOUNDS

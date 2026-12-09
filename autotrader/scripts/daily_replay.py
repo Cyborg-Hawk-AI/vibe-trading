@@ -51,9 +51,10 @@ def _latest_allocation() -> dict[str, float]:
 def _replay_sleeve(sleeve: str, cfg: PipelineConfig) -> dict[str, Any] | None:
     """Replay the sleeve leader on the tape library; return last-session stats."""
     from autotrader.optimize_loop import (
-        _load_interval_snapshots, _training_data_for_genome, sleeve_codes,
+        _load_interval_snapshots, sleeve_codes,
     )
     from autotrader.registry import Registry
+    from autotrader.scored_cohort import build_scored_cohort
     from autotrader.simulator import (
         simulate_genome,
     )
@@ -77,8 +78,13 @@ def _replay_sleeve(sleeve: str, cfg: PipelineConfig) -> dict[str, Any] | None:
         data_maps, _ = _load_interval_snapshots("daytrade", codes, cfg, sleeve=sleeve)
     except ValueError as exc:
         return {"sleeve": sleeve, "gid": champ["gid"], "ok": False, "error": str(exc)}
-    interval, data_map = _training_data_for_genome(genome, data_maps, cfg, sleeve)
-    result = simulate_genome(genome, data_map, cfg, sleeve, partition="train", interval=interval)
+    interval = champ["interval"]
+    cohort = build_scored_cohort(interval, codes, cfg)
+    if champ.get("scored_cohort", {}).get("sha256") != cohort.sha256 or interval not in data_maps:
+        return {"sleeve": sleeve, "gid": champ["gid"], "ok": False, "error": "No comparable scored cohort"}
+    result = simulate_genome(
+        genome, data_maps[interval], cfg, sleeve, partition="train", interval=interval, cohort=cohort,
+    )
     if not result.ok or not result.windows:
         return {"sleeve": sleeve, "gid": champ["gid"], "ok": False,
                 "error": result.error or "no windows"}

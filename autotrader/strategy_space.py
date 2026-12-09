@@ -398,7 +398,10 @@ class SignalEngine:
         port_close = pd.DataFrame(
             {{c: feats[c]["close"].reindex(idx) for c in codes}}
         ).mean(axis=1)
+        lead = int(p.get("cohort_lead_bars", 0))
         port_ret = port_close.pct_change(fill_method=None).fillna(0.0)
+        if lead:
+            port_ret.iloc[:lead + 1] = 0.0
         proxy_equity = (1.0 + port_ret).cumprod()
         rolling_peak = proxy_equity.cummax()
         drawdown = proxy_equity / rolling_peak - 1.0
@@ -418,6 +421,9 @@ class SignalEngine:
             local = idx if idx.tz is None else idx.tz_convert("America/New_York")
             minutes = local.hour * 60 + local.minute
             eod_flat_v = minutes >= 16 * 60 - 2 * int(p["session_bar_minutes"])
+
+        for exit_bar in p.get("cohort_exit_bars", []):
+            eod_flat_v[exit_bar] = True
 
         for code in codes:
             f = feats[code]
@@ -462,7 +468,7 @@ class SignalEngine:
             blocked_v = blocked.to_numpy()
             vol_v = vol.to_numpy()
 
-            for i in range(n):
+            for i in range(lead, n):
                 px = close_v[i]
                 if np.isnan(px):
                     weight[i] = weight[i - 1] if i > 0 else 0.0

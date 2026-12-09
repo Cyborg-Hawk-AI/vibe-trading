@@ -29,7 +29,7 @@ import math
 import shutil
 import uuid
 from dataclasses import asdict, dataclass, field
-from typing import Any, Dict
+from typing import TYPE_CHECKING, Any, Dict
 
 import numpy as np
 import pandas as pd
@@ -42,6 +42,9 @@ from autotrader.strategy_space import genome_id, render_signal_engine
 ensure_agent_path()
 
 from backtest.research_access import PROTECTED_DATA_DISABLED, require_unprotected_range  # noqa: E402
+
+if TYPE_CHECKING:
+    from autotrader.scored_cohort import ScoredCohort
 
 logger = logging.getLogger(__name__)
 
@@ -135,6 +138,7 @@ class SimulationResult:
     anomalies: list[AnomalyEvent] = field(default_factory=list)
     validation: dict[str, Any] = field(default_factory=dict)
     strategy_sha256: str = ""
+    scored_cohort: dict[str, Any] = field(default_factory=dict)
 
     def fitness(self) -> tuple[float, float, float]:
         """Lexicographic fitness on TRAIN windows (OOS is reserved for the gate)."""
@@ -183,6 +187,7 @@ def slice_windows(
     target_return: float,
     max_drawdown: float,
     oos_fraction: float,
+    return_capital: float | None = None,
 ) -> list[WindowResult]:
     """Score rolling execution windows on an equity curve.
 
@@ -205,11 +210,11 @@ def slice_windows(
 
         w = eq.iloc[s : e + 1]
         base = float(w.iloc[0])
-        if base <= 0:
+        if return_capital is None and base <= 0:
             continue
-        ret = float(w.iloc[-1]) / base - 1.0
+        ret = (float(w.iloc[-1]) - base) / (return_capital if return_capital is not None else base)
         peak = w.cummax()
-        mdd = float((w / peak - 1.0).min()) * -1.0
+        mdd = 1.0 if (peak <= 0).any() else float((w / peak - 1.0).min()) * -1.0
         results.append(
             WindowResult(
                 start=str(w.index[0].date()),
@@ -229,6 +234,7 @@ def slice_sessions(
     skip_bars: int,
     session_max_drawdown: float,
     oos_fraction: float,
+    return_capital: float | None = None,
 ) -> list[WindowResult]:
     """Score each trading SESSION (calendar day of the bar index) as a window.
 
@@ -249,13 +255,16 @@ def slice_sessions(
         w = eq[eq.index.normalize() == day]
         if w.empty:
             continue
-        base = prev_close if prev_close and prev_close > 0 else float(w.iloc[0])
+        if return_capital is not None:
+            base = prev_close if prev_close is not None else return_capital
+        else:
+            base = prev_close if prev_close and prev_close > 0 else float(w.iloc[0])
         prev_close = float(w.iloc[-1])
-        if base <= 0:
+        if return_capital is None and base <= 0:
             continue
-        ret = float(w.iloc[-1]) / base - 1.0
+        ret = (float(w.iloc[-1]) - base) / (return_capital if return_capital is not None else base)
         peak = w.cummax()
-        mdd = float((w / peak - 1.0).min()) * -1.0
+        mdd = 1.0 if (peak <= 0).any() else float((w / peak - 1.0).min()) * -1.0
         results.append(
             WindowResult(
                 start=str(day.date()),
@@ -375,6 +384,7 @@ def simulate_genome(
     scan_anomalies: bool = False,
     paper_window: tuple[str, str] | None = None,
     advanced_validation: bool = False,
+    cohort: ScoredCohort | None = None,
 ) -> SimulationResult:
     """Evaluate only the specified partition against the supplied offline bars."""
     from backtest.runner import (
@@ -405,6 +415,16 @@ def simulate_genome(
         result.error = f"No data in {partition} partition for {interval}"
         return result
     codes = sorted(data_map)
+    if cohort is not None:
+        if partition != "train" or cohort.bounds != bounds or cohort.interval != interval:
+            raise ValueError("Scored cohort does not match the authorized training context")
+        cohort.require_observations(data_map)
+        if warmup_bars(genome) > cohort.lead:
+            raise ValueError("Insufficient authorized lead-in for genome")
+        result.scored_cohort = {
+            key: cohort.specification[key] for key in ("scored_start", "scored_end", "scored_bars")
+        }
+        result.scored_cohort["sha256"] = cohort.sha256
     config = _build_config(codes, cfg, sleeve, interval, bounds)
     if advanced_validation:
         config["validation"] = VALIDATION_METHODS
@@ -414,7 +434,7 @@ def simulate_genome(
     # correct vol annualization for sizing + session EOD flat on the
     # intraday day-trade horizons (equities only; crypto trades 24/7).
     is_intraday = interval in INTRADAY_INTERVALS
-    source, bars_per_year = _render_for_interval(genome, interval, sleeve)
+    source, bars_per_year = _render_for_interval(genome, interval, sleeve, cohort=cohort)
     result.strategy_sha256 = hashlib.sha256(source.encode()).hexdigest()
     (run_dir / "code" / "signal_engine.py").write_text(source, encoding="utf-8")
     (run_dir / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
@@ -444,9 +464,12 @@ def simulate_genome(
     stdout_sink = io.StringIO()
     try:
         with _LightArtifacts(engine), contextlib.redirect_stdout(stdout_sink):
-            metrics = engine.run_backtest(
-                config, loader, signal_engine, run_dir, bars_per_year=bars_per_year
-            )
+            if cohort is None:
+                metrics = engine.run_backtest(
+                    config, loader, signal_engine, run_dir, bars_per_year=bars_per_year,
+                )
+            else:
+                metrics = _run_scored_execution(engine, cohort, data_map, signal_engine, run_dir, bars_per_year)
     except SystemExit:
         result.error = f"engine aborted: {stdout_sink.getvalue().strip()[:300]}"
         return result
@@ -463,7 +486,11 @@ def simulate_genome(
     result.trades_csv = str(run_dir / "artifacts" / "trades.csv")
 
     equity_path = run_dir / "artifacts" / "equity.csv"
-    equity = pd.read_csv(equity_path, index_col=0, parse_dates=True)["equity"]
+    equity = pd.read_csv(equity_path, index_col=0, parse_dates=cohort is None)["equity"]
+    if cohort is not None:
+        equity.index = cohort.labels[cohort.lead:]
+    skip_bars = 0 if cohort is not None else warmup_bars(genome)
+    return_capital = engine.initial_capital if cohort is not None else None
 
     result.interval = interval
     if is_intraday:
@@ -474,7 +501,8 @@ def simulate_genome(
         result.daytrade_gate_used = True
         result.windows = slice_sessions(
             equity,
-            skip_bars=warmup_bars(genome),
+            skip_bars=skip_bars,
+            return_capital=return_capital,
             session_max_drawdown=dt_gate.session_max_drawdown,
             oos_fraction=0.0 if partition == "train" else 1.0,
         )
@@ -510,7 +538,8 @@ def simulate_genome(
             equity,
             window_bars=gate.window_trading_days * bpd,
             step_bars=gate.window_step_days * bpd,
-            skip_bars=warmup_bars(genome),
+            skip_bars=skip_bars,
+            return_capital=return_capital,
             target_return=gate.target_window_return,
             max_drawdown=gate.max_drawdown,
             oos_fraction=0.0 if partition == "train" else 1.0,
@@ -540,7 +569,8 @@ def simulate_genome(
             equity,
             window_bars=gate.window_trading_days * bpd,
             step_bars=gate.window_step_days * bpd,
-            skip_bars=warmup_bars(genome),
+            skip_bars=skip_bars,
+            return_capital=return_capital,
             target_return=gate.stretch_target_return,
             max_drawdown=gate.max_drawdown,
             oos_fraction=0.0 if partition == "train" else 1.0,
@@ -558,8 +588,10 @@ def simulate_genome(
     if result.windows:
         result.ok = True
         if partition == "train":
-            train_equity = equity.dropna().iloc[warmup_bars(genome):]
-            result.train_sharpe = _training_sharpe(train_equity, bars_per_year)
+            train_equity = equity.dropna().iloc[skip_bars:]
+            result.train_sharpe = _training_sharpe(train_equity, bars_per_year, return_capital=return_capital)
+            if cohort is not None:
+                result.sharpe = result.train_sharpe or 0.0
     else:
         result.error = "Insufficient post-warmup data to score evaluation windows"
 
@@ -577,12 +609,88 @@ def simulate_genome(
     return result
 
 
-def _render_for_interval(genome: dict, interval: str, sleeve: str) -> tuple[str, float]:
+def _run_scored_execution(engine, cohort, data_map, signal_engine, run_dir, bars_per_year) -> dict:
+    from backtest.metrics import calc_metrics
+
+    from autotrader.scored_cohort import available_signal_offsets, execution_targets
+
+    signals = signal_engine.generate(data_map)
+    targets = execution_targets(cohort, signals)
+    dates = targets.index
+    opens = cohort.opens[cohort.lead:]
+    availability = cohort.available[cohort.lead:]
+    frames = {code: frame.iloc[cohort.lead:].set_axis(opens) for code, frame in data_map.items()}
+    closes = pd.DataFrame({code: frame.close for code, frame in frames.items()})
+    engine._execute_bars(
+        opens, frames, closes, targets.set_axis(opens), list(cohort.symbols), liquidate_at_end=False,
+        scheduled_exits=frozenset(cohort.opens.take(list(cohort.exits))),
+        close_times=availability,
+    )
+    equity = pd.Series([row.equity for row in engine.equity_snapshots], index=dates)
+    if not np.isfinite(equity.to_numpy()).all():
+        raise ValueError("Invalid equity observation on the common scored grid")
+    benchmark = closes.set_axis(dates).pct_change(fill_method=None).mean(axis=1).fillna(0.0)
+    fills = _scored_fills(engine)
+    turnover = pd.Series(0.0, index=dates)
+    for fill in fills:
+        if fill["reason"] == "liquidation":
+            bar = availability.get_loc(fill["timestamp"])
+        else:
+            bar = opens.get_loc(fill["timestamp"])
+        turnover.iat[bar] += fill["margin"]
+    turnover = (turnover / (2 * equity.abs().replace(0, np.nan))).fillna(0.0)
+    metrics = calc_metrics(
+        equity, engine.trades, engine.initial_capital, bars_per_year, benchmark, targets,
+        turnover_series=turnover,
+    )
+    engine._write_artifacts(
+        run_dir, frames, dates, equity, engine.initial_capital * (1 + benchmark).cumprod(),
+        benchmark, targets, metrics, list(cohort.symbols),
+    )
+    pd.DataFrame(signals).iloc[cohort.lead:].to_csv(run_dir / "artifacts" / "scored-signals.csv")
+    offsets = available_signal_offsets(cohort)
+    pd.DataFrame({
+        "open_at": opens,
+        "mark_available_at": availability,
+        "decision_available_at": [cohort.available[i] if i >= 0 else pd.NaT for i in offsets],
+        "cash": [row.capital for row in engine.equity_snapshots],
+        "open_positions": [row.positions for row in engine.equity_snapshots],
+    }, index=dates).to_csv(run_dir / "artifacts" / "execution-clock.csv")
+    pd.DataFrame(
+        fills, columns=["timestamp", "symbol", "leg", "price", "size", "margin", "reason"],
+    ).sort_values(["timestamp", "symbol", "leg"]).to_csv(run_dir / "artifacts" / "fills.csv", index=False)
+    return metrics
+
+
+def _scored_fills(engine) -> list[dict]:
+    fills = []
+    for trade in engine.trades:
+        fills.extend((
+            dict(timestamp=trade.entry_time, symbol=trade.symbol, leg="entry",
+                 price=trade.entry_price, size=trade.size, margin=trade.entry_margin, reason="signal"),
+            dict(timestamp=trade.exit_time, symbol=trade.symbol, leg="exit",
+                 price=trade.exit_price, size=trade.size, margin=trade.exit_margin, reason=trade.exit_reason),
+        ))
+    for position in engine.positions.values():
+        fills.append(dict(
+            timestamp=position.entry_time, symbol=position.symbol, leg="entry",
+            price=position.entry_price, size=position.size,
+            margin=engine._calc_margin(position.symbol, position.size, position.entry_price, position.leverage),
+            reason="signal",
+        ))
+    return fills
+
+
+def _render_for_interval(
+    genome: dict, interval: str, sleeve: str, *, cohort: ScoredCohort | None = None,
+) -> tuple[str, float]:
     from autotrader.strategy_space import bars_per_year_for
 
     bars_per_year = bars_per_year_for(interval, sleeve)
     params: dict[str, Any] = {"bars_per_year": bars_per_year}
-    if interval in INTRADAY_INTERVALS and sleeve != "crypto":
+    if cohort is not None:
+        params.update(cohort_lead_bars=cohort.lead, cohort_exit_bars=cohort.exits)
+    elif interval in INTRADAY_INTERVALS and sleeve != "crypto":
         params.update(session_eod_flat=1, session_bar_minutes=int(interval[:-1]))
     return render_signal_engine(genome, params), bars_per_year
 
@@ -592,9 +700,14 @@ def strategy_fingerprint(genome: dict, interval: str, sleeve: str) -> str:
     return hashlib.sha256(source.encode()).hexdigest()
 
 
-def _training_sharpe(equity: pd.Series, bars_per_year: float) -> float | None:
+def _training_sharpe(
+    equity: pd.Series, bars_per_year: float, *, return_capital: float | None = None,
+) -> float | None:
     """Annualize non-overlapping equity bar returns after warmup."""
-    returns = equity.pct_change(fill_method=None).dropna()
+    if return_capital is None:
+        returns = equity.pct_change(fill_method=None).dropna()
+    else:
+        returns = equity.diff().fillna(0.0) / return_capital
     if len(returns) < 2:
         return None
     std = returns.std(ddof=1)

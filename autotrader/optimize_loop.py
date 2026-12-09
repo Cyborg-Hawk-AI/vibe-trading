@@ -29,6 +29,7 @@ import sys
 import time
 from concurrent.futures import CancelledError, ProcessPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
+from copy import deepcopy
 from typing import Any
 
 from autotrader.bootstrap import ensure_agent_path, runs_dir, state_dir
@@ -38,9 +39,11 @@ from autotrader.dataset_manifest import load_manifested_snapshot
 from autotrader.diagnostics import diagnose, llm_memo, merge_reports
 from autotrader.llm import capture_chat, chat, extract_json_block, redact_evidence
 from autotrader.registry import Registry
+from autotrader.scored_cohort import ScoredCohort, build_scored_cohort
 from autotrader.simulator import SimulationResult, genome_interval, simulate_genome
 from autotrader.strategy_space import (
     GENE_SPACE,
+    TIMEFRAMES,
     clamp_to_risk_bounds,
     crossover,
     genome_id,
@@ -72,7 +75,7 @@ def sleeve_codes(sleeve: str, cfg: PipelineConfig) -> list[str]:
 
 def _init_worker(
     data_maps: dict[str, dict[str, Any]], cfg_dict: dict[str, Any], sleeve: str,
-    artifact_root=None,
+    artifact_root=None, cohort: ScoredCohort | None = None,
 ) -> None:
     """Receive the same restricted snapshot and validated config as serial runs."""
     if artifact_root is not None:
@@ -82,7 +85,7 @@ def _init_worker(
     cfg = PipelineConfig.from_overrides(cfg_dict)
     bounds = cfg.data.partition_bounds("train")
     restricted = {interval: restrict_snapshot(dm, bounds) for interval, dm in data_maps.items()}
-    _WORKER_STATE.update(cfg=cfg, sleeve=sleeve, data_maps=restricted)
+    _WORKER_STATE.update(cfg=cfg, sleeve=sleeve, data_maps=restricted, cohort=cohort)
 
 
 def _load_interval_snapshots(
@@ -102,27 +105,16 @@ def _load_interval_snapshots(
     return maps, manifests
 
 
-# 5m evaluations are ~3x the engine cost of 15m; cap them to the most
-# recent sessions so the mixed-timeframe population keeps cycle times in
-# the multiple-cycles-per-day range. 15m carries the full-history evidence.
-# Raised 30 -> 45 after the engine hot-loop rewrite made evals ~7.6x cheaper.
-_5M_MAX_SESSIONS = 45
-
 def _training_data_for_genome(
     genome: dict[str, Any],
     data_maps: dict[str, dict[str, Any]],
     cfg: PipelineConfig,
     sleeve: str,
 ) -> tuple[str, dict[str, Any]]:
-    from autotrader.simulator import bars_per_trading_day
-
     interval = genome_interval(genome, cfg.data.intervals)
     data_map = restrict_snapshot(
         data_maps.get(interval, {}), cfg.data.partition_bounds("train")
     )
-    if interval == "5m":
-        tail = _5M_MAX_SESSIONS * bars_per_trading_day(interval, sleeve)
-        data_map = {code: frame.sort_index().tail(tail) for code, frame in data_map.items()}
     return interval, data_map
 
 
@@ -131,6 +123,7 @@ def _eval_genome(
     data_maps: dict[str, dict[str, Any]],
     cfg: PipelineConfig,
     sleeve: str,
+    cohort: ScoredCohort | None = None,
 ) -> SimulationResult:
     """Evaluate one genome using training data only."""
     interval, data_map = _training_data_for_genome(
@@ -144,11 +137,13 @@ def _eval_genome(
         sleeve,
         interval=interval,
         partition="train",
+        cohort=cohort,
     )
 
 def _eval_worker(genome: dict[str, Any]) -> dict[str, Any]:
     result = _eval_genome(
-        genome, _WORKER_STATE["data_maps"], _WORKER_STATE["cfg"], _WORKER_STATE["sleeve"]
+        genome, _WORKER_STATE["data_maps"], _WORKER_STATE["cfg"], _WORKER_STATE["sleeve"],
+        _WORKER_STATE["cohort"],
     )
     return result.to_dict()
 
@@ -244,7 +239,7 @@ def prefetch_sleeves(
 
 
 def _evaluate_population(
-    registry, experiment_id, generation, population, data_maps, cfg, sleeve, pool,
+    registry, experiment_id, generation, population, data_maps, cfg, sleeve, pool, cohort=None,
 ) -> list[SimulationResult]:
     proposals = [
         (genome, origin, parent, genome_interval(genome, cfg.data.intervals))
@@ -260,7 +255,7 @@ def _evaluate_population(
             registry.journal.dispatch(attempt_id)
             registry.journal.submitted(attempt_id)
             try:
-                result = _eval_genome(genome, data_maps, cfg, sleeve)
+                result = _eval_genome(genome, data_maps, cfg, sleeve, cohort)
             except Exception as exc:
                 registry.journal.outcome(attempt_id, "failed", error=type(exc).__name__)
                 raise
@@ -307,6 +302,29 @@ def evolve_sleeve(
     snapshot: str = "default",
     workers: int = 0,
 ) -> dict[str, Any]:
+    """Run an independent population for each configured timeframe."""
+    cfg.validate()
+    if len(cfg.data.intervals) == 1:
+        return _evolve_cohort(sleeve, cfg, registry, snapshot=snapshot, workers=workers)
+    cohorts = {}
+    for interval in cfg.data.intervals:
+        interval_cfg = deepcopy(cfg)
+        interval_cfg.data.intervals = (interval,)
+        cohorts[interval] = _evolve_cohort(sleeve, interval_cfg, registry, snapshot=snapshot, workers=workers)
+    return {
+        "sleeve": sleeve, "cohorts": cohorts, "generations": cfg.evolution.generations,
+        "best_ever": None, "leaderboard": [], "gate_passers": [],
+    }
+
+
+def _evolve_cohort(
+    sleeve: str,
+    cfg: PipelineConfig,
+    registry: Registry,
+    *,
+    snapshot: str = "default",
+    workers: int = 0,
+) -> dict[str, Any]:
     """Run one independent training experiment."""
     cfg.validate()
     seed = cfg.evolution.seed + SLEEVE_SEED_OFFSET[sleeve]
@@ -323,7 +341,12 @@ def evolve_sleeve(
         section: effective[section]
         for section in ("capital", "friction", "gate", "daytrade_gate", "risk", "data")
     }
-    from autotrader.simulator import bars_per_trading_day
+    interval, = cfg.data.intervals
+    cohort = build_scored_cohort(interval, codes, cfg)
+    timeframe = TIMEFRAMES.index(interval)
+
+    def pin_timeframe(proposals):
+        return [(dict(genome, timeframe=timeframe), origin, parent) for genome, origin, parent in proposals]
 
     evaluation_cfg = PipelineConfig.from_overrides(evaluation_config)
     experiment_id = registry.start_experiment(sleeve, "train", {
@@ -336,8 +359,8 @@ def evolve_sleeve(
             "disabled": cfg.llm.disabled, "model": cfg.llm.model, "providers": cfg.llm.provider_order,
         }, cfg.llm.api_key),
         "seed": seed,
-        "methodology": "training-only windows or sessions; post-warmup bar Sharpe",
-        "max_5m_bars": _5M_MAX_SESSIONS * bars_per_trading_day("5m", sleeve),
+        "methodology": "common scored cohort, mark-only terminal valuation",
+        "scored_cohort": cohort.specification,
     })
     pool = None
     completed = False
@@ -345,25 +368,26 @@ def evolve_sleeve(
 
     try:
         data_maps, manifests = _load_interval_snapshots(snapshot, codes, cfg, sleeve=sleeve)
+        cohort.require_observations(data_maps[interval])
         registry.record_experiment_inputs(
             experiment_id,
             {
                 interval: {
-                    code: {**entry, "manifest": manifests[interval]}
+                    code: {**entry, "manifest": manifests[interval], "cohort_sha256": cohort.sha256}
                     for code, entry in describe_snapshot(dm).items()
                 }
                 for interval, dm in data_maps.items()
             },
         )
         ev = cfg.evolution
-        population = [
+        population = pin_timeframe([
             (clamp_to_risk_bounds(random_genome(rng), cfg), "seed", None)
             for _ in range(ev.population_size)
-        ]
+        ])
         if workers > 1:
             pool = ProcessPoolExecutor(
                 max_workers=workers, mp_context=multiprocessing.get_context("spawn"),
-                initializer=_init_worker, initargs=(data_maps, evaluation_config, sleeve, runs_dir()),
+                initializer=_init_worker, initargs=(data_maps, evaluation_config, sleeve, runs_dir(), cohort),
             )
 
         best_ever = None
@@ -371,19 +395,20 @@ def evolve_sleeve(
             for gen in range(ev.generations):
                 t0 = time.time()
                 results = _evaluate_population(
-                    registry, experiment_id, gen, population, data_maps, evaluation_cfg, sleeve, pool,
+                    registry, experiment_id, gen, population, data_maps, evaluation_cfg, sleeve, pool, cohort,
                 )
                 genomes = [genome for genome, _, _ in population[:len(results)]]
                 scored = sorted(zip(genomes, results), key=lambda pair: pair[1].fitness(), reverse=True)
-                best_genome, best = scored[0]
+                _, best = scored[0]
                 if best.ok and (best_ever is None or best.fitness() > best_ever.fitness()):
                     best_ever = best
 
-                reports = []
-                for genome, result in scored[:max(len(scored) // 2, 1)]:
-                    if result.ok and result.trades_csv:
-                        _, diagnostic_data = _training_data_for_genome(genome, data_maps, cfg, sleeve)
-                        reports.append(diagnose(result.trades_csv, diagnostic_data))
+                scored_frames = {code: frame.iloc[cohort.lead:] for code, frame in data_maps[interval].items()}
+                reports = [
+                    diagnose(result.trades_csv, scored_frames)
+                    for _, result in scored[:max(len(scored) // 2, 1)]
+                    if result.ok and result.trades_csv
+                ]
                 gen_report = merge_reports(reports)
 
                 attribution: dict[str, Any] = {"attributions": [], "gene_bias": {}}
@@ -391,9 +416,8 @@ def evolve_sleeve(
                     try:
                         from autotrader.attribution import attribute_run
 
-                        _, attribution_data = _training_data_for_genome(best_genome, data_maps, cfg, sleeve)
                         attribution = attribute_run(
-                            best.trades_csv, attribution_data, cfg, include_news=False,
+                            best.trades_csv, scored_frames, cfg, include_news=False,
                         )
                     except Exception:
                         logger.exception("[%s] training attribution failed", sleeve)
@@ -437,7 +461,7 @@ def evolve_sleeve(
                     parent = tournament()
                     child = mutate(crossover(parent, tournament(), rng), rng, ev.mutation_sigma)
                     next_pop.append((clamp_to_risk_bounds(child, cfg), "mutation", genome_id(parent)))
-                population = next_pop
+                population = pin_timeframe(next_pop)
         registry.journal.finish(experiment_id, "completed")
         completed = True
     except BaseException as exc:
@@ -452,6 +476,7 @@ def evolve_sleeve(
         "sleeve": sleeve,
         "generations": ev.generations,
         "experiment_id": experiment_id,
+        "scored_cohort": cohort.specification,
         "accounting": registry.journal.accounting(experiment_id),
         "gate_passers": [],
         "best_ever": best_ever.to_dict() if best_ever else None,

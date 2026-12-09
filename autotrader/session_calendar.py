@@ -10,17 +10,21 @@ RESEARCH_CALENDARS = frozenset(xcals.get_calendar_names(include_aliases=False)) 
 INTERVALS = {"5m": "5min", "15m": "15min", "1H": "1h", "4H": "4h"}
 
 
-def expected_bar_index(
-    venue: str, interval: str, start: str, end: str, timezone: str,
-) -> pd.DatetimeIndex:
-    """Return session-date labels or full-width bar starts in [start, end)."""
+def session_schedule(venue: str, start: str, end: str) -> pd.DataFrame:
     first, limit = pd.Timestamp(start), pd.Timestamp(end)
     calendar = xcals.get_calendar(
         venue, start=first - pd.Timedelta(days=7), end=limit + pd.Timedelta(days=7),
     )
-    schedule = calendar.schedule.loc[
+    return calendar.schedule.loc[
         (calendar.schedule.index >= first) & (calendar.schedule.index < limit)
     ]
+
+
+def expected_bar_index(
+    venue: str, interval: str, start: str, end: str, timezone: str,
+) -> pd.DatetimeIndex:
+    """Return session-date labels or full-width bar starts in [start, end)."""
+    schedule = session_schedule(venue, start, end)
     if interval == "1D":
         return pd.DatetimeIndex(schedule.index)
     width = pd.Timedelta(INTERVALS[interval])

@@ -255,6 +255,13 @@ class Registry:
             experiment_id, intent, _ = self.journal.attempt_locked(attempt_id)
             if any(result[key] != intent[key] for key in ("genome", "interval", "sleeve")):
                 raise ValueError("Trial does not match evaluation intent")
+            metadata = self.journal.experiment_metadata_locked(experiment_id)
+            cohort = metadata.get("scored_cohort")
+            if cohort is not None:
+                expected = {key: cohort[key] for key in ("scored_start", "scored_end", "scored_bars")}
+                expected["sha256"] = digest(cohort)
+                if intent["interval"] != cohort["interval"] or result.get("scored_cohort") != expected:
+                    raise ValueError("Trial does not match the predeclared scored cohort")
             result = dict(result, error=redact_text(result.get("error") or ""))
             trial_id = self._insert_trial(
                 experiment_id, intent["generation"], result, intent["origin"], intent["parent_gid"],
@@ -321,6 +328,27 @@ class Registry:
     def _partition_leaderboard(
         self, sleeve: str, partition: str, limit: int, experiment_id: str | None,
     ) -> list[dict]:
+        if partition == "train" and experiment_id is None:
+            row = self._conn.execute(
+                """SELECT e.id FROM research_experiments e
+                   WHERE e.sleeve = ? AND e.partition = 'train'
+                     AND EXISTS (SELECT 1 FROM research_trials t WHERE t.experiment_id = e.id)
+                   ORDER BY e.created_at DESC, e.id DESC LIMIT 1""",
+                (sleeve,),
+            ).fetchone()
+            if row is None:
+                return []
+            experiment_id = row[0]
+        if partition == "train":
+            intervals, = self._conn.execute(
+                """SELECT COUNT(DISTINCT json_extract(result_json, '$.interval'))
+                   FROM research_trials WHERE experiment_id = ? AND ok = 1""",
+                (experiment_id,),
+            ).fetchone()
+            if intervals > 1:
+                # Retained pre-cohort results may contain mixed intervals.
+                # There is no defensible single leaderboard for that experiment.
+                return []
         cur = self._conn.execute(
             """SELECT t.id, t.experiment_id, t.generation, t.result_json
                FROM research_trials t JOIN research_experiments e ON e.id = t.experiment_id
@@ -418,7 +446,7 @@ class Registry:
         fields = (
             "trial_id", "experiment_id", "generation", "gid", "sleeve", "interval",
             "partition", "genome", "fitness", "train_pass_rate", "train_mean_window_ret",
-            "train_sharpe",
+            "train_sharpe", "scored_cohort",
         )
         with self.journal.read_snapshot():
             self.journal.verify_projections_locked()
@@ -429,6 +457,31 @@ class Registry:
                 ]
                 for sleeve in ("equities", "equities_penny", "crypto")
             }
+            cohorts = self._conn.execute(
+                """WITH ranked AS (
+                       SELECT e.id, e.sleeve, json_extract(e.metadata_json, '$.scored_cohort.interval') AS interval,
+                              ROW_NUMBER() OVER (
+                                  PARTITION BY e.sleeve, json_extract(e.metadata_json, '$.scored_cohort.interval')
+                                  ORDER BY e.created_at DESC, e.id DESC
+                              ) AS sequence
+                       FROM research_experiments e WHERE e.partition = 'train'
+                         AND json_type(e.metadata_json, '$.scored_cohort') = 'object'
+                         AND EXISTS (SELECT 1 FROM research_trials t WHERE t.experiment_id = e.id)
+                   )
+                   SELECT id, sleeve, interval FROM ranked WHERE sequence = 1 ORDER BY sleeve, interval"""
+            ).fetchall()
+            cohort_training = [
+                {
+                    "experiment_id": experiment,
+                    "sleeve": sleeve,
+                    "interval": interval,
+                    "leaderboard": [
+                        {key: trial[key] for key in fields if key in trial}
+                        for trial in self._partition_leaderboard(sleeve, "train", 20, experiment)
+                    ],
+                }
+                for experiment, sleeve, interval in cohorts
+            ]
             generations = self._conn.execute(
                 """SELECT e.sleeve, g.experiment_id, g.generation, g.best_gid
                    FROM research_generations g JOIN research_experiments e ON e.id = g.experiment_id
@@ -442,6 +495,7 @@ class Registry:
                 "exported_at": time.time(),
                 "leaderboards": training,
                 "training_leaderboards": training,
+                "training_cohort_leaderboards": cohort_training,
                 "generations": [
                     {"sleeve": sleeve, "experiment_id": experiment_id, "generation": gen, "best_gid": gid}
                     for sleeve, experiment_id, gen, gid in generations

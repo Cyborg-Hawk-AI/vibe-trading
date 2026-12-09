@@ -94,3 +94,40 @@ def test_registry_leaderboard_ordering(tmp_path):
     with pytest.raises(ValueError, match="successful training trial"):
         registry.freeze_candidate(1)
     registry.close()
+
+
+def test_multi_interval_optimizer_never_ranks_across_populations(tmp_path, monkeypatch):
+    from autotrader.data import snapshot_for_interval
+    from autotrader.scored_cohort import build_scored_cohort
+    from autotrader.strategy_space import TIMEFRAMES
+    from autotrader.tests.test_scored_cohort import CODES, frames_for
+
+    monkeypatch.setattr("autotrader.bootstrap.STATE_ROOT", tmp_path / "state")
+    monkeypatch.setattr("autotrader.bootstrap.RUNS_ROOT", tmp_path / "runs")
+    cfg = PipelineConfig()
+    cfg.llm.disabled = True
+    cfg.data.equity_universe_size = 2
+    cfg.data.intervals = ("1D", "4H")
+    cfg.evolution.population_size = 3
+    cfg.evolution.generations = 1
+    for interval in cfg.data.intervals:
+        cohort = build_scored_cohort(interval, CODES, cfg)
+        snapshot = snapshot_for_interval("multi", interval)
+        write_frames(frames_for(cohort), snapshot=snapshot)
+        write_test_manifest(snapshot, CODES, cohort.bounds, interval=interval)
+    registry = Registry(tmp_path / "registry.db")
+    summary = evolve_sleeve("equities", cfg, registry, snapshot="multi")
+    assert summary["best_ever"] is None and summary["leaderboard"] == []
+    assert set(summary["cohorts"]) == {"1D", "4H"}
+    for interval, result in summary["cohorts"].items():
+        assert len(result["leaderboard"]) == 3
+        assert {row["interval"] for row in result["leaderboard"]} == {interval}
+        assert {row["genome"]["timeframe"] for row in result["leaderboard"]} == {TIMEFRAMES.index(interval)}
+    assert len({row["interval"] for row in registry.research_leaderboard("equities")}) == 1
+    shared_path = tmp_path / "shared.json"
+    registry.export_json(shared_path)
+    boards = json.loads(shared_path.read_text())["training_cohort_leaderboards"]
+    assert {board["interval"] for board in boards} == {"1D", "4H"}
+    for board in boards:
+        assert {row["interval"] for row in board["leaderboard"]} == {board["interval"]}
+    registry.close()

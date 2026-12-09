@@ -605,6 +605,10 @@ class BaseEngine(ABC):
         close_df: pd.DataFrame,
         target_pos: pd.DataFrame,
         codes: List[str],
+        *,
+        liquidate_at_end: bool = True,
+        scheduled_exits: frozenset[pd.Timestamp] = frozenset(),
+        close_times: pd.DatetimeIndex | None = None,
     ) -> None:
         """Bar-by-bar execution with market rule enforcement."""
         # Pre-extract aligned numpy views once: ``_align`` guarantees both
@@ -623,7 +627,9 @@ class BaseEngine(ABC):
             "stores": stores, "tp": tp_mat, "close": close_mat, "dates": dates,
         }
         try:
-            self._execute_bars_fast(dates, data_map, close_df, target_pos, codes)
+            self._execute_bars_fast(
+                dates, data_map, close_df, target_pos, codes, liquidate_at_end, scheduled_exits, close_times,
+            )
         finally:
             self._fast_bars = prev_fast
 
@@ -634,6 +640,9 @@ class BaseEngine(ABC):
         close_df: pd.DataFrame,
         target_pos: pd.DataFrame,
         codes: List[str],
+        liquidate_at_end: bool,
+        scheduled_exits: frozenset[pd.Timestamp],
+        close_times: pd.DatetimeIndex | None,
     ) -> None:
         """Inner execution loop; requires ``self._fast_bars`` to be set."""
         fast = self._fast_bars or {}
@@ -641,6 +650,7 @@ class BaseEngine(ABC):
         tp_mat: Dict[str, Any] = fast.get("tp", {})
         for i, ts in enumerate(dates):
             self._bar_idx = i
+            scheduled_exit = ts in scheduled_exits
 
             # a. Value the book at prices observable when orders execute.
             # Rebalances happen at the bar open, so using close_df[ts] here
@@ -666,11 +676,17 @@ class BaseEngine(ABC):
                 target_dir = 1 if target_w > 1e-9 else (-1 if target_w < -1e-9 else 0)
                 if target_dir == 0 or target_dir != current_pos.direction:
                     try:
-                        self._rebalance(c, 0.0, data_map.get(c), ts, equity)
+                        if scheduled_exit:
+                            self._rebalance(c, 0.0, data_map.get(c), ts, equity, reason="scheduled_session_exit")
+                        else:
+                            self._rebalance(c, 0.0, data_map.get(c), ts, equity)
                     except Exception as exc:
                         logger.warning(
                             "Rebalance close failed for %s at %s: %s", c, ts, exc
                         )
+
+            if scheduled_exit and self.positions:
+                raise ValueError("Scheduled research exit did not execute")
 
             # c. Price every opening order before committing any of them.  If
             # the requested basket does not fit after fees/lot rounding, apply
@@ -732,7 +748,7 @@ class BaseEngine(ABC):
                 store = stores.get(c)
                 row = store.row(ts) if store is not None else None
                 if row is not None:
-                    self.on_bar(c, row, ts)
+                    self.on_bar(c, row, ts if close_times is None else close_times[i])
 
             # e. Record equity snapshot
             snap_equity = self._calc_equity(close_df, ts)
@@ -759,7 +775,7 @@ class BaseEngine(ABC):
             ))
 
         # f. Force close all remaining positions
-        if len(dates) > 0:
+        if liquidate_at_end and len(dates) > 0:
             last_ts = dates[-1]
             for c in list(self.positions.keys()):
                 pos = self.positions[c]
@@ -886,6 +902,8 @@ class BaseEngine(ABC):
         df: Optional[pd.DataFrame],
         ts: pd.Timestamp,
         equity: float,
+        *,
+        reason: str = "signal",
     ) -> None:
         """Adjust position for *symbol* toward *target_weight*."""
         self._active_symbol = symbol
@@ -906,7 +924,7 @@ class BaseEngine(ABC):
                 if self.can_execute(symbol, 0, bar):
                     open_price = float(bar.get("open", bar.get("close", 0)))
                     price = self.apply_slippage(open_price, -current_pos.direction)
-                    self._close_position(symbol, price, ts, "signal")
+                    self._close_position(symbol, price, ts, reason)
                 else:
                     return  # blocked (e.g. limit-down can't sell)
 

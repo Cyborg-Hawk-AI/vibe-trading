@@ -192,24 +192,30 @@ def run_daemon(
             break
 
         # Cycle-level check-in: full results to Kimi/Bedrock, amendments back.
-        all_results = [
-            r for s in summaries.values()
-            for r in ([s["best_ever"]] if s.get("best_ever") else [])
+        cohort_summaries = [
+            cohort for summary in summaries.values()
+            for cohort in (summary.get("cohorts") or {"single": summary}).values()
+            if "experiment_id" in cohort
         ]
-        experiment_ids = [s["experiment_id"] for s in summaries.values() if "experiment_id" in s]
-        with capture_chat(lambda event: registry.journal.append(
-            None, "llm_response", dict(event, experiment_ids=experiment_ids, cycle=cycle),
-        )):
-            record = checkin_cycle(
-                cfg,
-                build_cycle_payload(
-                    "+".join(sleeves), cycle, all_results, {},
-                    next(iter(summaries.values()), {}).get("leaderboard", []),
-                    objective=objective_text(cfg),
-                ),
-            )
-        accepted = dict(record.get("amendments", {}))  # validated by checkin_cycle
-        merge_amendments(state, dict(accepted))
+        all_results = []
+        accepted = {}
+        if len(cohort_summaries) == 1:
+            summary = cohort_summaries[0]
+            all_results = [summary["best_ever"]] if summary.get("best_ever") else []
+            experiment_ids = [summary["experiment_id"]]
+            with capture_chat(lambda event: registry.journal.append(
+                None, "llm_response", dict(event, experiment_ids=experiment_ids, cycle=cycle),
+            )):
+                record = checkin_cycle(
+                    cfg,
+                    build_cycle_payload(
+                        "+".join(sleeves), cycle, all_results, {},
+                        summary.get("leaderboard", []),
+                        objective=objective_text(cfg),
+                    ),
+                )
+            accepted = dict(record.get("amendments", {}))  # validated by checkin_cycle
+            merge_amendments(state, dict(accepted))
 
         best_train = max((r["train_pass_rate"] for r in all_results), default=None)
         state["cycle_history"] = (state.get("cycle_history", []) + [{
