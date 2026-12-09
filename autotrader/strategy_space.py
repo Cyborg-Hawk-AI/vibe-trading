@@ -276,7 +276,9 @@ def crossover(a: dict[str, Any], b: dict[str, Any], rng: random.Random) -> dict[
 
 
 def clamp_to_risk_bounds(genome: dict[str, Any], cfg: PipelineConfig) -> dict[str, Any]:
-    g = dict(genome)
+    g = _repair(dict(genome))
+    if cfg.risk.max_positions_bounds[1] < SMALL_TRADE_MIN_POSITIONS:
+        g["small_trade_mode"] = 0
     g["max_positions"] = min(max(g["max_positions"], cfg.risk.max_positions_bounds[0]),
                              cfg.risk.max_positions_bounds[1])
     g["target_vol_annual"] = min(max(g["target_vol_annual"], cfg.risk.target_vol_annual_bounds[0]),
@@ -287,7 +289,7 @@ def clamp_to_risk_bounds(genome: dict[str, Any], cfg: PipelineConfig) -> dict[st
     if int(g.get("small_trade_mode", 0)) >= 1:
         g["max_weight"] = min(g["max_weight"], cfg.risk.max_weight_small_trade)
     g["dd_breaker_pct"] = min(g["dd_breaker_pct"], cfg.gate.max_drawdown)
-    return _repair(g)
+    return g
 
 
 # ---------------------------------------------------------------------------
@@ -319,12 +321,7 @@ class SignalEngine:
         closes = {{}}
         feats = {{}}
         for code, df in data_map.items():
-            need = max(
-                p["momentum_lookback"] + p.get("mom_skip_bars", 0),
-                p["trend_ma_period"], p["vol_lookback"],
-                p.get("regime_ma_period", 50), p.get("compress_lookback", 10),
-            ) + 5
-            if df is None or len(df) < need:
+            if df is None or df.empty:
                 continue
             close = df["close"].astype(float)
             high = df["high"].astype(float) if "high" in df.columns else close
@@ -334,7 +331,7 @@ class SignalEngine:
 
             # Momentum with optional skip of most-recent bars (12-1 style)
             skip = int(p.get("mom_skip_bars", 0))
-            mom = close.shift(skip).pct_change(p["momentum_lookback"]) if skip > 0 else close.pct_change(p["momentum_lookback"])
+            mom = close.shift(skip).pct_change(p["momentum_lookback"], fill_method=None)
 
             # RSI (Wilder)
             delta = close.diff()
@@ -373,7 +370,7 @@ class SignalEngine:
 
             # Realized vol for sizing, annualized for the active bar interval
             # (bars_per_year is injected at render time; 252 = legacy 1D).
-            vol = close.pct_change().rolling(p["vol_lookback"]).std() * np.sqrt(
+            vol = close.pct_change(fill_method=None).rolling(p["vol_lookback"]).std() * np.sqrt(
                 float(p.get("bars_per_year", 252.0))
             )
 
@@ -401,7 +398,7 @@ class SignalEngine:
         port_close = pd.DataFrame(
             {{c: feats[c]["close"].reindex(idx) for c in codes}}
         ).mean(axis=1)
-        port_ret = port_close.pct_change().fillna(0.0)
+        port_ret = port_close.pct_change(fill_method=None).fillna(0.0)
         proxy_equity = (1.0 + port_ret).cumprod()
         rolling_peak = proxy_equity.cummax()
         drawdown = proxy_equity / rolling_peak - 1.0
@@ -413,30 +410,24 @@ class SignalEngine:
         regime_ma = port_close.rolling(int(p.get("regime_ma_period", 100))).mean()
         regime_ok = (port_close > regime_ma).fillna(False).astype(bool)
 
-        # Session EOD flat (day-trade mode, injected at render time): force
-        # weight 0 on the last bars of each session so the next-bar-open
-        # engine fills the exit BEFORE the close — no overnight equity risk,
-        # no fake profit from overnight gaps.
+        # Use the scheduled regular-session cutoff, independent of whether
+        # later quotes in the session are present in the snapshot.
         n_idx = len(idx)
         eod_flat_v = np.zeros(n_idx, dtype=bool)
-        if int(p.get("session_eod_flat", 0)) and n_idx > 0:
-            last_in_day = (
-                pd.Series(np.arange(n_idx), index=idx)
-                .groupby(idx.normalize())
-                .transform("max")
-                .to_numpy()
-            )
-            eod_flat_v = (last_in_day - np.arange(n_idx)) < 2
+        if int(p.get("session_eod_flat", 0)):
+            local = idx if idx.tz is None else idx.tz_convert("America/New_York")
+            minutes = local.hour * 60 + local.minute
+            eod_flat_v = minutes >= 16 * 60 - 2 * int(p["session_bar_minutes"])
 
         for code in codes:
             f = feats[code]
             close = f["close"].reindex(idx)
             rsi = f["rsi"].reindex(idx)
-            trend_ok = f["trend_ok"].reindex(idx).fillna(False).astype(bool)
-            breakout_ok = f["breakout_ok"].reindex(idx).fillna(False).astype(bool)
-            volume_ok = f["volume_ok"].reindex(idx).fillna(False).astype(bool)
-            compress_ok = f["compress_ok"].reindex(idx).fillna(False).astype(bool)
-            pullback_ok = f["pullback_ok"].reindex(idx).fillna(False).astype(bool)
+            trend_ok = f["trend_ok"].reindex(idx, fill_value=False)
+            breakout_ok = f["breakout_ok"].reindex(idx, fill_value=False)
+            volume_ok = f["volume_ok"].reindex(idx, fill_value=False)
+            compress_ok = f["compress_ok"].reindex(idx, fill_value=False)
+            pullback_ok = f["pullback_ok"].reindex(idx, fill_value=False)
             atr = f["atr"].reindex(idx)
             vol = f["vol"].reindex(idx)
             rank = rank_df[code]

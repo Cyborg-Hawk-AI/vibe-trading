@@ -1,14 +1,8 @@
 """Yesterday post-mortem: re-trade the day we just lived through.
 
-Once per trading day (triggered by the daytrade daemon after the ET close)
-this module takes the previous session's recorded tape and squeezes every
-lesson out of it:
+Run this standalone against the previous session's recorded tape.
 
-  1. GA replay on ONE day — a genetic pass (population x generations of
-     full-friction backtests) restricted to yesterday's session, so tens of
-     thousands of simulated trades explore entries/exits on the exact data
-     the live hunters just traded. Winning genomes are exported to
-     ``postmortem_winners.json`` and seed tomorrow's hunter newborns.
+  1. Replay fixed 5m training genomes on the target session.
   2. Oracle max-profit analysis — for each symbol, the best achievable set
      of non-overlapping bracket trades (hunter-style: +6.5%/-3.5%/8-bar time
      stop, full friction). ``oracle $ vs hunters' actual $ = capture rate``:
@@ -21,7 +15,6 @@ Outputs:
   - ``livetrader/state/postmortem/YYYY-MM-DD.md``  (human report)
   - ``autotrader/state/postmortem/YYYY-MM-DD.json`` (structured, mined by
     the lessons ledger and the scoreboard)
-  - ``autotrader/state/postmortem_winners.json``    (genome seeds)
 
 The oracle is a hindsight ceiling used ONLY to measure capture rate and
 find missed patterns — it is never a return projection.
@@ -32,7 +25,6 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
-import random
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -43,15 +35,7 @@ import numpy as np
 from autotrader.bootstrap import ensure_agent_path, state_dir
 from autotrader.config import PipelineConfig
 from autotrader.data import load_snapshot, snapshot_for_interval
-from autotrader.strategy_space import (
-    GENE_SPACE,
-    _repair,
-    crossover,
-    genome_id,
-    mutate,
-    random_genome,
-)
-from autotrader.validation_ladder import export_gate_passers_for_livetrader
+from autotrader.registry import Registry
 
 ensure_agent_path()
 
@@ -62,11 +46,6 @@ ROOT = Path(__file__).resolve().parents[1]
 LIVE_STATE = ROOT / "livetrader" / "state"
 
 SNAPSHOT_5M = snapshot_for_interval("daytrade", "5m")
-WINNERS_NAME = "postmortem_winners.json"
-
-# GA pass sizing (one-day replay is cheap per eval; this is ~480 backtests).
-POPULATION = 48
-GENERATIONS = 10
 WARMUP_SESSIONS = 3          # context sessions before the target day
 MAX_SYMBOLS = 60             # cap the one-day universe for cycle time
 
@@ -162,7 +141,7 @@ def _load_day_frames(date: str) -> tuple[dict[str, pd.DataFrame], dict[str, pd.D
 
 
 # ---------------------------------------------------------------------------
-# 1. GA replay on the single day
+# 1. Fixed-genome replay on the single day
 # ---------------------------------------------------------------------------
 
 def _day_fitness(result: Any, date: str) -> float:
@@ -178,88 +157,41 @@ def _day_fitness(result: Any, date: str) -> float:
     return ret
 
 
-def _ga_replay(
+def _replay_candidates(
     date: str, ga_map: dict[str, pd.DataFrame], cfg: PipelineConfig,
 ) -> dict[str, Any]:
     from autotrader.simulator import simulate_genome
 
-    rng = random.Random(hash(date) & 0xFFFF)
-    prev_tf = GENE_SPACE.get("timeframe")
-    GENE_SPACE["timeframe"] = (4, 4, "i")   # lock the pass to 5m genomes
-    total_trades = 0
-    evals = 0
-    scored: dict[str, tuple[float, dict, Any]] = {}
+    registry = Registry(state_dir() / "daytrade_registry.db")
     try:
-        population = [_repair(random_genome(rng)) for _ in range(POPULATION)]
-        # Seed with current daytrade gate-passers so the day is also scored
-        # against the incumbent DNA.
-        try:
-            from autotrader.validation_ladder import load_gate_passer_seeds
-
-            for i, row in enumerate(load_gate_passer_seeds(
-                limit=POPULATION // 4,
-                path=state_dir() / "daytrade_gate_passers_seed.json",
-            )):
-                g = dict(row.get("genome") or {})
-                if g:
-                    g["timeframe"] = 4
-                    population[i] = _repair(g)
-        except Exception:  # noqa: BLE001
-            pass
-
-        for gen in range(GENERATIONS):
-            fits: list[tuple[float, dict]] = []
-            for genome in population:
-                gid = genome_id(genome)
-                if gid in scored:
-                    fits.append((scored[gid][0], genome))
-                    continue
-                result = simulate_genome(genome, ga_map, cfg, "equities", interval="5m")
-                evals += 1
-                total_trades += int(result.trade_count or 0)
-                fit = _day_fitness(result, date)
-                scored[gid] = (fit, genome, result)
-                fits.append((fit, genome))
-            fits.sort(reverse=True, key=lambda x: x[0])
-            elites = [g for _, g in fits[: max(4, POPULATION // 4)]]
-            nxt = [dict(g) for g in elites[:4]]   # elitism
-            while len(nxt) < POPULATION:
-                roll = rng.random()
-                if roll < 0.15:
-                    child = random_genome(rng)
-                elif len(elites) >= 2 and roll < 0.55:
-                    child = crossover(rng.choice(elites), rng.choice(elites), rng)
-                else:
-                    child = mutate(rng.choice(elites), rng)
-                nxt.append(_repair(child))
-            population = nxt
-            logger.info(
-                "postmortem %s GA gen %d/%d: best day ret %.2f%% (%d evals, ~%s trades)",
-                date, gen + 1, GENERATIONS, fits[0][0] * 100, evals, f"{total_trades:,}",
-            )
+        board = registry.research_leaderboard("equities", limit=50)
     finally:
-        if prev_tf is not None:
-            GENE_SPACE["timeframe"] = prev_tf
+        registry.close()
 
-    ranked = sorted(scored.values(), reverse=True, key=lambda x: x[0])
-    winners = [
-        {
-            "gid": genome_id(genome),
-            "sleeve": "sip_hunter",
-            "genome": genome,
-            "result": {"oos_pass_rate": 1.0 if fit > 0 else 0.0,
-                       "oos_mean_window_ret": round(fit, 5)},
-        }
-        for fit, genome, _res in ranked[:8] if fit > 0
-    ]
-    best = ranked[0] if ranked else None
+    session_date = dt.date.fromisoformat(date)
+    first_bar = min(frame.index.min() for frame in ga_map.values())
+    window = (str(first_bar.date()), str(session_date + dt.timedelta(days=1)))
+    scored = []
+    seen = set()
+    for row in board:
+        gid = row["gid"]
+        if row["interval"] != "5m" or gid in seen:
+            continue
+        seen.add(gid)
+        result = simulate_genome(
+            row["genome"], ga_map, cfg, "equities", interval="5m",
+            partition="paper", paper_window=window,
+        )
+        scored.append((_day_fitness(result, date), row, result.trade_count))
+    ranked = sorted(scored, reverse=True, key=lambda item: item[0])
+    best = ranked[0] if ranked and ranked[0][0] > -9.0 else None
     return {
-        "evals": evals,
-        "simulated_trades": total_trades,
+        "evals": len(scored),
+        "simulated_trades": sum(trades for _, _, trades in scored),
         "best_day_ret": round(best[0], 5) if best else 0.0,
-        "best_gid": genome_id(best[1]) if best else None,
-        "best_genome": best[1] if best else None,
-        "winners": winners,
+        "best_gid": best[1]["gid"] if best else None,
+        "best_genome": best[1]["genome"] if best else None,
+        "winners": [row for score, row, _ in ranked[:8] if score > 0],
     }
 
 
@@ -726,7 +658,7 @@ def _write_md(date: str, report: dict[str, Any]) -> Path:
         "## GA replay (what COULD have been traded)",
         f"- {ga['evals']} genome backtests, ~{ga['simulated_trades']:,} simulated trades on this day",
         f"- Best genome day return: **{ga['best_day_ret']:+.2%}** (`{ga['best_gid']}`)",
-        f"- {len(ga['winners'])} winning genomes exported as hunter seeds",
+        f"- {len(ga['winners'])} replayed genomes finished the session positive",
         "",
         "## Oracle vs hunters (max money vs money made)",
         f"- Oracle ceiling (per $100 book, hunter brackets): **${oracle['oracle_total_usd']:,.2f}**",
@@ -816,7 +748,7 @@ def run_postmortem(
         return None
     logger.info("post-mortem %s starting: %d symbols on the day tape", date, len(day_map))
 
-    ga = _ga_replay(date, ga_map, cfg)
+    ga = _replay_candidates(date, ga_map, cfg)
     oracle = _oracle_report(date, day_map)
     swings = _swings(date, day_map)
     archetypes = _archetypes(date, day_map)
@@ -838,15 +770,9 @@ def run_postmortem(
         json.dumps(report, indent=1, default=str), encoding="utf-8",
     )
     md_path = _write_md(date, {**report, "ga": ga})
-    if ga["winners"]:
-        export_gate_passers_for_livetrader(
-            ga["winners"], path=state_dir() / WINNERS_NAME,
-        )
     logger.info(
-        "post-mortem %s done: oracle $%.2f vs actual $%+.2f, %d swings attributed, "
-        "%d winner genomes exported (%s)",
-        date, oracle["oracle_total_usd"], oracle["actual_total_usd"],
-        len(swings), len(ga["winners"]), md_path,
+        "post-mortem %s done: oracle $%.2f vs actual $%+.2f, %d swings attributed (%s)",
+        date, oracle["oracle_total_usd"], oracle["actual_total_usd"], len(swings), md_path,
     )
     return report
 

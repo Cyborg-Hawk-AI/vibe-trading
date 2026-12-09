@@ -13,7 +13,6 @@ Verdicts are persisted to ``autotrader/state/paper/<gid>.json``;
 
 from __future__ import annotations
 
-import copy
 import datetime as dt
 import json
 import logging
@@ -83,7 +82,7 @@ def load_paper_data_map(
 
     # Preferred: long frozen daemon history, sliced to recent bars.
     daemon_snap = snapshot_for_interval(DAEMON_SNAPSHOT, interval)
-    daemon_map = load_snapshot(daemon_snap, codes)
+    daemon_map = load_snapshot(daemon_snap, codes, bounds=(str(start), str(end)))
     if daemon_map:
         sliced = _slice_recent(
             daemon_map,
@@ -108,7 +107,7 @@ def load_paper_data_map(
             snapshot=paper_snap, interval=interval, source=cfg.data.source,
             min_bars=min_bars,
         )
-    data_map = load_snapshot(paper_snap, codes)
+    data_map = load_snapshot(paper_snap, codes, bounds=(str(start), str(end)))
     if data_map:
         data_map = _slice_recent(
             data_map,
@@ -150,12 +149,9 @@ def run_paper_validation(
         logger.warning("[paper] %s %s: %s", sleeve, gid, record["error"])
         return record
 
-    paper_cfg = copy.deepcopy(cfg)
-    paper_cfg.data.start_date = window[0]
-    paper_cfg.data.end_date = window[1]
-
     result = simulate_genome(
-        genome, data_map, paper_cfg, sleeve, interval=interval, keep_run_dir=False
+        genome, data_map, cfg, sleeve, partition="paper", interval=interval,
+        paper_window=tuple(window),
     )
     record.update(
         ok=result.ok,

@@ -21,6 +21,7 @@ Design decisions (see ARCHITECTURE.md):
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import logging
@@ -28,7 +29,6 @@ import math
 import shutil
 import uuid
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
 from typing import Any, Dict
 
 import numpy as np
@@ -36,6 +36,7 @@ import pandas as pd
 
 from autotrader.bootstrap import ensure_agent_path, runs_dir
 from autotrader.config import PipelineConfig
+from autotrader.data import restrict_snapshot
 from autotrader.strategy_space import genome_id, render_signal_engine
 
 ensure_agent_path()
@@ -108,7 +109,8 @@ class SimulationResult:
     total_return: float = 0.0
     max_drawdown: float = 0.0
     sharpe: float = 0.0
-    train_sharpe: float = 0.0
+    train_sharpe: float | None = None
+    partition: str = "train"
     trade_count: int = 0
     win_rate: float = 0.0
     # Window stats
@@ -129,15 +131,17 @@ class SimulationResult:
     # Diagnostics inputs
     trades_csv: str = ""
     anomalies: list[AnomalyEvent] = field(default_factory=list)
+    validation: dict[str, Any] = field(default_factory=dict)
+    strategy_sha256: str = ""
 
     def fitness(self) -> tuple[float, float, float]:
         """Lexicographic fitness on TRAIN windows (OOS is reserved for the gate)."""
-        if not self.ok:
+        if not self.ok or self.partition != "train":
             return (-1.0, -1.0, -1.0)
         return (
             self.train_pass_rate,
             self.train_mean_window_ret,
-            self.train_sharpe if math.isfinite(self.train_sharpe) else -1.0,
+            self.train_sharpe if self.train_sharpe is not None and math.isfinite(self.train_sharpe) else -1.0,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -194,10 +198,9 @@ def slice_windows(
     for k, s in enumerate(starts):
         e = s + window_bars
 
-        if k < oos_from < len(starts):
-          if e >= starts[oos_from]: 
+        if k < oos_from < len(starts) and e >= starts[oos_from]:
             continue
-        
+
         w = eq.iloc[s : e + 1]
         base = float(w.iloc[0])
         if base <= 0:
@@ -305,38 +308,16 @@ def _build_config(
     codes: list[str],
     cfg: PipelineConfig,
     sleeve: str,
-    interval: str | None = None,
-    *,
-    partition: str,
+    interval: str,
+    bounds: tuple[str, str],
 ) -> dict[str, Any]:
-    cfg.data.validate_dates()
-
-    partitions = {
-        "train": (
-            cfg.data.start_date,
-            cfg.data.train_end_date,
-        ),
-        "validation": (
-            cfg.data.train_end_date,
-            cfg.data.validation_end_date,
-        ),
-        "holdout": (
-            cfg.data.validation_end_date,
-            cfg.data.end_date,
-        ),
-    }
-
-    if partition not in partitions:
-        raise ValueError(f"Unknown research partition: {partition!r}")
-
-    start_date, end_date = partitions[partition]
-
+    start_date, end_date = bounds
     is_equity = sleeve in ("equities", "equities_penny")
     base: dict[str, Any] = {
         "codes": codes,
         "start_date": start_date,
         "end_date": end_date,
-        "interval": interval or cfg.data.interval,
+        "interval": interval,
         "source": cfg.data.source,
         "initial_cash": (
             cfg.capital.equities_usd if is_equity else cfg.capital.crypto_usd
@@ -387,81 +368,51 @@ def simulate_genome(
     sleeve: str,
     *,
     partition: str,
-    interval: str = "1D",
+    interval: str,
     keep_run_dir: bool = False,
     scan_anomalies: bool = False,
+    paper_window: tuple[str, str] | None = None,
+    advanced_validation: bool = False,
 ) -> SimulationResult:
-    """Run one genome against one sleeve's data and score the gate windows.
+    """Evaluate only the specified partition against the supplied offline bars."""
+    from backtest.runner import (
+        _AutoLoader, _create_market_engine, _detect_primary_source,
+    )
 
-    ``data_map`` must be the offline snapshot slice for this sleeve at
-    ``interval`` (callers resolve the genome's timeframe gene via
-    :func:`genome_interval`). The run directory (config + rendered strategy +
-    artifacts) lives under ``runs/autotrader/`` and is deleted after scoring
-    unless ``keep_run_dir``.
-    """
-    from backtest.metrics import calc_bars_per_year
-    from backtest.runner import _AutoLoader, _create_market_engine, _detect_primary_source
+    cfg.validate()
+    if interval not in _BARS_PER_DAY or sleeve not in SLEEVES:
+        raise ValueError("Unsupported simulation interval or sleeve")
+    if advanced_validation and partition != "validation":
+        raise ValueError("Advanced validation requires the validation partition")
+    if partition == "paper" and paper_window is not None:
+        bounds = paper_window
+    elif paper_window is None:
+        bounds = cfg.data.partition_bounds(partition)
+    else:
+        raise ValueError("Explicit dates are only accepted for paper replay")
 
     gid = genome_id(genome)
-    result = SimulationResult(genome=genome, gid=gid, sleeve=sleeve, ok=False)
-    
-    # Restrict market data to the requested research partition.
-    partition_config = _build_config(
-        [],
-        cfg,
-        sleeve,
-        interval=interval,
-        partition=partition,
+    result = SimulationResult(
+        genome=genome, gid=gid, sleeve=sleeve, ok=False,
+        interval=interval, partition=partition,
     )
-
-    start_date = pd.Timestamp(partition_config["start_date"])
-    end_date = pd.Timestamp(partition_config["end_date"])
-
-    filtered_data = {}
-
-    for code, df in data_map.items():
-        index = pd.DatetimeIndex(df.index)
-
-        if index.tz is not None:
-            start = start_date.tz_localize(index.tz)
-            end = end_date.tz_localize(index.tz)
-        else:
-            start = start_date
-            end = end_date
-
-        mask = (index >= start) & (index < end)
-        subset = df.loc[mask].copy()
-
-        if not subset.empty:
-            filtered_data[code] = subset
-
-    data_map = filtered_data
-    codes = sorted(data_map)
-    if not codes:
-        result.error = "empty data_map"
+    data_map = restrict_snapshot(data_map, bounds)
+    if not data_map:
+        result.error = f"No data in {partition} partition for {interval}"
         return result
-
-    config = _build_config(
-        codes,
-        cfg,
-        sleeve,
-        interval=interval,
-        partition=partition,
-    )
+    codes = sorted(data_map)
+    config = _build_config(codes, cfg, sleeve, interval, bounds)
+    if advanced_validation:
+        config["validation"] = VALIDATION_METHODS
     run_dir = runs_dir() / f"{sleeve}_{gid}_{uuid.uuid4().hex[:6]}"
     (run_dir / "code").mkdir(parents=True, exist_ok=True)
     # Execution-context params for the active interval (not genome DNA):
     # correct vol annualization for sizing + session EOD flat on the
     # intraday day-trade horizons (equities only; crypto trades 24/7).
-    from autotrader.strategy_space import bars_per_year_for
-
     is_intraday = interval in INTRADAY_INTERVALS
-    extra_params: dict[str, Any] = {"bars_per_year": bars_per_year_for(interval, sleeve)}
-    if is_intraday and sleeve != "crypto":
-        extra_params["session_eod_flat"] = 1
-    (run_dir / "code" / "signal_engine.py").write_text(
-        render_signal_engine(genome, extra_params), encoding="utf-8"
-    )
+    source, bars_per_year = _render_for_interval(genome, interval, sleeve)
+    result.strategy_sha256 = hashlib.sha256(source.encode()).hexdigest()
+    (run_dir / "code" / "signal_engine.py").write_text(source, encoding="utf-8")
     (run_dir / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     result.run_dir = str(run_dir)
 
@@ -483,7 +434,6 @@ def simulate_genome(
         return result
 
     effective_source = _detect_primary_source(codes, "auto")
-    bars_per_year = calc_bars_per_year(interval, effective_source)
     engine = _create_market_engine(effective_source, config, codes)
     loader = _AutoLoader(data_map)
 
@@ -500,7 +450,7 @@ def simulate_genome(
         result.error = f"engine error: {exc}"
         return result
 
-    result.ok = True
+    result.validation = metrics.get("validation") or {}
     result.total_return = _finite(metrics.get("total_return"))
     result.max_drawdown = abs(_finite(metrics.get("max_drawdown")))
     result.sharpe = _finite(metrics.get("sharpe"))
@@ -539,7 +489,8 @@ def simulate_genome(
         )
         result.oos_mean_window_ret = float(np.mean([w.ret for w in oos])) if oos else 0.0
         result.gate_passed = bool(
-            oos
+            partition == "validation"
+            and oos
             and len(oos) >= dt_gate.min_oos_sessions
             and result.oos_pass_rate >= dt_gate.min_green_rate
             and result.oos_mean_window_ret >= dt_gate.min_mean_daily_ret
@@ -599,19 +550,15 @@ def simulate_genome(
             and result.stretch_25_pass_rate >= gate.stretch_min_pass_rate
             and result.max_drawdown <= gate.max_drawdown
         )
-    
-        result.train_sharpe = float("nan")
 
-        if partition == "train" and train:
+    if result.windows:
+        result.ok = True
+        if partition == "train":
             train_equity = equity.dropna().iloc[warmup_bars(genome):]
-            returns = train_equity.pct_change().dropna()
+            result.train_sharpe = _training_sharpe(train_equity, bars_per_year)
+    else:
+        result.error = "Insufficient post-warmup data to score evaluation windows"
 
-            if len(returns) > 1 and returns.std() > 0:
-                result.train_sharpe = float(
-                    returns.mean() / returns.std()
-                    * np.sqrt(bars_per_year)
-                )
-      
     if scan_anomalies:
         result.anomalies = detect_anomalies(data_map)
 
@@ -626,6 +573,47 @@ def simulate_genome(
     return result
 
 
+def _render_for_interval(genome: dict, interval: str, sleeve: str) -> tuple[str, float]:
+    from autotrader.strategy_space import bars_per_year_for
+
+    bars_per_year = bars_per_year_for(interval, sleeve)
+    params: dict[str, Any] = {"bars_per_year": bars_per_year}
+    if interval in INTRADAY_INTERVALS and sleeve != "crypto":
+        params.update(session_eod_flat=1, session_bar_minutes=int(interval[:-1]))
+    return render_signal_engine(genome, params), bars_per_year
+
+
+def strategy_fingerprint(genome: dict, interval: str, sleeve: str) -> str:
+    source, _ = _render_for_interval(genome, interval, sleeve)
+    return hashlib.sha256(source.encode()).hexdigest()
+
+
+def _training_sharpe(equity: pd.Series, bars_per_year: float) -> float | None:
+    """Annualize non-overlapping equity bar returns after warmup."""
+    returns = equity.pct_change(fill_method=None).dropna()
+    if len(returns) < 2:
+        return None
+    std = returns.std(ddof=1)
+    if not math.isfinite(std) or std <= 0:
+        return None
+    return float(returns.mean() / std * math.sqrt(bars_per_year))
+
+
+VALIDATION_METHODS = {
+    "monte_carlo": {"n_simulations": 1000, "seed": 42},
+    "bootstrap": {"n_bootstrap": 1000, "confidence": 0.95, "seed": 42},
+    "walk_forward": {"n_windows": 5},
+}
+
+
+def incomplete_validation_methods(results: dict) -> list[str]:
+    return [
+        name for name in VALIDATION_METHODS
+        if not isinstance(results.get(name), dict)
+        or not results[name] or "error" in results[name]
+    ]
+
+
 def rerun_with_validation(
     genome: dict[str, Any],
     data_map: Dict[str, pd.DataFrame],
@@ -633,70 +621,19 @@ def rerun_with_validation(
     sleeve: str,
     *,
     interval: str,
+    partition: str,
 ) -> dict[str, Any]:
-    """Full artifact + validation run for a finalist (walk-forward, Monte
-    Carlo, bootstrap through vibe-trading's validation module)."""
-    from backtest.runner import main as runner_main
-
-    gid = genome_id(genome)
-    run_dir = runs_dir() / f"final_{sleeve}_{gid}"
-    if run_dir.exists():
-        shutil.rmtree(run_dir)
-    (run_dir / "code").mkdir(parents=True, exist_ok=True)
-    config = _build_config(
-      sorted(data_map),
-        cfg,
-        sleeve,
-        interval=interval,
-        partition="validation",
+    """Evaluate the supplied snapshot with all required validation methods."""
+    result = simulate_genome(
+        genome, data_map, cfg, sleeve, interval=interval, partition=partition,
+        keep_run_dir=True, advanced_validation=True,
     )
-    config["validation"] = {
-        "monte_carlo": {"n_simulations": 1000, "seed": 42},
-        "bootstrap": {"n_bootstrap": 1000, "confidence": 0.95},
-        "walk_forward": {"n_windows": 5},
-    }
-    # Advanced validation must complete successfully.
-    # Never substitute a standard simulation for failed validation.
-    from autotrader.strategy_space import bars_per_year_for
-
-    is_intraday = interval in INTRADAY_INTERVALS
-
-    extra_params: dict[str, Any] = {
-        "bars_per_year": bars_per_year_for(interval, sleeve)
-    }
-
-    if is_intraday and sleeve != "crypto":
-        extra_params["session_eod_flat"] = 1
-
-    (run_dir / "code" / "signal_engine.py").write_text(
-        render_signal_engine(genome, extra_params),
-        encoding="utf-8",
-    )
-  
-    (run_dir / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
-
-    stdout_sink = io.StringIO()
-    try:
-        with contextlib.redirect_stdout(stdout_sink):
-            runner_main(run_dir, strict_dates=True)
-    except SystemExit as exc:
+    failed = incomplete_validation_methods(result.validation)
+    if not result.ok or failed:
         raise RuntimeError(
-            f"Advanced validation failed for finalist {gid}. "
-            "Strategy promotion is blocked."
-        ) from exc
-
-    metrics_line = stdout_sink.getvalue().strip().splitlines()
-
-    if not metrics_line:
-        raise RuntimeError(
-            f"No validation results returned for finalist {gid}."
+            f"Advanced validation failed for {result.gid}: "
+            f"{result.error or ', '.join(failed)} (artifacts: {result.run_dir or 'unavailable'})"
         )
+    from backtest.validation import _json_safe
 
-    metrics = json.loads(metrics_line[-1])
-
-    if not isinstance(metrics, dict) or not metrics:
-        raise RuntimeError(
-            f"Invalid validation results for finalist {gid}."
-        )
-
-    return {"run_dir": str(run_dir), "metrics": metrics}
+    return {"run_dir": result.run_dir, "metrics": _json_safe(result.to_dict())}

@@ -9,8 +9,9 @@ environment variables where noted.
 from __future__ import annotations
 
 import json
+import math
 import os
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +44,10 @@ class FrictionConfig:
     MIN_EQUITY_SLIPPAGE = 0.0005
 
     def __post_init__(self) -> None:
+        for item in fields(self):
+            value = getattr(self, item.name)
+            if not math.isfinite(value) or not 0 <= value < 1:
+                raise ValueError(f"Invalid friction rate {item.name}: {value}")
         if self.equity_slippage < self.MIN_EQUITY_SLIPPAGE:
             raise ValueError(
                 f"equity_slippage {self.equity_slippage} is below the 0.05% floor"
@@ -181,6 +186,22 @@ class DataConfig:
                 "expected start_date < train_end_date < "
                 "validation_end_date < end_date."
             )
+
+    def partition_bounds(self, partition: str) -> tuple[str, str]:
+        self.validate_dates()
+        if (self.start_date, self.train_end_date, self.validation_end_date, self.end_date) != (
+            "2024-07-01", "2025-09-01", "2026-02-01", "2026-07-01",
+        ):
+            raise ValueError("Research partition boundaries are fixed by the Phase 1 protocol")
+        bounds = {
+            "train": (self.start_date, self.train_end_date),
+            "validation": (self.train_end_date, self.validation_end_date),
+            "holdout": (self.validation_end_date, self.end_date),
+        }
+        try:
+            return bounds[partition]
+        except KeyError as exc:
+            raise ValueError(f"Unknown research partition: {partition!r}") from exc
 
     def __post_init__(self) -> None:
         self.validate_dates()
@@ -340,23 +361,70 @@ class PipelineConfig:
         The JSON file mirrors the dataclass tree, e.g.
         ``{"data": {"equity_universe_size": 20}, "evolution": {"generations": 3}}``.
         """
+        return cls.from_overrides(
+            json.loads(Path(path).read_text(encoding="utf-8")) if path else {}
+        )
+
+    @classmethod
+    def from_overrides(cls, overrides: dict[str, Any]) -> "PipelineConfig":
         cfg = cls()
-        if path is None:
-            return cfg
-        overrides = json.loads(Path(path).read_text(encoding="utf-8"))
+        if not isinstance(overrides, dict):
+            raise ValueError("Configuration overrides must be an object")
+        sections = {item.name for item in fields(cfg)}
         for section, values in overrides.items():
-            target = getattr(cfg, section, None)
-            if target is None or not isinstance(values, dict):
-                raise ValueError(f"Unknown config section {section!r}")
+            if section not in sections or not isinstance(values, dict):
+                raise ValueError(f"Unknown or invalid config section {section!r}")
+            target = getattr(cfg, section)
+            keys = {item.name for item in fields(target)}
             for key, value in values.items():
-                if not hasattr(target, key):
+                if key not in keys:
                     raise ValueError(f"Unknown config key {section}.{key}")
-                if key.endswith("_bounds") and isinstance(value, list):
-                    value = tuple(value)
+                default = getattr(target, key)
+                if isinstance(default, tuple) and isinstance(value, (list, tuple)):
+                    value = tuple(tuple(v) if isinstance(v, list) else v for v in value)
+                elif isinstance(default, float) and type(value) in (int, float):
+                    value = float(value)
+                elif type(value) is not type(default):
+                    raise ValueError(f"Invalid type for config key {section}.{key}")
                 setattr(target, key, value)
-        # Re-run validation that __post_init__ would normally perform.
-        FrictionConfig(**{k: getattr(cfg.friction, k) for k in (
-            "equity_slippage", "crypto_taker_fee", "crypto_slippage", "crypto_fee_bump",
-        )})
-        cfg.data.validate_dates()
+        cfg.validate()
         return cfg
+
+    def validate(self) -> None:
+        self.data.partition_bounds("train")
+        self.friction.__post_init__()
+        for section in fields(self):
+            for name, value in vars(getattr(self, section.name)).items():
+                if isinstance(value, float) and not math.isfinite(value):
+                    raise ValueError(f"Non-finite config value {section.name}.{name}")
+        if self.evolution.population_size < 1 or self.evolution.generations < 1:
+            raise ValueError("Population and generation counts must be positive")
+        if self.evolution.tournament_size < 1:
+            raise ValueError("Tournament size must be positive")
+        if min(self.gate.window_trading_days, self.gate.window_step_days) < 1:
+            raise ValueError("Scoring window and step must be positive")
+        from autotrader.strategy_space import TIMEFRAMES
+
+        if not self.data.intervals or any(i not in TIMEFRAMES for i in self.data.intervals):
+            raise ValueError("Invalid research intervals")
+        for name, bounds in vars(self.risk).items():
+            if name.endswith("_bounds"):
+                if (len(bounds) != 2 or any(type(v) not in (int, float)
+                        or not math.isfinite(v) or v <= 0 for v in bounds)
+                        or bounds[0] > bounds[1]):
+                    raise ValueError(f"Invalid risk bounds: {name}")
+        if any(type(v) is not int for v in self.risk.max_positions_bounds):
+            raise ValueError("Position-count bounds must be integers")
+        rates = (
+            self.risk.max_weight_per_symbol, self.risk.max_weight_small_trade,
+            self.gate.max_drawdown, self.daytrade_gate.max_drawdown,
+            self.daytrade_gate.session_max_drawdown,
+            self.gate.min_window_pass_rate, self.daytrade_gate.min_green_rate,
+        )
+        if any(not 0 < rate <= 1 for rate in rates):
+            raise ValueError("Risk limits and pass rates must be in (0, 1]")
+        if self.capital.equities_usd <= 0 or self.capital.crypto_usd <= 0:
+            raise ValueError("Starting capital must be positive")
+        if min(self.evolution.elite_keep, self.evolution.llm_proposals_per_gen,
+               self.evolution.mutation_sigma) < 0:
+            raise ValueError("Evolution counts and mutation scale must be nonnegative")

@@ -18,20 +18,19 @@ from autotrader.strategy_space import random_genome
 def test_simulate_equities(data_map):
     cfg = PipelineConfig()
     g = random_genome(random.Random(5))
-    r = simulate_genome(g, data_map, cfg, "equities")
+    r = simulate_genome(g, data_map, cfg, "equities", partition="train", interval="1D")
     assert r.ok, r.error
     assert r.windows, "expected rolling windows"
     assert 0.0 <= r.train_pass_rate <= 1.0
     assert 0.0 <= r.oos_pass_rate <= 1.0
-    # OOS flag must be chronologically last
-    flips = [w.is_oos for w in r.windows]
-    assert flips == sorted(flips), "OOS windows must come after train windows"
+    assert all(not window.is_oos for window in r.windows)
+    assert not r.gate_passed
 
 
 def test_simulate_crypto_uses_crypto_engine(crypto_map):
     cfg = PipelineConfig()
     g = random_genome(random.Random(6))
-    r = simulate_genome(g, crypto_map, cfg, "crypto")
+    r = simulate_genome(g, crypto_map, cfg, "crypto", partition="train", interval="1D")
     assert r.ok, r.error
     assert r.sleeve == "crypto"
 
@@ -106,7 +105,7 @@ def test_train_oos_windows_do_not_overlap():
 
     train = [w for w in windows if not w.is_oos]
     oos = [w for w in windows if w.is_oos]
-    
+
     assert train and oos
     assert max(w.end for w in train) < min(
         w.start for w in oos

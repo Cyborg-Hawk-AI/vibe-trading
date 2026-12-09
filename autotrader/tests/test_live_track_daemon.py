@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import random
 import time
@@ -26,7 +27,12 @@ def _offline_cfg() -> PipelineConfig:
 def test_paper_validation_dry_run(tmp_path, monkeypatch, data_map):
     """Shadow run on the synthetic fixture, no network, verdict persisted."""
     monkeypatch.setattr(paper_mod, "paper_dir", lambda: tmp_path)
-    monkeypatch.setattr(paper_mod, "load_snapshot", lambda snap, codes: dict(data_map))
+    recent = {
+        code: df.set_axis(df.index + (dt.date.today() - df.index[-1].date())
+                          - dt.timedelta(days=1))
+        for code, df in data_map.items()
+    }
+    monkeypatch.setattr(paper_mod, "load_snapshot", lambda snap, codes, **kwargs: recent)
     cfg = _offline_cfg()
     genome = random_genome(random.Random(42))
     genome["timeframe"] = 0

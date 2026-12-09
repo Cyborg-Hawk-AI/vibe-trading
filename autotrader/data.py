@@ -13,6 +13,7 @@ window end, and the engine itself shifts signals one bar (next-bar-open).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from pathlib import Path
@@ -81,7 +82,8 @@ def prefetch(
                     "end_date": end_date,
                     "interval": interval,
                     "source": source,
-                }
+                },
+                strict_dates=True,
             )
             data_map = result.data_map
         except Exception as exc:  # noqa: BLE001 — provider failures must not kill prefetch
@@ -127,7 +129,12 @@ def _normalize_daily_index(frame: pd.DataFrame, interval: str) -> pd.DataFrame:
     return frame
 
 
-def load_snapshot(snapshot: str = "default", codes: list[str] | None = None) -> Dict[str, pd.DataFrame]:
+def load_snapshot(
+    snapshot: str = "default",
+    codes: list[str] | None = None,
+    *,
+    bounds: tuple[str, str] | None = None,
+) -> Dict[str, pd.DataFrame]:
     """Load persisted frames. Missing symbols are silently omitted."""
     snap = snapshot_dir(snapshot)
     out: Dict[str, pd.DataFrame] = {}
@@ -145,7 +152,43 @@ def load_snapshot(snapshot: str = "default", codes: list[str] | None = None) -> 
             continue
         frame = pd.read_parquet(path)
         out[code] = _normalize_daily_index(frame, interval)
+    if bounds is not None:
+        out = restrict_snapshot(out, bounds)
     return out
+
+
+def restrict_snapshot(
+    data_map: Dict[str, pd.DataFrame], bounds: tuple[str, str],
+) -> Dict[str, pd.DataFrame]:
+    """Apply the same ordered OHLCV input rules at ingestion and simulation."""
+    from backtest.runner import _restrict_data_map, _sanitize_data_map
+
+    restricted = _sanitize_data_map(_restrict_data_map(data_map, *bounds))
+    out = {}
+    for code, frame in restricted.items():
+        if frame.empty:
+            continue
+        if frame.index.has_duplicates:
+            raise ValueError(f"Duplicate market timestamps for {code}")
+        columns = [col for col in ("open", "high", "low", "close", "volume") if col in frame]
+        out[code] = frame.loc[:, columns].sort_index()
+    return out
+
+
+def describe_snapshot(data_map: Dict[str, pd.DataFrame]) -> dict:
+    """Fingerprint the actual restricted observations, including their index."""
+    return {
+        code: {
+            "bars": len(frame),
+            "first_bar": str(frame.index[0]),
+            "last_bar": str(frame.index[-1]),
+            "sha256": hashlib.sha256(
+                repr((list(frame.columns), frame.dtypes.astype(str).tolist())).encode()
+                + pd.util.hash_pandas_object(frame, index=True).to_numpy().tobytes()
+            ).hexdigest(),
+        }
+        for code, frame in sorted(data_map.items())
+    }
 
 
 def write_frames(

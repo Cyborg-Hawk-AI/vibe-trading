@@ -1,8 +1,8 @@
-"""SQLite strategy registry: genomes, lineage, per-window results, gate status.
+"""SQLite registry for append-only training trials and frozen validation.
 
-Single file at ``autotrader/state/registry.db``. Everything the outer loop
-learns is persisted here so runs are resumable and the whole search history
-is auditable (and syncable to S3).
+Legacy results and generations remain readable through the legacy methods.
+Research experiments, their trial lineage, and their partition-specific
+leaderboards use the research tables.
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -68,6 +69,40 @@ CREATE TABLE IF NOT EXISTS committee_reviews (
     created_at REAL NOT NULL,
     PRIMARY KEY (gid, sleeve, ticker, trade_date)
 );
+CREATE TABLE IF NOT EXISTS research_experiments (
+    id TEXT PRIMARY KEY,
+    sleeve TEXT NOT NULL,
+    partition TEXT NOT NULL CHECK (partition IN ('train', 'validation')),
+    metadata_json TEXT NOT NULL,
+    created_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS research_trials (
+    id INTEGER PRIMARY KEY,
+    experiment_id TEXT NOT NULL REFERENCES research_experiments(id),
+    generation INTEGER NOT NULL,
+    gid TEXT NOT NULL,
+    origin TEXT NOT NULL,
+    parent_gid TEXT,
+    ok INTEGER NOT NULL,
+    score_a REAL,
+    score_b REAL,
+    score_c REAL,
+    result_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS research_trials_experiment ON research_trials(experiment_id);
+CREATE TABLE IF NOT EXISTS research_generations (
+    experiment_id TEXT NOT NULL REFERENCES research_experiments(id),
+    generation INTEGER NOT NULL,
+    best_gid TEXT NOT NULL,
+    diagnostics_json TEXT NOT NULL,
+    llm_memo TEXT NOT NULL,
+    PRIMARY KEY (experiment_id, generation)
+);
+CREATE TABLE IF NOT EXISTS frozen_candidates (
+    id TEXT PRIMARY KEY,
+    trial_id INTEGER NOT NULL UNIQUE REFERENCES research_trials(id),
+    created_at REAL NOT NULL
+);
 """
 
 
@@ -75,6 +110,7 @@ class Registry:
     def __init__(self, path: str | Path | None = None):
         self.path = Path(path) if path else state_dir() / "registry.db"
         self._conn = sqlite3.connect(str(self.path))
+        self._conn.execute("PRAGMA foreign_keys = ON")
         self._conn.executescript(_SCHEMA)
 
         columns = {
@@ -158,7 +194,7 @@ class Registry:
             ),
         )
         self._conn.commit()
-        
+
     def record_generation(
         self,
         sleeve: str,
@@ -187,39 +223,111 @@ class Registry:
 
     # -- queries ------------------------------------------------------------
 
-    def research_leaderboard(
-        self, sleeve: str, limit: int = 10
-    ) -> list[dict[str, Any]]:
-        cur = self._conn.execute(
-            """
-            SELECT r.gid, r.generation,
-                   r.train_pass_rate,
-                   r.train_mean_window_ret,
-                   r.train_sharpe,
-                   s.genome_json
-            FROM results r JOIN strategies s
-              ON r.gid = s.gid AND r.sleeve = s.sleeve
-            WHERE r.sleeve = ?
-              AND r.ok = 1
-              AND r.train_sharpe IS NOT NULL
-            ORDER BY r.train_pass_rate DESC,
-                     r.train_mean_window_ret DESC,
-                     r.train_sharpe DESC,
-                     r.gid ASC
-            LIMIT ?
-            """,
-            (sleeve, limit),
-        )
-        cols = [d[0] for d in cur.description]
-        rows = [
-            dict(zip(cols, row))
-            for row in cur.fetchall()
-        ]
-        for row in rows:
-            row["genome"] = json.loads(
-                row.pop("genome_json")
+    def start_experiment(self, sleeve: str, partition: str, metadata: dict) -> str:
+        experiment_id = uuid.uuid4().hex
+        with self._conn:
+            self._conn.execute(
+                "INSERT INTO research_experiments VALUES (?,?,?,?,?)",
+                (experiment_id, sleeve, partition, json.dumps(metadata, allow_nan=False), time.time()),
             )
-        return rows    
+        return experiment_id
+
+    def record_trial(
+        self, experiment_id: str, generation: int, result: dict,
+        origin: str, parent_gid: str | None = None,
+    ) -> None:
+        sleeve, partition = self._conn.execute(
+            "SELECT sleeve, partition FROM research_experiments WHERE id = ?",
+            (experiment_id,),
+        ).fetchone()
+        if (result["sleeve"], result["partition"]) != (sleeve, partition):
+            raise ValueError("Trial does not match experiment sleeve and partition")
+        if partition == "train":
+            if result["gate_passed"]:
+                raise ValueError("Training cannot record a promotion pass")
+            scores = result["fitness"]
+        else:
+            from autotrader.simulator import incomplete_validation_methods
+
+            if result["ok"] and incomplete_validation_methods(result.get("validation", {})):
+                raise ValueError("Successful validation requires all advanced methods")
+            scores = (int(result["gate_passed"]), result["oos_pass_rate"],
+                      result["oos_mean_window_ret"])
+        with self._conn:
+            self._conn.execute(
+                """INSERT INTO research_trials (
+                    experiment_id, generation, gid, origin, parent_gid, ok,
+                    score_a, score_b, score_c, result_json
+                ) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                (experiment_id, generation, result["gid"], origin, parent_gid,
+                 int(result["ok"]), *scores, json.dumps(result, allow_nan=False)),
+            )
+
+    def record_research_generation(
+        self, experiment_id: str, generation: int, best_gid: str,
+        diagnostics: dict, memo: str,
+    ) -> None:
+        with self._conn:
+            self._conn.execute(
+                "INSERT INTO research_generations VALUES (?,?,?,?,?)",
+                (experiment_id, generation, best_gid, json.dumps(diagnostics), memo),
+            )
+
+    def _partition_leaderboard(
+        self, sleeve: str, partition: str, limit: int, experiment_id: str | None,
+    ) -> list[dict]:
+        cur = self._conn.execute(
+            """SELECT t.id, t.experiment_id, t.generation, t.result_json
+               FROM research_trials t JOIN research_experiments e ON e.id = t.experiment_id
+               WHERE e.sleeve = ? AND e.partition = ? AND t.ok = 1
+                 AND (? IS NULL OR e.id = ?)
+               ORDER BY score_a DESC, score_b DESC, score_c DESC, t.id
+               LIMIT ?""",
+            (sleeve, partition, experiment_id, experiment_id, limit),
+        )
+        return [
+            dict(json.loads(result), trial_id=trial, experiment_id=experiment, generation=gen)
+            for trial, experiment, gen, result in cur
+        ]
+
+    def research_leaderboard(
+        self, sleeve: str, limit: int = 10, *, experiment_id: str | None = None,
+    ) -> list[dict]:
+        return self._partition_leaderboard(sleeve, "train", limit, experiment_id)
+
+    def validation_leaderboard(self, sleeve: str, limit: int = 10) -> list[dict]:
+        return self._partition_leaderboard(sleeve, "validation", limit, None)
+
+    def freeze_candidate(self, trial_id: int) -> str:
+        with self._conn:
+            trial = self._conn.execute(
+                """SELECT t.id FROM research_trials t
+                   JOIN research_experiments e ON e.id = t.experiment_id
+                   WHERE t.id = ? AND t.ok = 1 AND e.partition = 'train'""",
+                (trial_id,),
+            ).fetchone()
+            if trial is None:
+                raise ValueError("Candidate must come from a successful training trial")
+            self._conn.execute(
+                "INSERT OR IGNORE INTO frozen_candidates VALUES (?,?,?)",
+                (uuid.uuid4().hex, trial_id, time.time()),
+            )
+            return self._conn.execute(
+                "SELECT id FROM frozen_candidates WHERE trial_id = ?", (trial_id,),
+            ).fetchone()[0]
+
+    def frozen_candidate(self, candidate_id: str) -> tuple[dict, dict]:
+        row = self._conn.execute(
+            """SELECT t.result_json, e.metadata_json, e.id FROM frozen_candidates c
+               JOIN research_trials t ON t.id = c.trial_id
+               JOIN research_experiments e ON e.id = t.experiment_id
+               WHERE c.id = ?""",
+            (candidate_id,),
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"Unknown frozen candidate: {candidate_id}")
+        return dict(json.loads(row[0]), experiment_id=row[2]), json.loads(row[1])
+
     def leaderboard(self, sleeve: str, limit: int = 10) -> list[dict[str, Any]]:
         cur = self._conn.execute(
             """
@@ -249,6 +357,14 @@ class Registry:
         out = {
             "exported_at": time.time(),
             "leaderboards": {s: self.leaderboard(s, 20) for s in ("equities", "crypto")},
+            "training_leaderboards": {
+                s: self.research_leaderboard(s, 20)
+                for s in ("equities", "equities_penny", "crypto")
+            },
+            "validation_leaderboards": {
+                s: self.validation_leaderboard(s, 20)
+                for s in ("equities", "equities_penny", "crypto")
+            },
             "generations": [],
         }
         cur = self._conn.execute(

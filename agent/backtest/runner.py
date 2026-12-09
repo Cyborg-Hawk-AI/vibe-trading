@@ -914,6 +914,12 @@ def main(
     source = config.get("source", "tushare")
     codes = config.get("codes", [])
 
+    if strict_dates:
+        if config.get("fundamental_fields") or _fund_columns_required(_selected_factor_specs(config)):
+            raise RuntimeError("Fundamental data is not yet approved for strict research validation.")
+        if config.get("event_feeds"):
+            raise RuntimeError("External event enrichment is disabled in strict research validation.")
+
     # Load signal engine
     signal_path = run_dir / "code" / "signal_engine.py"
     if not signal_path.exists():
@@ -954,14 +960,6 @@ def main(
     if not data_map:
         print(json.dumps({"error": "No data fetched"}))
         sys.exit(1)
-     if strict_dates and _fund_columns_required(
-        _selected_factor_specs(config)
-    ):
-        raise RuntimeError(
-            "Fundamental data is not yet approved "
-            "for strict research validation."
-        )
-        
     data_map = _maybe_inject_fundamentals_for_factor_panel(data_map, config)
 
     # Engine
@@ -1198,7 +1196,7 @@ def fetch_data_map(
                     loader = fallback_loader
                     break
 
-     if strict_dates:
+    if strict_dates:
         data_map = _restrict_data_map(
             data_map,
             config["start_date"],
@@ -1221,7 +1219,8 @@ def fetch_data_map(
             raise ValueError(
                 "No valid market data remains after sanitization."
             )
-          loader = _AutoLoader(data_map)
+        codes = [code for code in codes if code in data_map]
+        loader = _AutoLoader(data_map)
 
     effective_sources = (
         sorted(_group_codes_by_source(codes)) if source == "auto" else [source]
