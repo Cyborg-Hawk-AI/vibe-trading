@@ -269,7 +269,7 @@ class Registry:
 
                 if not result.get("execution_evidence") and not result["ok"]:
                     result["execution_evidence"] = persist(self.evidence_root, {
-                        "version": 1, "status": "failed", "error": result["error"],
+                        "version": metadata["return_evidence_version"], "status": "failed", "error": result["error"],
                         "evaluation": {key: result[key] for key in ("gid", "genome", "sleeve", "interval", "partition")},
                         "cohort": metadata["scored_cohort"],
                         "config": metadata["config"], "dataset": metadata["dataset"],

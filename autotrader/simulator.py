@@ -140,6 +140,7 @@ class SimulationResult:
     strategy_sha256: str = ""
     scored_cohort: dict[str, Any] = field(default_factory=dict)
     execution_evidence: dict[str, Any] = field(default_factory=dict)
+    computation_failed: bool = False
 
     def fitness(self) -> tuple[float, float, float]:
         """Lexicographic fitness on TRAIN windows (OOS is reserved for the gate)."""
@@ -154,6 +155,10 @@ class SimulationResult:
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
         d["fitness"] = list(self.fitness())
+        if self.computation_failed:
+            from autotrader.execution_evidence import unavailable_result
+
+            return unavailable_result(d)
         return d
 
 

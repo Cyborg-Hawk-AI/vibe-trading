@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from autotrader.config import PipelineConfig
-from autotrader.execution_evidence import persist, read, reconstruct, reprice
+from autotrader.execution_evidence import persist, read, reconstruct, reprice, unavailable_result, verify_result
 from autotrader.journal import canonical
 from autotrader.optimize_loop import evolve_sleeve
 from autotrader.registry import Registry
@@ -20,7 +20,7 @@ def test_reconstruct_long_short_costs_and_compounding():
     events = [
         dict(bar=0, kind="entry", symbol="L", direction=1, size=2., margin=20., price=10., fee=.5),
         dict(bar=0, kind="entry", symbol="S", direction=-1, size=1., margin=10., price=10., fee=.25),
-        dict(bar=1, kind="financing", symbol="S", cost=.25),
+        dict(bar=1, kind="financing", symbol="L", cost=.25, timestamp="2025-01-01T08:00:00Z"),
         dict(bar=2, kind="exit", symbol="L", direction=1, size=2., margin=20., price=12., fee=.5, gross_pnl=4.),
     ]
     marks = [
@@ -29,7 +29,7 @@ def test_reconstruct_long_short_costs_and_compounding():
         dict(cash=92.5, equity=105.5, marks={"S": 7.}),
         dict(cash=92.5, equity=105.5, marks={"S": 7.}),
     ]
-    rows = reprice(100., marks, events)
+    rows = reprice(100., marks, events, funding_rate=.25 / 24)
     assert rows[-1]["gross_realized_pnl"] == 4.
     assert rows[-1]["unrealized_pnl"] == 3.
     assert rows[-1]["fees"] == 1.25
@@ -77,6 +77,14 @@ def test_result_and_export_require_intact_evidence(tmp_path, monkeypatch):
     ref = result["execution_evidence"]
     payload = read(registry.evidence_root, ref)
     assert reconstruct(payload)["fitness"] == result["fitness"]
+    for altered in (
+        dict(payload, initial_equity=payload["initial_equity"] + 2),
+        dict(payload, bars_per_year=13),
+        dict(payload, execution=dict(payload["execution"], slippage_rate=.02)),
+        dict(payload, engine="AnythingElse"),
+    ):
+        with pytest.raises(ValueError):
+            reconstruct(altered)
     with pytest.raises(ValueError, match="grid"):
         reconstruct(dict(payload, grid=payload["grid"][:-1]))
     altered = [dict(mark) for mark in payload["observations"]]
@@ -108,6 +116,8 @@ def test_result_and_export_require_intact_evidence(tmp_path, monkeypatch):
         registry.record_attempt_result(attempt, result)
     path.write_bytes(gzip.compress(canonical(dict(payload, unexpected=True)).encode()))
     with pytest.raises(ValueError):
+        registry.research_leaderboard("equities")
+    with pytest.raises(ValueError):
         registry.journal.export(tmp_path / "tampered-events", tmp_path / "tampered-checkpoint")
     path.write_bytes(original)
     journal.finish(experiment, "interrupted")
@@ -124,8 +134,71 @@ def test_result_and_export_require_intact_evidence(tmp_path, monkeypatch):
     failed, = journal.prepare_generation(failed_experiment, 0, [(result["genome"], "seed", None, "1D")], 1)
     journal.dispatch(failed)
     journal.submitted(failed)
-    registry.record_attempt_result(failed, dict(result, ok=False, error="Synthetic failed", execution_evidence={}))
+    fabricated = dict(result, ok=False, error="Synthetic failed", execution_evidence={})
+    with pytest.raises(ValueError, match="failed execution evidence"):
+        registry.record_attempt_result(failed, fabricated)
+    registry.record_attempt_result(failed, unavailable_result(fabricated))
     failure = next(e["payload"]["execution_evidence"] for e in journal.events()
                    if e["attempt_id"] == failed and e["kind"] == "outcome")
     assert "observations" not in read(registry.evidence_root, failure)
     registry.close()
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("size", -1.), ("price", -10.), ("fee", -5.), ("margin", -10.),
+    ("direction", 2), ("size", float("nan")), ("margin", 110.),
+])
+def test_invalid_execution_legs_fail_before_accounting(field, value):
+    event = dict(bar=0, symbol="A", kind="entry", size=1., price=10., direction=1, fee=0., margin=10.)
+    event[field] = value
+    with pytest.raises(ValueError):
+        reprice(100., [{"cash": 90., "equity": 100., "marks": {"A": 10.}}], [event])
+
+
+def test_negative_fee_cannot_manufacture_profit():
+    events = [dict(bar=0, symbol="A", kind="entry", size=1., price=10., direction=1, fee=-5., margin=10.)]
+    with pytest.raises(ValueError, match="economic"):
+        reprice(100., [{"cash": 95., "equity": 105., "marks": {"A": 10.}}], events)
+
+
+def test_failed_artifact_cannot_claim_ranked_performance(monkeypatch, tmp_path):
+    from autotrader.execution_evidence import VERSION
+
+    identity = dict(sleeve="equities", interval="1D", partition="train", genome={}, gid="fixture")
+    context = dict(scored_cohort={}, config={}, dataset={}, return_evidence_version=VERSION)
+    failed = dict(version=VERSION, status="failed", evaluation=identity, cohort={}, config={}, dataset={},
+                  error="synthetic")
+    monkeypatch.setattr("autotrader.execution_evidence.read", lambda *_: failed)
+    result = dict(identity, ok=False, error="synthetic", total_return=2., fitness=[1., 2., 3.])
+    with pytest.raises(ValueError, match="failed execution evidence"):
+        verify_result(tmp_path, context, result)
+    verify_result(tmp_path, context, unavailable_result(result))
+
+
+def test_coherent_negative_position_and_margin_are_invalid():
+    leg = dict(bar=0, symbol="A", kind="entry", size=-1., price=10., direction=1, fee=0., margin=-10.)
+    with pytest.raises(ValueError, match="economic"):
+        reprice(100., [{"cash": 110., "equity": 100., "marks": {"A": 10.}}], [leg])
+
+
+@pytest.mark.parametrize("changed", [
+    {"initial_equity": 999.},
+    {"bars_per_year": 42.},
+    {"execution": dict(mark_only_terminal=False, fees_already_in_equity=True, slippage_rate=.0005, funding_rate=None)},
+])
+def test_declared_cost_model_cannot_override_approved_context(changed):
+    from autotrader.execution_evidence import EXECUTION_POLICY, _approved_model
+
+    cfg = PipelineConfig()
+    cfg.capital.equities_usd = 100.
+    effective = cfg.to_dict()
+    config = {key: effective[key] for key in ("risk", "gate", "daytrade_gate", "capital", "friction", "data")}
+    evidence = dict(
+        evaluation=dict(sleeve="equities", interval="1D", partition="train"),
+        cohort=dict(calendar="XNYS", interval="1D", execution_policy=EXECUTION_POLICY, terminal_policy="mark_only"),
+        config=config, initial_equity=100., bars_per_year=252., engine="GlobalEquityEngine",
+        execution=dict(mark_only_terminal=True, fees_already_in_equity=True, slippage_rate=.0005, funding_rate=None),
+    )
+    _approved_model(evidence)
+    with pytest.raises(ValueError):
+        _approved_model(dict(evidence, **changed))

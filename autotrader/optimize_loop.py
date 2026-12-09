@@ -131,7 +131,7 @@ def _eval_genome(
         genome, data_maps, cfg, sleeve
     )
 
-    return simulate_genome(
+    result = simulate_genome(
         genome,
         data_map,
         cfg,
@@ -141,6 +141,8 @@ def _eval_genome(
         cohort=cohort,
         evidence_request=evidence_request,
     )
+    result.computation_failed = evidence_request is not None and not result.execution_evidence and not result.ok
+    return result
 
 def _eval_worker(genome: dict[str, Any]) -> dict[str, Any]:
     result = _eval_genome(
@@ -155,7 +157,7 @@ def _result_from_dict(d: dict[str, Any]) -> SimulationResult:
 
     d = dict(d)
     d.pop("fitness", None)
-    d["windows"] = [WindowResult(**w) for w in d.get("windows", [])]
+    d["windows"] = [WindowResult(**w) for w in (d.get("windows") or [])]
     d["anomalies"] = [AnomalyEvent(**a) for a in d.get("anomalies", [])]
     return SimulationResult(**d)
 
@@ -363,7 +365,7 @@ def _evolve_cohort(
         "seed": seed,
         "methodology": "common scored cohort, mark-only terminal valuation",
         "scored_cohort": cohort.specification,
-        "return_evidence_version": 1,
+        "return_evidence_version": 2,
     })
     pool = None
     completed = False

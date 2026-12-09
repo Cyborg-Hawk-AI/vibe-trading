@@ -61,3 +61,23 @@ daily marks and 481,412 bytes for 22,434 scored five-minute marks. At 10,000
 distinct artifacts this is about 113 MB and 4.81 GB, respectively, before
 registry and backups. More holdings or fills increase the budget. These are
 measurements of synthetic workloads, not production upper bounds.
+
+## Verification addendum
+
+New runs use evidence version 2. Replay checks finite positive prices, quantities
+and unleveraged margins, nonnegative transaction fees, available cash, close
+before open, and open before mark-time financing. Configured capital, engine,
+costs, calendar policy and annualization are checked before metrics can enter the
+journal or a research consumer. Crypto signed funding is limited to the
+supported fixed-rate settlement policy, including credits for shorts and
+verification that due events were retained. Existing version 1 evidence stays
+readable and completed evidence receives the economic checks. Historical failed
+records are preserved and excluded from rankings.
+
+Unscored computational failures expose null performance fields and cannot claim
+a gate pass. A run that completed scoring retains a complete series even when it
+produced no trades. Artifact verification now runs in journal projection
+verification used by ranking, retries, candidate selection and export. This
+trades read throughput for immediate detection of replaced or missing evidence.
+Quoted reference prices are checked for consistency with the supported cost
+model. Correspondence with historical vendor prices remains a separate claim.

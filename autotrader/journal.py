@@ -71,7 +71,7 @@ def verify_checkpoint(events: list[dict], checkpoint: dict) -> None:
 def trial_scores(result: dict) -> tuple:
     """Derive ranking fields from the authenticated result."""
     if result["partition"] == "train":
-        return tuple(result["fitness"])
+        return tuple(result["fitness"]) if result["fitness"] is not None else (-1.0, -1.0, -1.0)
     return int(result["gate_passed"]), result["oos_pass_rate"], result["oos_mean_window_ret"]
 
 
@@ -422,8 +422,11 @@ class ResearchJournal:
                 outcomes[trial_id] = (experiment_id, attempt_id, payload)
             elif kind == "generation_recorded":
                 generations[experiment_id, payload["generation"]] = payload["sha256"]
-        for experiment_id, started in starts.items():
-            self._verify_experiment(experiment_id, started, inputs.get(experiment_id))
+        metadata = {
+            experiment_id: self._verify_experiment(experiment_id, started, inputs.get(experiment_id))
+            for experiment_id, started in starts.items()
+        }
+        from autotrader.execution_evidence import verify_result
 
         seen = set()
         rows = self._conn.execute(
@@ -450,6 +453,11 @@ class ResearchJournal:
                 or outcome["status"] != ("successful" if ok else "failed")
             ):
                 raise ValueError(f"Trial projection does not match journal for trial {trial_id}")
+            context = metadata[experiment_id]
+            if context.get("return_evidence_version") is not None:
+                if self._evidence_root is None:
+                    raise ValueError("Execution evidence store required")
+                verify_result(self._evidence_root, context, result)
             seen.add(trial_id)
         if set(outcomes) != seen:
             raise ValueError("Missing journaled trial projection")
@@ -466,16 +474,6 @@ class ResearchJournal:
     def export(self, events_path: Path, checkpoint_path: Path) -> None:
         with self.read_snapshot():
             events, checkpoint = self.verify_projections_locked()
-            from autotrader.execution_evidence import verify_result
-
-            for metadata_raw, result_raw in self._conn.execute(
-                """SELECT e.metadata_json, t.result_json FROM research_trials t
-                   JOIN research_experiments e ON t.experiment_id = e.id
-                   WHERE json_type(e.metadata_json, '$.return_evidence_version') IS NOT NULL"""
-            ):
-                if self._evidence_root is None:
-                    raise ValueError("Execution evidence store required for journal export")
-                verify_result(self._evidence_root, json.loads(metadata_raw), json.loads(result_raw))
         for path, value in ((events_path, events), (checkpoint_path, checkpoint)):
             with path.open("x", encoding="utf-8") as handle:
                 handle.write(canonical(value) + "\n")
