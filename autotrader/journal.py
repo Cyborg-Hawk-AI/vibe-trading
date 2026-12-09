@@ -123,7 +123,8 @@ def retry_context(metadata: dict, interval: str) -> str:
 
 
 class ResearchJournal:
-    def __init__(self, connection: sqlite3.Connection):
+    def __init__(self, connection: sqlite3.Connection, evidence_root: Path | None = None):
+        self._evidence_root = evidence_root
         self._conn = connection
 
     @contextmanager
@@ -272,7 +273,7 @@ class ResearchJournal:
                 raise ValueError("Attempt is not awaiting submission confirmation")
             self.append_locked(experiment_id, "submitted", {}, attempt_id)
 
-    def outcome_locked(self, attempt_id, status, *, trial_id=None, error=None, result_sha256=None) -> None:
+    def outcome_locked(self, attempt_id, status, *, trial_id=None, error=None, result_sha256=None, evidence=None) -> None:
         experiment_id, _, kinds = self.attempt_locked(attempt_id)
         self.running_sleeve_locked(experiment_id)
         if "outcome" in kinds:
@@ -288,6 +289,7 @@ class ResearchJournal:
             raise ValueError("Invalid outcome for attempt")
         self.append_locked(experiment_id, "outcome", {
             "status": status, "trial_id": trial_id, "error": error, "result_sha256": result_sha256,
+            **({"execution_evidence": evidence} if evidence is not None else {}),
         }, attempt_id)
 
     def outcome(self, attempt_id: str, status: str, *, error: str | None = None) -> None:
@@ -439,6 +441,7 @@ class ResearchJournal:
             if (
                 not intent or experiment_id != recorded_experiment or experiment_id != intent_experiment
                 or digest(result) != outcome["result_sha256"]
+                or (result.get("execution_evidence") or None) != outcome.get("execution_evidence")
                 or (generation, origin, parent) != (intent["generation"], intent["origin"], intent["parent_gid"])
                 or gid != result["gid"] or ok != int(result["ok"])
                 or (a, b, c) != trial_scores(result)
@@ -463,6 +466,16 @@ class ResearchJournal:
     def export(self, events_path: Path, checkpoint_path: Path) -> None:
         with self.read_snapshot():
             events, checkpoint = self.verify_projections_locked()
+            from autotrader.execution_evidence import verify_result
+
+            for metadata_raw, result_raw in self._conn.execute(
+                """SELECT e.metadata_json, t.result_json FROM research_trials t
+                   JOIN research_experiments e ON t.experiment_id = e.id
+                   WHERE json_type(e.metadata_json, '$.return_evidence_version') IS NOT NULL"""
+            ):
+                if self._evidence_root is None:
+                    raise ValueError("Execution evidence store required for journal export")
+                verify_result(self._evidence_root, json.loads(metadata_raw), json.loads(result_raw))
         for path, value in ((events_path, events), (checkpoint_path, checkpoint)):
             with path.open("x", encoding="utf-8") as handle:
                 handle.write(canonical(value) + "\n")

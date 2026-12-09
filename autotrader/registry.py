@@ -115,7 +115,8 @@ class Registry:
         self._conn.execute("PRAGMA foreign_keys = ON")
         self._conn.execute("PRAGMA synchronous = FULL")
         self._conn.executescript(_SCHEMA + JOURNAL_SCHEMA)
-        self.journal = ResearchJournal(self._conn)
+        self.evidence_root = self.path.with_name(self.path.name + ".evidence")
+        self.journal = ResearchJournal(self._conn, self.evidence_root)
         with self.journal.transaction():
             columns = {row[1] for row in self._conn.execute("PRAGMA table_info(results)")}
             if "train_sharpe" not in columns:
@@ -263,6 +264,18 @@ class Registry:
                 if intent["interval"] != cohort["interval"] or result.get("scored_cohort") != expected:
                     raise ValueError("Trial does not match the predeclared scored cohort")
             result = dict(result, error=redact_text(result.get("error") or ""))
+            if metadata.get("return_evidence_version") is not None:
+                from autotrader.execution_evidence import persist, verify_result
+
+                if not result.get("execution_evidence") and not result["ok"]:
+                    result["execution_evidence"] = persist(self.evidence_root, {
+                        "version": 1, "status": "failed", "error": result["error"],
+                        "evaluation": {key: result[key] for key in ("gid", "genome", "sleeve", "interval", "partition")},
+                        "cohort": metadata["scored_cohort"],
+                        "config": metadata["config"], "dataset": metadata["dataset"],
+                    })
+                verify_result(self.evidence_root, metadata, result)
+
             trial_id = self._insert_trial(
                 experiment_id, intent["generation"], result, intent["origin"], intent["parent_gid"],
             )
@@ -270,6 +283,7 @@ class Registry:
                 attempt_id, "successful" if result["ok"] else "failed",
                 trial_id=trial_id, error=redact_text(result.get("error") or "") or None,
                 result_sha256=digest(result),
+                evidence=result.get("execution_evidence") or None,
             )
 
     def record_trial(

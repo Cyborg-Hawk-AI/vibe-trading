@@ -139,6 +139,7 @@ class SimulationResult:
     validation: dict[str, Any] = field(default_factory=dict)
     strategy_sha256: str = ""
     scored_cohort: dict[str, Any] = field(default_factory=dict)
+    execution_evidence: dict[str, Any] = field(default_factory=dict)
 
     def fitness(self) -> tuple[float, float, float]:
         """Lexicographic fitness on TRAIN windows (OOS is reserved for the gate)."""
@@ -393,6 +394,7 @@ def simulate_genome(
     paper_window: tuple[str, str] | None = None,
     advanced_validation: bool = False,
     cohort: ScoredCohort | None = None,
+    evidence_request=None,
 ) -> SimulationResult:
     """Evaluate only the specified partition against the supplied offline bars."""
     from backtest.runner import (
@@ -441,7 +443,6 @@ def simulate_genome(
     # Execution-context params for the active interval (not genome DNA):
     # correct vol annualization for sizing + session EOD flat on the
     # intraday day-trade horizons (equities only; crypto trades 24/7).
-    is_intraday = interval in INTRADAY_INTERVALS
     source, bars_per_year = _render_for_interval(genome, interval, sleeve, cohort=cohort)
     result.strategy_sha256 = hashlib.sha256(source.encode()).hexdigest()
     (run_dir / "code" / "signal_engine.py").write_text(source, encoding="utf-8")
@@ -469,6 +470,9 @@ def simulate_genome(
     engine = _create_market_engine(effective_source, config, codes)
     loader = _AutoLoader(data_map)
 
+    if evidence_request is not None:
+        engine.research_events = []
+        engine.research_positions = []
     stdout_sink = io.StringIO()
     try:
         with _LightArtifacts(engine), contextlib.redirect_stdout(stdout_sink):
@@ -493,14 +497,40 @@ def simulate_genome(
     result.win_rate = _finite(metrics.get("win_rate"))
     result.trades_csv = str(run_dir / "artifacts" / "trades.csv")
 
-    equity_path = run_dir / "artifacts" / "equity.csv"
-    equity = pd.read_csv(equity_path, index_col=0, parse_dates=cohort is None)["equity"]
-    if cohort is not None:
-        equity.index = cohort.labels[cohort.lead:]
+    if cohort is None:
+        equity_path = run_dir / "artifacts" / "equity.csv"
+        equity = pd.read_csv(equity_path, index_col=0, parse_dates=True)["equity"]
+    else:
+        equity = pd.Series([row.equity for row in engine.equity_snapshots], index=cohort.labels[cohort.lead:])
     skip_bars = 0 if cohort is not None else warmup_bars(genome)
     return_capital = engine.initial_capital if cohort is not None else None
 
-    result.interval = interval
+    _score_equity(result, equity, cfg, skip_bars, return_capital, bars_per_year)
+    if evidence_request is not None:
+        from autotrader.execution_evidence import completed, persist
+
+        root, evaluation_config, dataset = evidence_request
+        result.execution_evidence = persist(
+            root, completed(engine, cohort, data_map, evaluation_config, dataset, result, bars_per_year),
+        )
+
+    if scan_anomalies:
+        result.anomalies = detect_anomalies(data_map)
+
+    if not keep_run_dir:
+        # Keep trades.csv (diagnostics reads it) but drop the rest.
+        trades_src = run_dir / "artifacts" / "trades.csv"
+        keep = trades_src.read_bytes() if trades_src.exists() else b""
+        shutil.rmtree(run_dir, ignore_errors=True)
+        if keep:
+            trades_src.parent.mkdir(parents=True, exist_ok=True)
+            trades_src.write_bytes(keep)
+    return result
+
+
+def _score_equity(result, equity, cfg, skip_bars, return_capital, bars_per_year) -> None:
+    interval, sleeve, partition = result.interval, result.sleeve, result.partition
+    is_intraday = interval in INTRADAY_INTERVALS
     if is_intraday:
         # Day-trade scoring: every trading SESSION is a window; the gate is
         # "makes money daily" — green held-out days with a real daily edge,
@@ -598,23 +628,10 @@ def simulate_genome(
         if partition == "train":
             train_equity = equity.dropna().iloc[skip_bars:]
             result.train_sharpe = _training_sharpe(train_equity, bars_per_year, return_capital=return_capital)
-            if cohort is not None:
+            if return_capital is not None:
                 result.sharpe = result.train_sharpe or 0.0
     else:
         result.error = "Insufficient post-warmup data to score evaluation windows"
-
-    if scan_anomalies:
-        result.anomalies = detect_anomalies(data_map)
-
-    if not keep_run_dir:
-        # Keep trades.csv (diagnostics reads it) but drop the rest.
-        trades_src = run_dir / "artifacts" / "trades.csv"
-        keep = trades_src.read_bytes() if trades_src.exists() else b""
-        shutil.rmtree(run_dir, ignore_errors=True)
-        if keep:
-            trades_src.parent.mkdir(parents=True, exist_ok=True)
-            trades_src.write_bytes(keep)
-    return result
 
 
 def _run_scored_execution(engine, cohort, data_map, signal_engine, run_dir, bars_per_year) -> dict:

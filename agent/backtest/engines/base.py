@@ -349,6 +349,8 @@ class BaseEngine(ABC):
         self._active_symbol: str = ""  # set by _rebalance/_close_position for subclass use
         # Fast bar/price access during _execute_bars (None outside the loop).
         self._fast_bars: Optional[dict] = None
+        self.research_events: list[dict] | None = None
+        self.research_positions: list[dict] | None = None
 
     # ── Market rule interface (subclass must implement) ──
 
@@ -770,6 +772,11 @@ class BaseEngine(ABC):
                 for p in self.positions.values():
                     cp = self._price_at(close_df, ts, p.symbol, p.entry_price)
                     total_unrealized += self._calc_pnl(p.symbol, p.direction, p.size, p.entry_price, cp)
+            if self.research_positions is not None:
+                self.research_positions.append({
+                    symbol: self._price_at(close_df, ts, symbol, position.entry_price)
+                    for symbol, position in self.positions.items()
+                })
             self.equity_snapshots.append(EquitySnapshot(
                 timestamp=ts,
                 capital=self.capital,
@@ -799,6 +806,10 @@ class BaseEngine(ABC):
                     equity=self.capital,
                     positions=0,
                 )
+
+    def _research_event(self, kind: str, timestamp: pd.Timestamp, **fields) -> None:
+        if self.research_events is not None:
+            self.research_events.append(dict(kind=kind, bar=self._bar_idx, timestamp=timestamp.isoformat(), **fields))
 
     def _price_at(self, close_df: pd.DataFrame, ts: pd.Timestamp, symbol: str, fallback: float) -> float:
         """Fast path for _safe_price using the aligned close matrix when the
@@ -998,6 +1009,10 @@ class BaseEngine(ABC):
                 f"planned order for {order.symbol} exceeds available capital"
             )
         self.capital -= order.cost
+        self._research_event(
+            "entry", ts, symbol=order.symbol, direction=order.direction, price=order.price,
+            size=order.size, margin=order.margin, fee=order.commission,
+        )
         self.positions[order.symbol] = Position(
             symbol=order.symbol,
             direction=order.direction,
@@ -1029,6 +1044,10 @@ class BaseEngine(ABC):
         exit_comm = self.calc_commission(pos.size, exit_price, pos.direction, is_open=False)
 
         self.capital += margin + pnl - exit_comm
+        self._research_event(
+            "exit", exit_time, symbol=symbol, direction=pos.direction, price=exit_price,
+            size=pos.size, margin=margin, fee=exit_comm, gross_pnl=pnl, reason=reason,
+        )
 
         holding_bars = max(self._bar_idx - pos.entry_bar_idx, 0)
 

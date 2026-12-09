@@ -75,7 +75,7 @@ def sleeve_codes(sleeve: str, cfg: PipelineConfig) -> list[str]:
 
 def _init_worker(
     data_maps: dict[str, dict[str, Any]], cfg_dict: dict[str, Any], sleeve: str,
-    artifact_root=None, cohort: ScoredCohort | None = None,
+    artifact_root=None, cohort: ScoredCohort | None = None, evidence_request=None,
 ) -> None:
     """Receive the same restricted snapshot and validated config as serial runs."""
     if artifact_root is not None:
@@ -85,7 +85,7 @@ def _init_worker(
     cfg = PipelineConfig.from_overrides(cfg_dict)
     bounds = cfg.data.partition_bounds("train")
     restricted = {interval: restrict_snapshot(dm, bounds) for interval, dm in data_maps.items()}
-    _WORKER_STATE.update(cfg=cfg, sleeve=sleeve, data_maps=restricted, cohort=cohort)
+    _WORKER_STATE.update(cfg=cfg, sleeve=sleeve, data_maps=restricted, cohort=cohort, evidence_request=evidence_request)
 
 
 def _load_interval_snapshots(
@@ -124,6 +124,7 @@ def _eval_genome(
     cfg: PipelineConfig,
     sleeve: str,
     cohort: ScoredCohort | None = None,
+    evidence_request=None,
 ) -> SimulationResult:
     """Evaluate one genome using training data only."""
     interval, data_map = _training_data_for_genome(
@@ -138,12 +139,13 @@ def _eval_genome(
         interval=interval,
         partition="train",
         cohort=cohort,
+        evidence_request=evidence_request,
     )
 
 def _eval_worker(genome: dict[str, Any]) -> dict[str, Any]:
     result = _eval_genome(
         genome, _WORKER_STATE["data_maps"], _WORKER_STATE["cfg"], _WORKER_STATE["sleeve"],
-        _WORKER_STATE["cohort"],
+        _WORKER_STATE["cohort"], _WORKER_STATE["evidence_request"],
     )
     return result.to_dict()
 
@@ -239,7 +241,7 @@ def prefetch_sleeves(
 
 
 def _evaluate_population(
-    registry, experiment_id, generation, population, data_maps, cfg, sleeve, pool, cohort=None,
+    registry, experiment_id, generation, population, data_maps, cfg, sleeve, pool, cohort=None, evidence_request=None,
 ) -> list[SimulationResult]:
     proposals = [
         (genome, origin, parent, genome_interval(genome, cfg.data.intervals))
@@ -255,7 +257,7 @@ def _evaluate_population(
             registry.journal.dispatch(attempt_id)
             registry.journal.submitted(attempt_id)
             try:
-                result = _eval_genome(genome, data_maps, cfg, sleeve, cohort)
+                result = _eval_genome(genome, data_maps, cfg, sleeve, cohort, evidence_request)
             except Exception as exc:
                 registry.journal.outcome(attempt_id, "failed", error=type(exc).__name__)
                 raise
@@ -361,6 +363,7 @@ def _evolve_cohort(
         "seed": seed,
         "methodology": "common scored cohort, mark-only terminal valuation",
         "scored_cohort": cohort.specification,
+        "return_evidence_version": 1,
     })
     pool = None
     completed = False
@@ -369,16 +372,14 @@ def _evolve_cohort(
     try:
         data_maps, manifests = _load_interval_snapshots(snapshot, codes, cfg, sleeve=sleeve)
         cohort.require_observations(data_maps[interval])
-        registry.record_experiment_inputs(
-            experiment_id,
-            {
-                interval: {
-                    code: {**entry, "manifest": manifests[interval], "cohort_sha256": cohort.sha256}
-                    for code, entry in describe_snapshot(dm).items()
-                }
-                for interval, dm in data_maps.items()
+        dataset = {
+            interval: {
+                code: {**entry, "manifest": manifests[interval], "cohort_sha256": cohort.sha256}
+                for code, entry in describe_snapshot(data_maps[interval]).items()
             },
-        )
+        }
+        registry.record_experiment_inputs(experiment_id, dataset)
+        evidence_request = (registry.evidence_root, evaluation_config, dataset)
         ev = cfg.evolution
         population = pin_timeframe([
             (clamp_to_risk_bounds(random_genome(rng), cfg), "seed", None)
@@ -387,7 +388,7 @@ def _evolve_cohort(
         if workers > 1:
             pool = ProcessPoolExecutor(
                 max_workers=workers, mp_context=multiprocessing.get_context("spawn"),
-                initializer=_init_worker, initargs=(data_maps, evaluation_config, sleeve, runs_dir(), cohort),
+                initializer=_init_worker, initargs=(data_maps, evaluation_config, sleeve, runs_dir(), cohort, evidence_request),
             )
 
         best_ever = None
@@ -395,7 +396,7 @@ def _evolve_cohort(
             for gen in range(ev.generations):
                 t0 = time.time()
                 results = _evaluate_population(
-                    registry, experiment_id, gen, population, data_maps, evaluation_cfg, sleeve, pool, cohort,
+                    registry, experiment_id, gen, population, data_maps, evaluation_cfg, sleeve, pool, cohort, evidence_request,
                 )
                 genomes = [genome for genome, _, _ in population[:len(results)]]
                 scored = sorted(zip(genomes, results), key=lambda pair: pair[1].fitness(), reverse=True)
