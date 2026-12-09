@@ -75,9 +75,14 @@ def sleeve_codes(sleeve: str, cfg: PipelineConfig) -> list[str]:
 
 def _init_worker(
     data_maps: dict[str, dict[str, Any]], cfg_dict: dict[str, Any], sleeve: str,
-    artifact_root=None, cohort: ScoredCohort | None = None, evidence_request=None,
+    artifact_root=None, cohort: ScoredCohort | None = None, evidence_request=None, expected_runtime=None,
 ) -> None:
     """Receive the same restricted snapshot and validated config as serial runs."""
+    if expected_runtime is not None:
+        from autotrader.candidate_identity import runtime_identity
+
+        if runtime_identity() != expected_runtime:
+            raise ValueError("Worker executable context differs from declared training runtime")
     if artifact_root is not None:
         from autotrader import bootstrap
 
@@ -352,6 +357,9 @@ def _evolve_cohort(
     def pin_timeframe(proposals):
         return [(dict(genome, timeframe=timeframe), origin, parent) for genome, origin, parent in proposals]
 
+    from autotrader.candidate_identity import runtime_identity
+
+    runtime = runtime_identity()
     evaluation_cfg = PipelineConfig.from_overrides(evaluation_config)
     experiment_id = registry.start_experiment(sleeve, "train", {
         "snapshot": snapshot,
@@ -366,6 +374,7 @@ def _evolve_cohort(
         "methodology": "common scored cohort, mark-only terminal valuation",
         "scored_cohort": cohort.specification,
         "return_evidence_version": 2,
+        "execution_runtime": runtime,
     })
     pool = None
     completed = False
@@ -390,7 +399,8 @@ def _evolve_cohort(
         if workers > 1:
             pool = ProcessPoolExecutor(
                 max_workers=workers, mp_context=multiprocessing.get_context("spawn"),
-                initializer=_init_worker, initargs=(data_maps, evaluation_config, sleeve, runs_dir(), cohort, evidence_request),
+                initializer=_init_worker,
+                initargs=(data_maps, evaluation_config, sleeve, runs_dir(), cohort, evidence_request, runtime),
             )
 
         best_ever = None

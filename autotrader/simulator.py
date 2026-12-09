@@ -418,7 +418,13 @@ def simulate_genome(
     else:
         raise ValueError("Explicit dates are only accepted for paper replay")
 
-    require_unprotected_range(*bounds)
+    if partition == "paper":
+        from autotrader.paper_boundary import require_paper_observations, require_paper_range
+
+        require_paper_range(*bounds)
+        require_paper_observations(data_map)
+    else:
+        require_unprotected_range(*bounds)
 
     gid = genome_id(genome)
     result = SimulationResult(

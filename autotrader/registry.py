@@ -398,6 +398,12 @@ class Registry:
             self.journal.verify_projections_locked()
             return self._partition_leaderboard(sleeve, "validation", limit, None)
 
+    def research_trial_locked(self, trial_id: int) -> dict:
+        row = self._conn.execute("SELECT result_json FROM research_trials WHERE id = ?", (trial_id,)).fetchone()
+        if row is None:
+            raise ValueError("Unknown research trial")
+        return json.loads(row[0])
+
     def freeze_candidate(self, trial_id: int) -> str:
         with self.journal.transaction():
             self.journal.verify_projections_locked()

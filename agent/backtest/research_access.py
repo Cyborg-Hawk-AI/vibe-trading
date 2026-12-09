@@ -31,13 +31,13 @@ def require_unprotected_range(start: str | pd.Timestamp, end: str | pd.Timestamp
 
 
 def read_unprotected_parquet(
-    path: Path, *, session_timezone: str | None = None, expected_sha256: str | None = None,
+    path: Path, *, session_timezone: str | None = None, expected_sha256: str | None = None, range_guard=None,
 ) -> pd.DataFrame:
     """Verify timestamp bounds using footer metadata before reading any rows."""
     import pyarrow.parquet as pq
 
     with path.open("rb") as source, pq.ParquetFile(source) as parquet:
-        _require_unprotected_footer(parquet, session_timezone)
+        _require_unprotected_footer(parquet, session_timezone, range_guard)
         if expected_sha256 is None:
             return parquet.read().to_pandas()
         source.seek(0)
@@ -46,11 +46,11 @@ def read_unprotected_parquet(
         raise ValueError(f"Snapshot content hash mismatch for {path.name}")
     # Decode the verified bytes so the file cannot change between hashing and decode.
     with pq.ParquetFile(io.BytesIO(contents)) as verified:
-        _require_unprotected_footer(verified, session_timezone)
+        _require_unprotected_footer(verified, session_timezone, range_guard)
         return verified.read().to_pandas()
 
 
-def _require_unprotected_footer(parquet, session_timezone: str | None) -> None:
+def _require_unprotected_footer(parquet, session_timezone: str | None, range_guard=None) -> None:
     import pyarrow as pa
 
     metadata = parquet.schema_arrow.metadata or {}
@@ -81,3 +81,6 @@ def _require_unprotected_footer(parquet, session_timezone: str | None) -> None:
             ranges.append((utc_first.tz_convert(session_timezone), utc_last.tz_convert(session_timezone)))
         if any(_overlaps_protected(lo, hi, inclusive_end=True) for lo, hi in ranges):
             raise PermissionError(PROTECTED_DATA_DISABLED)
+        if range_guard is not None:
+            for lo, hi in ranges:
+                range_guard(lo, hi + pd.Timedelta(nanoseconds=1))

@@ -72,6 +72,11 @@ class ScoredCohort:
 def build_scored_cohort(interval: str, codes: list[str], cfg: PipelineConfig) -> ScoredCohort:
     bounds = cfg.data.partition_bounds("train")
     require_unprotected_range(*bounds)
+    return _build_scored_grid(interval, codes, cfg, bounds)
+
+
+def _build_scored_grid(interval, codes, cfg, bounds, *, scored_date=None) -> ScoredCohort:
+    """Calendar construction only. Reading payloads is governed by the caller."""
     venue, timezone = instrument_session(codes)
     labels = expected_bar_index(venue, interval, *bounds, timezone)
     schedule = session_schedule(venue, *bounds)
@@ -87,6 +92,10 @@ def build_scored_cohort(interval: str, codes: list[str], cfg: PipelineConfig) ->
         raise ValueError("Insufficient authorized cohort lead-in")
     # Round up to a whole session so all candidates begin on the same open.
     lead = int(sessions.searchsorted(sessions[LEAD_IN_BARS - 1], side="right"))
+    if scored_date is not None:
+        lead = int(sessions.searchsorted(pd.Timestamp(scored_date)))
+        if lead < LEAD_IN_BARS or lead >= len(labels) or sessions[lead] != pd.Timestamp(scored_date):
+            raise ValueError("Release requires sufficient causal lead-in and a scored session start")
     scored = sessions[lead:]
     from autotrader.simulator import bars_per_trading_day
 

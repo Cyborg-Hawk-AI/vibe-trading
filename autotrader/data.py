@@ -137,6 +137,7 @@ def load_snapshot(
     codes: list[str] | None = None,
     *,
     bounds: tuple[str, str] | None = None,
+    range_guard=None,
 ) -> Dict[str, pd.DataFrame]:
     """Load persisted frames whose footer proves that the rows are unprotected."""
     if bounds is not None:
@@ -155,7 +156,7 @@ def load_snapshot(
         code = path.stem
         if want is not None and code not in want:
             continue
-        frame = read_unprotected_parquet(path)
+        frame = read_unprotected_parquet(path, range_guard=range_guard)
         out[code] = _normalize_daily_index(frame, interval)
     if bounds is not None:
         out = restrict_snapshot(out, bounds)

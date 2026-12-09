@@ -14,10 +14,9 @@ import pandas as pd
 from autotrader.bootstrap import state_dir
 from autotrader.config import PipelineConfig
 from autotrader.data import load_snapshot, prefetch, snapshot_for_interval
+from autotrader.paper_boundary import require_paper_range
 from autotrader.simulator import genome_interval, simulate_genome, warmup_bars
 from autotrader.strategy_space import genome_id
-
-from backtest.research_access import require_unprotected_range  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -70,11 +69,11 @@ def load_paper_data_map(
     start = end - dt.timedelta(days=cfg.paper.lookback_days + pad_days)
     interval = genome_interval(genome, tuple(cfg.data.intervals))
     window = [str(start), str(end)]
-    require_unprotected_range(*window)
+    require_paper_range(*window)
 
     # Preferred: long frozen daemon history, sliced to recent bars.
     daemon_snap = snapshot_for_interval(DAEMON_SNAPSHOT, interval)
-    daemon_map = load_snapshot(daemon_snap, codes, bounds=(str(start), str(end)))
+    daemon_map = load_snapshot(daemon_snap, codes, bounds=(str(start), str(end)), range_guard=require_paper_range)
     if daemon_map:
         sliced = _slice_recent(
             daemon_map,
@@ -99,7 +98,7 @@ def load_paper_data_map(
             snapshot=paper_snap, interval=interval, source=cfg.data.source,
             min_bars=min_bars,
         )
-    data_map = load_snapshot(paper_snap, codes, bounds=(str(start), str(end)))
+    data_map = load_snapshot(paper_snap, codes, bounds=(str(start), str(end)), range_guard=require_paper_range)
     if data_map:
         data_map = _slice_recent(
             data_map,

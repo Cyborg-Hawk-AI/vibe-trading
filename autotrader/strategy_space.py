@@ -318,6 +318,9 @@ PARAMS_JSON = """{params}"""
 class SignalEngine:
     def generate(self, data_map: Dict[str, pd.DataFrame]) -> Dict[str, pd.Series]:
         p = json.loads(PARAMS_JSON)
+        context = getattr(self, "approved_cohort_clock", None)
+        if context is not None:
+            p["cohort_lead_bars"], p["cohort_exit_bars"] = context
         closes = {{}}
         feats = {{}}
         for code, df in data_map.items():
