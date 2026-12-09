@@ -678,7 +678,7 @@ def rerun_with_validation(
     stdout_sink = io.StringIO()
     try:
         with contextlib.redirect_stdout(stdout_sink):
-            runner_main(run_dir)
+            runner_main(run_dir, strict_dates=True)
     except SystemExit as exc:
         raise RuntimeError(
             f"Advanced validation failed for finalist {gid}. "
