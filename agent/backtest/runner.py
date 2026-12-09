@@ -866,7 +866,11 @@ def _maybe_inject_fundamentals_for_factor_panel(
 
 # --- Main entry ---
 
-def main(run_dir: Path) -> None:
+def main(
+    run_dir: Path,
+    *,
+    strict_dates: bool = False,
+) -> None:
     """Load config, fetch data, run the selected backtest engine.
 
     With ``source="auto"``, routes each code through the appropriate loader.
@@ -936,7 +940,10 @@ def main(run_dir: Path) -> None:
         print(json.dumps({"error": f"SignalEngine interface error: {exc}"}))
         sys.exit(1)
 
-    fetch_result = fetch_data_map(config)
+    fetch_result = fetch_data_map(
+        config,
+        strict_dates=strict_dates,
+    )
     data_map = fetch_result.data_map
     codes = fetch_result.codes
     source = fetch_result.source
@@ -947,6 +954,14 @@ def main(run_dir: Path) -> None:
     if not data_map:
         print(json.dumps({"error": "No data fetched"}))
         sys.exit(1)
+     if strict_dates and _fund_columns_required(
+        _selected_factor_specs(config)
+    ):
+        raise RuntimeError(
+            "Fundamental data is not yet approved "
+            "for strict research validation."
+        )
+        
     data_map = _maybe_inject_fundamentals_for_factor_panel(data_map, config)
 
     # Engine
@@ -1118,7 +1133,11 @@ def _fetch_auto(codes: List[str], config: dict, interval: str = "1D") -> dict:
     return merged
 
 
-def fetch_data_map(config: dict) -> DataFetchResult:
+def fetch_data_map(
+    config: dict,
+    *,
+    strict_dates: bool = False,
+) -> DataFetchResult:
     """Fetch and sanitize bars through the canonical loader registry.
 
     This is the shared entry point for backtest execution and reconstruction
@@ -1179,7 +1198,31 @@ def fetch_data_map(config: dict) -> DataFetchResult:
                     loader = fallback_loader
                     break
 
+     if strict_dates:
+        data_map = _restrict_data_map(
+            data_map,
+            config["start_date"],
+            config["end_date"],
+        )
+
+        if not data_map:
+            raise ValueError(
+                "No market data within the requested research partition."
+            )
     data_map = _sanitize_data_map(data_map)
+    if strict_dates:
+        data_map = {
+            code: frame
+            for code, frame in data_map.items()
+            if not frame.empty
+        }
+
+        if not data_map:
+            raise ValueError(
+                "No valid market data remains after sanitization."
+            )
+          loader = _AutoLoader(data_map)
+
     effective_sources = (
         sorted(_group_codes_by_source(codes)) if source == "auto" else [source]
     )
@@ -1191,6 +1234,39 @@ def fetch_data_map(config: dict) -> DataFetchResult:
         effective_sources=effective_sources,
     )
 
+def _restrict_data_map(
+    data_map: dict,
+    start_date: str,
+    end_date: str,
+) -> dict:
+    """Restrict observations to [start_date, end_date)."""
+    import pandas as pd
+
+    start = pd.Timestamp(start_date)
+    end = pd.Timestamp(end_date)
+
+    if pd.isna(start) or pd.isna(end) or start >= end:
+        raise ValueError("Invalid market data date range.")
+
+    restricted = {}
+
+    for code, frame in data_map.items():
+        index = pd.DatetimeIndex(frame.index)
+
+        lower = start
+        upper = end
+
+        if index.tz is not None:
+            lower = start.tz_localize(index.tz)
+            upper = end.tz_localize(index.tz)
+
+        mask = (index >= lower) & (index < upper)
+        subset = frame.loc[mask].copy()
+
+        if not subset.empty:
+            restricted[code] = subset
+
+    return restricted
 
 def _sanitize_data_map(data_map: dict) -> dict:
     """Drop structurally-invalid OHLC bars from every fetched frame.
