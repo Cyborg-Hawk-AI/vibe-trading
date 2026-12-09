@@ -21,6 +21,9 @@ import numpy as np
 import pandas as pd
 
 from backtest.models import TradeRecord
+from backtest.diagnostic_schema import (
+    METHOD_CONFIG, VERSION, canonical_digest, method_config, verify_identity, verify_record,
+)
 
 
 # ─── Monte Carlo Permutation Test ───
@@ -256,62 +259,106 @@ def walk_forward_analysis(
 # ─── Runner integration ───
 
 
-def run_validation(
-    config: Dict[str, Any],
-    equity_curve: pd.Series,
-    trades: List[TradeRecord],
-    initial_capital: float,
-    bars_per_year: int = 252,
-) -> Dict[str, Any]:
-    """Run configured validation checks.
+def _sample_context(equity, trades, initial):
+    if not isinstance(equity.index, pd.DatetimeIndex) or equity.index.hasnans:
+        raise ValueError("Diagnostics require a timestamped observation series")
+    if not equity.index.is_monotonic_increasing or not equity.index.is_unique:
+        raise ValueError("Diagnostics require ordered unique observations")
+    values = equity.to_numpy(dtype=float)
+    if not math.isfinite(initial) or initial <= 0 or not np.isfinite(values).all():
+        raise ValueError("Nonfinite equity or invalid initial capital")
+    realized = [(str(t.symbol), str(t.entry_time), str(t.exit_time), float(t.pnl)) for t in trades]
+    return canonical_digest({
+        "initial_capital": initial, "equity": [[ts.isoformat(), float(v)] for ts, v in zip(equity.index, values)],
+        "trades": realized,
+    })
 
-    Reads from config["validation"]:
-      - monte_carlo: {n_simulations, seed}
-      - bootstrap: {n_bootstrap, confidence, seed}
-      - walk_forward: {n_windows}
 
-    Args:
-        config: Backtest config (must contain "validation" key).
-        equity_curve: Equity time series.
-        trades: Completed trades.
-        initial_capital: Starting capital.
-        bars_per_year: Annualisation factor.
+def _diagnostic_input_error(method, equity, trades, initial, options):
+    if method == "monte_carlo":
+        pnls = [float(trade.pnl) for trade in trades]
+        if len(pnls) < 3:
+            return "Need at least three realized trades"
+        if len(set(pnls)) < 2 or initial + sum(p for p in pnls if p < 0) <= 0:
+            return "Constant or potentially insolvent permutation path"
+        return None
+    if (equity <= 0).any():
+        return "Conventional return denominator becomes nonpositive"
+    chunks = [equity]
+    if method == "walk_forward":
+        n = options["n_windows"]
+        if len(equity) < 3 * n:
+            return "Need at least three observed equity marks per window"
+        size = len(equity) // n
+        chunks = [equity.iloc[i * size:(i + 1) * size if i + 1 < n else len(equity)] for i in range(n)]
+    elif len(equity) < 6:
+        return "Need at least five observed returns"
+    if any(np.std(chunk.pct_change(fill_method=None).iloc[1:].to_numpy()) <= 1e-12 for chunk in chunks):
+        return "Sharpe unavailable for constant returns"
+    return None
 
-    Returns:
-        Dict keyed by validation type with results.
-    """
-    v_cfg = config.get("validation", {})
-    results: Dict[str, Any] = {}
 
-    if "monte_carlo" in v_cfg:
-        mc_cfg = v_cfg["monte_carlo"] if isinstance(v_cfg["monte_carlo"], dict) else {}
-        results["monte_carlo"] = monte_carlo_test(
-            trades,
-            initial_capital,
-            n_simulations=mc_cfg.get("n_simulations", 1000),
-            seed=mc_cfg.get("seed", 42),
-        )
-
-    if "bootstrap" in v_cfg:
-        bs_cfg = v_cfg["bootstrap"] if isinstance(v_cfg["bootstrap"], dict) else {}
-        results["bootstrap"] = bootstrap_sharpe_ci(
-            equity_curve,
-            bars_per_year=bars_per_year,
-            n_bootstrap=bs_cfg.get("n_bootstrap", 1000),
-            confidence=bs_cfg.get("confidence", 0.95),
-            seed=bs_cfg.get("seed", 42),
-        )
-
-    if "walk_forward" in v_cfg:
-        wf_cfg = v_cfg["walk_forward"] if isinstance(v_cfg["walk_forward"], dict) else {}
-        results["walk_forward"] = walk_forward_analysis(
-            equity_curve,
-            trades,
-            n_windows=wf_cfg.get("n_windows", 5),
-            bars_per_year=bars_per_year,
-        )
-
+def run_validation(config, equity_curve, trades, initial_capital, bars_per_year=252, *, identity=None):
+    """Produce versioned records for requested methods, including failed computations."""
+    requested = config.get("validation", {})
+    if not isinstance(requested, dict):
+        raise ValueError("Diagnostic methods must be a mapping")
+    if identity is not None:
+        verify_identity(identity)
+    sample_id = None
+    try:
+        sample_id = _sample_context(equity_curve, trades, initial_capital)
+    except (TypeError, ValueError, OverflowError):
+        pass
+    results = {}
+    for method, overrides in requested.items():
+        record = {
+            "version": VERSION, "method": method, "status": "failed", "identity": identity,
+            "series_sha256": sample_id, "config": None, "sample_count": None,
+            "annualization": None, "inference": "diagnostic_only", "metrics": None, "error": None,
+        }
+        results[method] = record
+        if method not in METHOD_CONFIG:
+            record.update(status="inapplicable", error="Unsupported diagnostic method")
+            continue
+        try:
+            options = method_config(method, overrides)
+            annualization = 252 if method == "monte_carlo" else bars_per_year
+            if isinstance(annualization, bool) or not isinstance(annualization, Real) or not math.isfinite(annualization) or annualization < 1:
+                raise ValueError("Invalid annualization")
+            count = len(trades) if method == "monte_carlo" else max(0, len(equity_curve) - (method == "bootstrap"))
+            record.update(config=options, sample_count=count, annualization=annualization)
+            if sample_id is None:
+                raise ValueError("Invalid or nonfinite diagnostic observations")
+            unavailable = _diagnostic_input_error(method, equity_curve, trades, initial_capital, options)
+            if unavailable:
+                record.update(status="unavailable", error=unavailable)
+                continue
+            if method == "monte_carlo":
+                metrics = monte_carlo_test(trades, initial_capital, **options)
+            elif method == "bootstrap":
+                metrics = bootstrap_sharpe_ci(equity_curve, bars_per_year=annualization, **options)
+            else:
+                metrics = walk_forward_analysis(equity_curve, trades, bars_per_year=annualization, **options)
+        except Exception as exc:
+            record["error"] = type(exc).__name__ + ": diagnostic computation or input failed"
+            continue
+        try:
+            verify_record(dict(record, status="completed", metrics=metrics), method)
+        except (ValueError, TypeError, KeyError, OverflowError):
+            record.update(status="incomplete", error="Kernel output did not satisfy the method schema")
+        else:
+            record.update(status="completed", metrics=metrics)
     return results
+
+
+def verify_diagnostic_run(records, config, equity, trades, capital, annualization, identity):
+    """Replay precise inputs to detect fabricated completion and substituted metrics."""
+    verify_identity(identity)
+    expected = run_validation(config, equity, trades, capital, annualization, identity=identity)
+    if canonical_digest(records) != canonical_digest(expected):
+        raise ValueError("Diagnostic run does not match independently reconstructed evidence")
+    return {method: record["status"] for method, record in expected.items()}
 
 
 # ─── Standalone CLI ───
@@ -442,11 +489,7 @@ def main(run_dir: Path) -> Dict[str, Any]:
     equity = _load_equity(run_dir)
     trades = _load_trades(run_dir)
 
-    results = {
-        "monte_carlo": monte_carlo_test(trades, initial_capital),
-        "bootstrap": bootstrap_sharpe_ci(equity),
-        "walk_forward": walk_forward_analysis(equity, trades),
-    }
+    results = run_validation({"validation": METHOD_CONFIG}, equity, trades, initial_capital)
 
     out = run_dir / "artifacts" / "validation.json"
     safe_results = write_validation_json(out, results)

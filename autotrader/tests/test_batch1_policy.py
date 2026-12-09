@@ -98,8 +98,14 @@ def test_shared_export_strips_legacy_validation_and_unshared_attributes(tmp_path
     record.partition = "validation"
     record.gid = "private-evidence"
     record.validation = {method: {"value": 1} for method in simulator.VALIDATION_METHODS}
-    registry.record_trial(valid, 0, record.to_dict(), "fixture")
+    with pytest.raises(ValueError, match="Successful validation"):
+        registry.record_trial(valid, 0, record.to_dict(), "fixture")
+    # Preserve the archival-export contract using a legacy row as it existed on disk.
     with registry._conn:
+        registry._conn.execute(
+            "INSERT INTO research_trials VALUES (NULL,?,?,?,?,?,?,?,?,?,?)",
+            (valid, 0, record.gid, "fixture", None, 1, 0, 0, 0, json.dumps(record.to_dict())),
+        )
         registry._conn.execute("INSERT INTO research_generations VALUES (?,?,?,?,?)",
                                (valid, 0, record.gid, "{}", "private-memo"))
 

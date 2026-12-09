@@ -279,13 +279,53 @@ class ValidationCustodian:
             metrics = reconstruct(saved["execution"], partition="validation")
             if not metrics["ok"]:
                 raise ValueError("Validation observations cannot support the predeclared scoring")
-            outcome = {"evidence": ref, "metrics": metrics}
+            diagnostics = self._private_diagnostics(saved, ref, identity["runtime"])
+            outcome = {"evidence": ref, "diagnostics": diagnostics, "metrics": metrics}
             canonical(outcome)
         except Exception as exc:
             self._finish(attempt, "failed", detail=type(exc).__name__)
             return {"attempt_id": attempt, "status": "failed"}
         self._finish(attempt, "completed", result=outcome)
         return {"attempt_id": attempt, "status": "completed"}
+
+    def _private_diagnostics(self, saved, ref, runtime):
+        from backtest.diagnostic_schema import METHOD_CONFIG
+        from backtest.models import TradeRecord
+        from backtest.validation import run_validation, verify_diagnostic_run
+
+        execution, scope = saved["execution"], saved["scope"]
+        opens = {}
+        trades = []
+        for event in execution["events"]:
+            if event["kind"] == "entry":
+                opens[event["symbol"]] = event
+            elif event["kind"] == "exit":
+                entry = opens.pop(event["symbol"])
+                trades.append(TradeRecord(
+                    event["symbol"], event["direction"], entry["price"], event["price"],
+                    pd.Timestamp(entry["timestamp"]), pd.Timestamp(event["timestamp"]), event["size"], 1.,
+                    event["gross_pnl"], event["gross_pnl"] / entry["margin"] * 100, event["reason"],
+                    event["bar"] - entry["bar"], entry["fee"] + event["fee"], entry["margin"],
+                    event["price"] * event["size"],
+                ))
+        grid = execution["grid"][execution["cohort"]["lead_bars"]:]
+        equity = pd.Series(
+            [obs["equity"] for obs in execution["observations"]],
+            index=pd.DatetimeIndex(pd.to_datetime([row[2] for row in grid], utc=True)),
+        )
+        binding = {
+            "candidate_sha256": scope["candidate_sha256"], "attempt_id": scope["attempt_id"],
+            "cohort_sha256": digest(execution["cohort"]), "evidence_sha256": ref["sha256"],
+            "runtime_sha256": digest(runtime),
+        }
+        config = {"validation": METHOD_CONFIG}
+        args = (config, equity, trades, execution["initial_equity"], execution["bars_per_year"])
+        records = run_validation(*args, identity=binding)
+        result = {"version": EVIDENCE_VERSION, "status": "completed", "diagnostic_records": records}
+        diagnostics = persist(self.private_evidence, result)
+        stored = read(self.private_evidence, diagnostics)
+        verify_diagnostic_run(stored["diagnostic_records"], *args, binding)
+        return diagnostics
 
     def _evaluate_frozen(self, identity, cfg, cohort, frames):
         from backtest.runner import _create_market_engine, _detect_primary_source

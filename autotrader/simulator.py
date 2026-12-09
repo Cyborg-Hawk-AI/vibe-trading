@@ -767,12 +767,26 @@ VALIDATION_METHODS = {
 }
 
 
-def incomplete_validation_methods(results: dict) -> list[str]:
-    return [
-        name for name in VALIDATION_METHODS
-        if not isinstance(results.get(name), dict)
-        or not results[name] or "error" in results[name]
-    ]
+def incomplete_validation_methods(results: dict, *, replay_args=None, identity=None) -> list[str]:
+    from backtest.diagnostic_schema import verify_record
+    from backtest.validation import verify_diagnostic_run
+
+    if replay_args is None or identity is None:
+        return list(VALIDATION_METHODS)
+    try:
+        verified_statuses = verify_diagnostic_run(results, *replay_args, identity)
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        return list(VALIDATION_METHODS)
+    incomplete = []
+    for name in VALIDATION_METHODS:
+        try:
+            record = results[name]
+            if not record.get("identity") or verified_statuses.get(name) != "completed":
+                raise ValueError("Diagnostic result is not bound to evaluation evidence")
+            verify_record(record, name)
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+            incomplete.append(name)
+    return incomplete
 
 
 def rerun_with_validation(

@@ -136,6 +136,10 @@ def test_signed_release_operates_without_exporting_validation(setup_custody, tra
         from autotrader.execution_evidence import read
 
         saved = read(service.private_evidence, private["evidence"])
+        diagnostics = read(service.private_evidence, private["diagnostics"])["diagnostic_records"]
+        assert set(diagnostics) == {"monte_carlo", "bootstrap", "walk_forward"}
+        assert all(record["identity"]["evidence_sha256"] == private["evidence"]["sha256"]
+                   for record in diagnostics.values())
         assert saved["scope"]["attempt_id"] == receipt["attempt_id"]
         assert saved["execution"]["evaluation"]["partition"] == "validation"
         assert len(saved["execution"]["observations"]) == saved["execution"]["cohort"]["scored_bars"]
