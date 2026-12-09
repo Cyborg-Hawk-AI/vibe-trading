@@ -90,7 +90,8 @@ def test_manifest_verifies_predeclared_snapshot(snapshot):
     {"timestamp_convention": "bar_end"}, {"timezone": "unrecognized/zone"},
     {"calendar_version": "wrong"}, {"calendar": "24/5"}, {"calendar": "unknown"},
     {"duplicate_policy": "keep_last"},
-    {"classification": "verified_point_in_time"},
+    {"calendar": "XHKG"}, {"session_timezone": "Asia/Hong_Kong"},
+    {"timezone": "Asia/Hong_Kong"},
     {"required_symbols": ["AAPL.US", "MSFT.US"]},
 ])
 def test_manifest_rejects_invalid_provenance_and_schema(snapshot, changes):
@@ -100,14 +101,59 @@ def test_manifest_rejects_invalid_provenance_and_schema(snapshot, changes):
         load()
 
 
-def test_verified_classification_preserves_attestation_status(snapshot):
-    path, manifest, _ = snapshot
+def approve(path, tmp_path, monkeypatch, *, reviewed_at="2025-09-01T12:00:00-04:00"):
+    register = tmp_path / "independent.json"
+    register.write_text(json.dumps({"version": 1, "approvals": [{
+        "manifest_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "purpose": "point_in_time", "reviewer": "synthetic independent reviewer",
+        "reference": "synthetic approval", "reviewed_at": reviewed_at,
+    }]}))
+    monkeypatch.setenv("AUTOTRADER_APPROVAL_REGISTER", str(register))
+    monkeypatch.setenv("AUTOTRADER_APPROVAL_REGISTER_SHA256", hashlib.sha256(register.read_bytes()).hexdigest())
+    return register
+
+
+def test_local_claim_and_replaced_manifest_do_not_inherit_approval(snapshot, tmp_path, monkeypatch):
+    path, manifest, frame = snapshot
     manifest.update(classification="verified_point_in_time", point_in_time_evidence={
-        "reviewer": "synthetic reviewer", "reference": "test evidence",
+        "reviewer": "operator", "reference": "self-attested",
         "reviewed_at": "2025-09-01T12:00:00-04:00",
     })
     path.write_text(json.dumps(manifest))
+    assert load()[1]["classification"] == "diagnostic"
+    assert load()[1]["preapproved"] is False
+    register = approve(path, tmp_path, monkeypatch)
     assert load()[1]["classification"] == "verified_point_in_time"
+    write_frames({"AAPL.US": frame.assign(volume=500.)}, snapshot="synthetic")
+    manifest["coverage"]["AAPL.US"]["sha256"] = hashlib.sha256(
+        (path.parent / "AAPL.US.parquet").read_bytes()
+    ).hexdigest()
+    path.write_text(json.dumps(manifest))
+    assert load()[1]["classification"] == "diagnostic"
+    assert load()[1]["preapproved"] is False
+    register.write_text("{}")
+    with pytest.raises(ValueError, match="register SHA-256 mismatch"):
+        load()
+
+
+def test_impossible_review_times_fail_closed(snapshot, tmp_path, monkeypatch):
+    path, manifest, _ = snapshot
+    approve(path, tmp_path, monkeypatch, reviewed_at="2999-01-01T00:00:00Z")
+    with pytest.raises(ValueError, match="timestamp is impossible"):
+        load()
+    manifest["point_in_time_evidence"] = {
+        "reviewer": "operator", "reference": "self-attested", "reviewed_at": "2999-01-01T00:00:00Z",
+    }
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="schema errors"):
+        load()
+
+
+def test_mixed_venue_rejected(snapshot):
+    from autotrader.instrument_sessions import instrument_session
+
+    with pytest.raises(ValueError, match="Mixed"):
+        instrument_session(["AAPL.US", "BTC-USDT"])
 
 
 def test_hash_mismatch_blocks_parquet_decode(snapshot, monkeypatch):
@@ -199,3 +245,12 @@ def test_intraday_manifest_enforces_exchange_grid(snapshot):
     assert frames["AAPL.US"].index.equals(bars)
     assert evidence["timestamp_convention"] == "bar_start"
     assert evidence["calendar"] == "XNYS"
+
+
+def test_new_universe_member_requires_separate_instrument_approval(monkeypatch):
+    from autotrader.instrument_sessions import instrument_session
+    from autotrader.universe import _UNIVERSES
+
+    monkeypatch.setitem(_UNIVERSES, "us_liquid", ["NEW.US"])
+    with pytest.raises(ValueError, match="no approved"):
+        instrument_session(["NEW.US"])
