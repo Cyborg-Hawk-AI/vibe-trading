@@ -38,17 +38,21 @@ class ReturnSeries:
     financing: float = 0.0
     trade_net_pnl: tuple = field(default_factory=tuple)
 
+    opening_timestamp: pd.Timestamp | None = None
+
     def __post_init__(self):
-        equity = np.asarray(self.equity, dtype=float)
+        equity = np.array(self.equity, dtype=float, copy=True)
+        equity.setflags(write=False)
         object.__setattr__(self, "equity", equity)
         if not (isinstance(self.initial_capital, (int, float)) and math.isfinite(self.initial_capital)
                 and self.initial_capital > 0):
             raise StatisticalRefusal("unavailable", "Initial capital must be finite and positive")
-        if len(equity) != len(self.timestamps):
+        if equity.ndim != 1 or not len(equity) or len(equity) != len(self.timestamps):
             raise StatisticalRefusal("unavailable", "Equity marks and timestamps differ in length")
         if not np.isfinite(equity).all():
             raise StatisticalRefusal("unavailable", "Non-finite equity mark")
-        if len(self.timestamps) > 1 and not self.timestamps.is_monotonic_increasing:
+        if (self.timestamps.hasnans or not self.timestamps.is_unique
+                or not self.timestamps.is_monotonic_increasing):
             raise StatisticalRefusal("unavailable", "Timestamps are not chronological")
 
     @property
@@ -64,7 +68,7 @@ class ReturnSeries:
 
     @property
     def periods_per_year(self) -> float:
-        return periods_per_year(self.timestamps)
+        return periods_per_year(self.timestamps, opening_timestamp=self.opening_timestamp)
 
     @classmethod
     def from_evidence(cls, evidence: dict) -> "ReturnSeries":
@@ -87,17 +91,20 @@ class ReturnSeries:
         last = rows[-1] if rows else {}
         return cls(float(evidence["initial_equity"]), np.array([row["equity"] for row in rows], dtype=float),
                    stamps, fees=float(last.get("fees", 0.0)), financing=float(last.get("financing", 0.0)),
-                   trade_net_pnl=tuple(trades))
+                   trade_net_pnl=tuple(trades), opening_timestamp=pd.Timestamp(grid[0][1]))
 
 
-def periods_per_year(timestamps: pd.DatetimeIndex) -> float:
-    """Observed scored periods per calendar year (n - 1 intervals over the elapsed span)."""
+def periods_per_year(timestamps: pd.DatetimeIndex, *, opening_timestamp=None) -> float:
+    """Observed frequency; no opening timestamp yields a mark-spacing diagnostic."""
     if len(timestamps) < 2:
         raise StatisticalRefusal("insufficient_evidence", "At least two marks are needed for a frequency")
-    years = (timestamps[-1] - timestamps[0]).total_seconds() / (DAYS_PER_YEAR * 86400)
+    start = timestamps[0] if opening_timestamp is None else opening_timestamp
+    if opening_timestamp is not None and (pd.isna(start) or start >= timestamps[0]):
+        raise StatisticalRefusal("unavailable", "Opening equity must precede the first mark")
+    years = (timestamps[-1] - start).total_seconds() / (DAYS_PER_YEAR * 86400)
     if years <= 0:
         raise StatisticalRefusal("unavailable", "Non-positive elapsed calendar time")
-    return (len(timestamps) - 1) / years
+    return (len(timestamps) - (opening_timestamp is None)) / years
 
 
 def per_period_rate(annual: float, periods: float) -> float:
@@ -157,6 +164,15 @@ def long_run_variance(x, bandwidth: int | None = None) -> float:
     return float(gamma[0] + 2.0 * (weights @ gamma[1:])) if lag else float(gamma[0])
 
 
+def finite_horizon_additive_variance(x, horizon: int) -> float:
+    """Plug-in finite-horizon variance of summed, un-compounded returns."""
+    x = check_series(x, minimum=2)
+    if type(horizon) is not int or not 1 <= horizon <= len(x):
+        raise StatisticalRefusal("unavailable", "Horizon must fit the observed grid")
+    gamma = autocovariances(x, horizon - 1)
+    return float(horizon * gamma[0] + 2 * (np.arange(horizon - 1, 0, -1) @ gamma[1:]))
+
+
 def effective_sample_size(x, bandwidth: int | None = None) -> float:
     """n * sigma^2 / LRV; refuses when the long-run variance is not positive."""
     lrv = long_run_variance(x, bandwidth)
@@ -213,15 +229,16 @@ def summarize(series: ReturnSeries, benchmark: np.ndarray | None = None, rf_annu
         "n": len(r), "periods_per_year": periods, "rf_annual": rf_annual,
         "mean_return": float(np.mean(r)),
         "arithmetic_annual_return": float(np.mean(r) * periods),
-        "realized_compounded_annual_growth": float((series.equity[-1] / series.initial_capital)
-                                                   ** (periods / len(r)) - 1.0),
+        "realized_compounded_annual_growth": (float((series.equity[-1] / series.initial_capital)
+                                                   ** (periods / len(r)) - 1.0)
+                                              if series.opening_timestamp is not None else None),
         "total_return": float(series.equity[-1] / series.initial_capital - 1.0),
         "volatility": float(np.std(r, ddof=1)),
         "volatility_annual_iid_scaled": float(np.std(r, ddof=1) * math.sqrt(periods)),
         "max_drawdown": max_drawdown(series.initial_capital, series.equity),
         "fees": series.fees, "financing": series.financing,
         "trade_count": len(series.trade_net_pnl),
-        "trade_expectancy_fraction_of_capital": (float(np.mean(series.trade_net_pnl)) / series.initial_capital
+        "trade_expectancy_before_financing_fraction_of_capital": (float(np.mean(series.trade_net_pnl)) / series.initial_capital
                                                  if series.trade_net_pnl else None),
         "lag1_autocorrelation": autocorrelation(r, 1),
     }

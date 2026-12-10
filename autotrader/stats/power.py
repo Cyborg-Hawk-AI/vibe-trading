@@ -21,6 +21,8 @@ ALPHA = PROTOCOL["thresholds"]["alpha_one_sided"]
 
 def iid_power(effect: float, n: int, alpha: float = ALPHA, *, sided: str = "one") -> float:
     """Exact IID Gaussian power of the t-test for standardized effect mu/sigma."""
+    if type(n) is not int or n < 2 or not math.isfinite(effect) or not 0 < alpha < 1 or sided not in {"one", "two"}:
+        raise StatisticalRefusal("unavailable", "Invalid IID power configuration")
     df, nc = n - 1, effect * math.sqrt(n)
     if sided == "one":
         return float(stats.nct.sf(stats.t.ppf(1 - alpha, df), df, nc))
@@ -45,9 +47,13 @@ def required_observations(effect: float, power: float, alpha: float = ALPHA, *, 
         if n > 10_000_000:
             raise StatisticalRefusal("insufficient_evidence", "Required sample exceeds any feasible history")
     low = max(2, int(n / 1.25) - 1)
-    while low < n and iid_power(effect, low, alpha) < power:
-        low += max(1, (n - low) // 20)
-    return int(math.ceil(min(n, low) * dependence_factor))
+    while low < n:
+        mid = (low + n) // 2
+        if iid_power(effect, mid, alpha) < power:
+            low = mid + 1
+        else:
+            n = mid
+    return max(2, int(math.ceil(n * dependence_factor)))
 
 
 def minimum_track_record_length(sharpe: float, sharpe_star: float, skew: float, kurtosis: float,
@@ -127,7 +133,11 @@ def power_report(out_dir: Path, *, seed: int, replications: int = 1000) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     durations = pd.DataFrame(available_training_durations())
     durations.to_csv(out_dir / "training_durations.csv", index=False)
-    daily_n = int(durations.query("interval == '1D' and market == 'equity'")["bars_upper_bound"].iloc[0])
+    from autotrader.config import PipelineConfig
+    from autotrader.scored_cohort import build_scored_cohort
+
+    cohort = build_scored_cohort("1D", ["AAPL.US"], PipelineConfig())
+    daily_n = cohort.specification["scored_bars"]
     annual_sharpes = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0]
     rows = []
     for years, n in ((daily_n / 252, daily_n), (1, 252), (3, 756), (5, 1260)):

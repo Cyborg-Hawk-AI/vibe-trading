@@ -153,6 +153,13 @@ def signal_randomization_test(run_strategy, signal, *, min_shift: int, replicati
 def evaluate_claim(claim: str, *, returns, periods_per_year: float, benchmark=None, rf_annual: float | None = None,
                delta_annual: float | None = None, sharpe0_annual: float = 0.0, method: str = "hac") -> dict:
     """Run the predeclared test for one claim. Distinct claims are never substituted for one another."""
+    if method not in {"hac", "bootstrap"} or (claim == "risk_adjusted" and method != "hac"):
+        raise ValueError("Unsupported method for this estimand")
+    if not math.isfinite(periods_per_year) or periods_per_year <= 0:
+        raise ValueError("Invalid periods per year")
+    if any(value is not None and not math.isfinite(value) for value in
+           (delta_annual, sharpe0_annual, rf_annual)) or (rf_annual is not None and rf_annual <= -1):
+        raise ValueError("Invalid claim threshold or rate")
     if claim not in CLAIMS or claim == "predictive_signal":
         raise ValueError("predictive_signal requires signal_randomization_test with a causal strategy rerun")
     rf_annual = PROTOCOL["conventions"]["rf_annual"] if rf_annual is None else rf_annual
@@ -162,7 +169,10 @@ def evaluate_claim(claim: str, *, returns, periods_per_year: float, benchmark=No
         if claim in ("benchmark_outperformance", "economic_viability"):
             if benchmark is None:
                 raise StatisticalRefusal("unavailable", "Benchmark returns are required for this claim")
-            series = r - np.asarray(benchmark, dtype=float)
+            benchmark = np.asarray(benchmark, dtype=float)
+            if r.ndim != 1 or benchmark.shape != r.shape or not np.isfinite(benchmark).all():
+                raise StatisticalRefusal("unavailable", "Benchmark is not aligned to the scored returns")
+            series = r - benchmark
         elif claim == "risk_adjusted":
             series = r - per_period_rate(rf_annual, periods_per_year)
         else:

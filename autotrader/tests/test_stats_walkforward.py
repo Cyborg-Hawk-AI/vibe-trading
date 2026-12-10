@@ -95,5 +95,5 @@ def test_negative_index_cannot_supply_future_rows():
     from autotrader.stats.walkforward import Split
 
     with pytest.raises(ValueError, match="chronological split"):
-        walk_forward(np.arange(80.)[:, None], np.arange(80.) / 10_000,
-                     [Split(0, (-5, -2), (20, 30), 0, 0)], lambda _: StandardizedRidge())
+        W.walk_forward(np.arange(80.)[:, None], np.arange(80.) / 10_000,
+                     [Split(0, (-5, -2), (20, 30), 0, 0)], lambda _: W.StandardizedRidge())
