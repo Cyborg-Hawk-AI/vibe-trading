@@ -249,6 +249,225 @@ External validation is `disabled` and live eligibility is `False`.
 any record claiming significance without completed, calibrated,
 family-accounted inference. Phase 1B v1 and v2 diagnostics are untouched.
 
+## Method reference cards
+
+Each method has a card with five fields:
+- **Def**: the mathematical definition.
+- **Assume**: its assumptions.
+- **Impl**: the numerical implementation.
+- **Use**: where it applies.
+- **Fail**: its failure and refusal conditions.
+
+Each card ends with its calibration status under protocol 1C.2 (run
+`363b848`, recorded in `stats/calibration_status.json`).
+
+Every inferential method is also gated by `check_series`, which refuses:
+- one-dimensional input that is missing or non-finite (`unavailable`);
+- `n < 60` (`insufficient_evidence`);
+- zero variance (`unavailable`).
+
+### Periodic net returns: `ReturnSeries.returns`
+- **Def:** `r_t = E_t/E_{t-1} - 1`, t = 1..n, with `E_0` the initial capital.
+- **Assume:** marks are net of fees and financing on the scored grid.
+- **Impl:** ratio of consecutive marks, prefixed by `E_0`.
+- **Use:** every downstream estimand.
+- **Fail:**
+  - `unavailable`: non-positive or non-finite capital, a non-finite mark,
+    a length mismatch, non-chronological timestamps, or evidence that is
+    not completed or does not cover the grid.
+  - `assumption_violation`: any `E_t <= 0` (insolvency).
+- **Calibration:** not inferential.
+
+### Annualization factor: `periods_per_year`
+- **Def:** `P = (n-1)/years`, where years are 365.25-day units between
+  the first and last scored marks.
+- **Assume:** the grid spacing represents the holding frequency.
+- **Impl:** taken from UTC timestamps.
+- **Use:** scaling only. Never use it to infer independence.
+- **Fail:** `insufficient_evidence` with fewer than 2 marks;
+  `unavailable` when no time elapses.
+- **Calibration:** not inferential.
+
+### Long-run variance: `long_run_variance` (Bartlett, Newey–West)
+- **Def:** `g_0 + 2 Σ_{k<=L} (1-k/(L+1)) g_k`, with 1/n
+  autocovariances.
+- **Assume:** covariance stationarity and summable autocovariances.
+- **Impl:** O(nL) autocovariances. The default L is
+  `floor(4(n/100)^(2/9))`; the Andrews AR(1) plug-in is available.
+- **Use:** variance of the mean under weak dependence.
+- **Fail:** `assumption_violation` when the result is non-positive.
+- **Verification:** equal to a brute-force quadratic form to 1e-12;
+  converges to the analytic AR(1) value `(1+ρ)/(1-ρ)`.
+- **Known bias:** downward in finite samples under positive
+  autocorrelation (see calibration).
+
+### HAC mean test: `hac_mean_test`
+- **Def:** `t = (mean - δ)/sqrt(LRV/n)`, one-sided `p = 1 - F_{t(n-1)}(t)`,
+  two-sided CI.
+- **Assume:** as for LRV, plus asymptotic normality of the mean.
+- **Impl:** closed form.
+- **Use:** H0 `mu <= δ` for return or benchmark-relative claims.
+- **Fail:** the prerequisites refuse `|ρ_1| > 0.5`
+  (`assumption_violation`) and `n_eff < 30` (`insufficient_evidence`).
+- **Calibration: FAILED.** Coverage under AR(+0.3) is 0.92–0.93 at
+  every n, so the test has no authority.
+
+### Stationary bootstrap mean test: `bootstrap_mean_test`
+- **Def:** Politis–Romano resampling with geometric blocks of mean `b`.
+  The p-value uses the recentred null
+  `(1 + #{mean* - mean >= mean - δ})/(B+1)`. The CI is the percentile
+  interval.
+- **Assume:** strict stationarity and mixing; `b → ∞` with `b/n → 0`.
+- **Impl:** vectorised index construction (`maximum.accumulate` over
+  block starts), circular wrap, and the Politis–White/Patton automatic
+  `b` capped at `min(3√n, n/3)`. Seeds are explicit.
+- **Use:** a distribution-light complement to HAC.
+- **Fail:** same prerequisites as HAC.
+- **Verification:** the empirical block-break rate equals `1/b`, and
+  `n·Var(mean*)` matches the analytic AR(1) long-run variance.
+- **Calibration: FAILED** under AR(+0.3), with coverage 0.91–0.92 at
+  every n. No authority.
+
+### HAC Sharpe test: `hac_sharpe_test` / `sharpe_standard_error`
+- **Def:** `SE = sqrt(LRV(ψ)/n)` with
+  `ψ = z - (SR/2)(z² - 1)`, and `t = (SR - SR0)/SE`.
+- **Assume:** finite fourth moments, weak dependence, and asymptotic
+  normality.
+- **Impl:** Bartlett LRV of the influence function.
+- **Use:** the risk-adjusted claim.
+- **Fail:** `assumption_violation` when the variance is non-positive,
+  plus the prerequisites.
+- **Verification:** matches the Mertens closed form under IID, and the
+  Monte Carlo SD of the Sharpe estimator under IID and AR(0.3) to within
+  8%.
+- **Calibration: FAILED** under AR(+0.3) at n = 252 (size and coverage)
+  and under Student-t5 at n = 252 (coverage), with power-coverage
+  failures at every n. No authority.
+
+### Signal randomization: `signal_randomization_test`
+- **Def:** the circular shifts `k ~ U[min_shift, n - min_shift]` of the
+  signal, **rerunning the strategy**, give
+  `p = (1 + #{stat_k >= stat})/(R+1)`.
+- **Assume:** the strategy is a causal function of signal and market;
+  circular shifts preserve the signal's own dependence and break its
+  alignment.
+- **Impl:** user-supplied `run_strategy`, with explicit seeds.
+- **Use:** the predictive-signal claim only.
+- **Fail:** `insufficient_evidence` when `n < 4·min_shift`;
+  `unavailable` when the rerun is non-finite.
+- **Calibration:** passed (IID and GARCH).
+
+### Power, MDE, MinTRL: `power.py`
+- **Def:**
+  - power is `1 - F_{t(n-1), d√n}(t_{1-α})` (or two-sided);
+  - the MDE is found by brentq;
+  - `MinTRL = 1 + (1 - γ3·SR + (γ4-1)/4·SR²)(z/(SR - SR*))²`.
+- **Assume:** IID for the analytic versions; AR(1) inflation
+  `(1+ρ)/(1-ρ)` for the dependence-adjusted version.
+- **Impl:** `scipy.stats.nct`; simulated power through the real HAC
+  test, with Monte Carlo SEs.
+- **Use:** planning and adequacy. Never inference.
+- **Fail:** `unavailable` for a non-positive effect;
+  `insufficient_evidence` when the required n is infeasible.
+- **Calibration:** the analytic and simulated power agree in every IID
+  cell.
+
+### Search history and corrections: `multiplicity.py`
+- **Def:** the corrections are Bonferroni `min(1, m·p)`, Holm step-down,
+  BH/BY step-up and Romano–Wolf step-down max-t.
+- **Assume:** a predeclared family. BH additionally assumes independence
+  or PRDS; BY allows arbitrary dependence; RW needs a jointly resampled
+  stationary null.
+- **Impl:**
+  - stable sorting with cumulative max/min for monotone adjusted
+    p-values;
+  - RW uses common stationary-bootstrap indices for all strategies;
+  - effective trials use Li–Ji and Nyholt eigenvalue counts;
+  - search history comes from journal events for every family
+    experiment.
+- **Use:** fixed predeclared families only.
+- **Fail:**
+  - `unavailable`: undeclared family, or RW input that is not aligned or
+    not finite.
+  - `assumption_violation`: changed declaration, or BH without a
+    justification.
+- **Calibration:** FWER passed at ρ = 0, 0.5 and 0.9. The budgeted
+  adaptive adjustment passed; the count-so-far adjustment was withdrawn.
+
+### PSR and DSR: `overfitting.py`
+- **Def:**
+  `PSR = Φ((SR - SR*)√(n-1)/√(1 - γ3·SR + (γ4-1)/4·SR²))`.
+  The DSR uses
+  `SR* = √V·((1-γ)Φ⁻¹(1-1/N) + γΦ⁻¹(1-1/(Ne)))`.
+- **Assume:** IID returns, asymptotic normality, a per-period SR and
+  non-excess kurtosis.
+- **Impl:** `scipy.stats` moments.
+- **Use:** selection-adjusted Sharpe significance for IID-like returns.
+- **Fail:**
+  - `assumption_violation`: non-positive variance term.
+  - `unavailable`: N < 1 or V < 0.
+  - `insufficient_evidence`: fewer than 2 finite trial Sharpes.
+- **Verification:**
+  - E[max] agrees with the simulated maximum of N normals to within 3%
+    (N = 10, 100, 1000);
+  - PSR is uniform under its null (KS test, and a 5% tail rate).
+- **Calibration:** passed under IID selection. t5 is stress-only, and
+  dependent returns are not covered.
+
+### PBO (CSCV): `probability_of_backtest_overfitting`
+- **Def:** over the `C(S, S/2)` splits, `PBO = P(logit(ω̄) <= 0)` for the
+  in-sample-best strategy's out-of-sample relative rank.
+- **Assume:** comparable, aligned strategy returns that are
+  exchangeable under the null.
+- **Impl:** average-tie ranks, `ω = rank/(N+1)`; ties, out-of-sample
+  loss probability and the degradation slope are reported.
+- **Use:** a selection-overfitting diagnostic only.
+- **Fail:**
+  - `unavailable`: fewer than 2 strategies, missing values (no
+    imputation), an odd number of blocks, a constant column, or more
+    splits than the budget.
+  - `insufficient_evidence`: fewer than 5 rows per block.
+- **Calibration:** passed on noise (0.51) and on planted skill (0.11).
+
+### Purged walk-forward: `walkforward.py`
+- **Def:** training rows satisfy `t + h < test_start - embargo`. Each
+  fold refits on those rows; positions at t earn `r_{t+1}`.
+- **Assume:** features at t are known at the close of t, and the label
+  horizon h is correct.
+- **Impl:**
+  - expanding or rolling splits;
+  - nested inner walk-forward confined to the outer training span;
+  - digests of splits and model state;
+  - a future-perturbation probe.
+- **Use:** internal development evidence. Never external confirmation.
+- **Fail:** `insufficient_evidence` when purging leaves too few rows or
+  no fold fits; `unavailable` for misaligned or non-finite input.
+- **Calibration:** not inferential. Leakage tests pass.
+
+### Benchmarks and attribution: `benchmarks.py`
+- **Def:** weights at t earn the asset returns at t + 1, with turnover
+  cost in the t + 1 return. Attribution is OLS `r = α + Bf + e` with
+  Newey–West covariance.
+- **Assume:** the same instruments, timestamps, capital and costs as the
+  candidate.
+- **Impl:** vectorised portfolio accounting. Exposure controls are
+  circular shifts of the candidate's weight path.
+- **Use:** comparators and exposure separation.
+- **Fail:** `unavailable` for misaligned or non-finite matrices or
+  factors; `insufficient_evidence` for a short series.
+- **Calibration:** α inference relies on the HAC covariance and carries
+  the same uncalibrated status.
+
+### Statistical records: `diagnostics.py`
+- **Def:** a digest-sealed record binding protocol, evidence, family and
+  seeds. Significance requires completed, calibrated, family-adjusted
+  inference.
+- **Impl:** `verify_statistical_record` refuses any record asserting
+  validation or live authority.
+- **Fail:** `unavailable` for unknown, unsuccessful, legacy or
+  non-training trials. Tampered projections are refused by journal
+  verification.
+
 ## Execution environment
 
 All tests, calibration and power runs execute under
