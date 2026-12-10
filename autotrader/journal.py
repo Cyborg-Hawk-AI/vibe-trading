@@ -399,7 +399,7 @@ class ResearchJournal:
             for seq, experiment_id, attempt_id, kind, now, raw, previous, sha in rows
         ]
 
-    def verify_projections_locked(self) -> tuple[list[dict], dict]:
+    def verify_projections_locked(self, *, evidence_partition=None) -> tuple[list[dict], dict]:
         """Check the complete managed projection, including rows excluded by ranking filters."""
         events = self.events()
         checkpoint = {"version": VERSION, "event_count": len(events),
@@ -454,7 +454,8 @@ class ResearchJournal:
             ):
                 raise ValueError(f"Trial projection does not match journal for trial {trial_id}")
             context = metadata[experiment_id]
-            if context.get("return_evidence_version") is not None:
+            if (context.get("return_evidence_version") is not None
+                    and evidence_partition in (None, starts[experiment_id]["partition"])):
                 if self._evidence_root is None:
                     raise ValueError("Execution evidence store required")
                 verify_result(self._evidence_root, context, result)

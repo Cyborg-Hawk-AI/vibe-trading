@@ -98,23 +98,34 @@ def probability_of_backtest_overfitting(matrix, *, blocks: int | None = None, ma
     if combos > max_combinations:
         raise StatisticalRefusal("unavailable", f"{combos} CSCV splits exceed the computational budget")
     parts = np.array_split(np.arange(t_len), blocks)
-    logits, degradation, losses, ties = [], [], 0, 0
+    logits, degradation, losses, ties, below = [], [], 0, 0, 0.0
     for chosen in itertools.combinations(range(blocks), blocks // 2):
         is_rows = np.concatenate([parts[i] for i in chosen])
         oos_rows = np.concatenate([parts[i] for i in range(blocks) if i not in chosen])
-        is_perf = m[is_rows].mean(axis=0) / m[is_rows].std(axis=0, ddof=1)
-        oos_perf = m[oos_rows].mean(axis=0) / m[oos_rows].std(axis=0, ddof=1)
+        scores = []
+        for rows in (is_rows, oos_rows):
+            sample = m[rows]
+            scale = sample.std(axis=0, ddof=1)
+            if not np.isfinite(scale).all() or np.any(scale <= 0):
+                raise StatisticalRefusal("unavailable", "Undefined CSCV split score")
+            score = sample.mean(axis=0) / scale
+            if not np.isfinite(score).all():
+                raise StatisticalRefusal("unavailable", "Undefined CSCV split score")
+            scores.append(score)
+        is_perf, oos_perf = scores
         best = np.flatnonzero(is_perf == is_perf.max())
         ties += len(best) > 1
-        selected = int(best[0])
-        omega = _rank_average(oos_perf)[selected] / (n + 1)
-        logits.append(math.log(omega / (1 - omega)))
-        degradation.append((is_perf[selected], oos_perf[selected]))
-        losses += oos_perf[selected] < 0
+        omega = _rank_average(oos_perf)[best] / (n + 1)
+        logit = np.log(omega / (1 - omega))
+        logits.append(float(np.mean(logit)))
+        below += float(np.mean(logit <= 0))
+        degradation.append((is_perf[best[0]], float(np.mean(oos_perf[best]))))
+        losses += float(np.mean(oos_perf[best] < 0))
     logits = np.array(logits)
     pairs = np.array(degradation)
     slope = float(np.polyfit(pairs[:, 0], pairs[:, 1], 1)[0]) if np.ptp(pairs[:, 0]) > 0 else None
-    return {"method": "pbo_cscv", "pbo": float(np.mean(logits <= 0)), "splits": combos, "blocks": blocks,
-            "strategies": n, "observations": t_len, "median_logit": float(np.median(logits)),
+    return {"method": "pbo_cscv", "pbo": below / combos, "splits": combos, "blocks": blocks,
+            "tie_policy": "equal_weight_is_winners_and_midrank_oos",
+            "block_lengths": [len(part) for part in parts], "strategies": n, "observations": t_len, "median_logit": float(np.median(logits)),
             "probability_oos_loss": losses / combos, "degradation_slope": slope, "is_ties": ties,
             "interpretation": "selection-overfitting diagnostic only; not profitability evidence"}

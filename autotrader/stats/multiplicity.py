@@ -8,7 +8,6 @@ control error across unrestricted adaptive research.
 
 from __future__ import annotations
 
-import json
 import math
 
 import numpy as np
@@ -28,12 +27,18 @@ def family_declaration(name: str, *, search_budget: int, selection_protocol: str
             "hypothesis_scope": hypothesis_scope}
 
 
-def search_history(registry, family: str) -> dict:
+def search_history(registry, family: str, *, _verified_snapshot=False) -> dict:
     """Cumulative search accounting for one family over the complete journal (no resets)."""
-    rows = registry._conn.execute("SELECT id, metadata_json FROM research_experiments").fetchall()
+    if not _verified_snapshot:
+        with registry.journal.read_snapshot():
+            registry.journal.verify_projections_locked(evidence_partition="train")
+            return search_history(registry, family, _verified_snapshot=True)
     declared, members = None, []
-    for experiment_id, raw in rows:
-        entry = json.loads(raw).get("research_family")
+    starts = [event for event in registry.journal.events()
+              if event["kind"] == "experiment_started" and event["payload"]["partition"] == "train"]
+    for event in starts:
+        experiment_id = event["experiment_id"]
+        entry = registry.journal.experiment_metadata_locked(experiment_id).get("research_family")
         if isinstance(entry, dict) and entry.get("name") == family:
             if declared is not None and {k: entry.get(k) for k in FAMILY_FIELDS} != declared:
                 raise StatisticalRefusal("assumption_violation", "Research family declaration changed between runs")
@@ -68,18 +73,26 @@ def search_history(registry, family: str) -> dict:
         "llm_proposals": sum(v for k, v in origins.items() if k.startswith("llm")),
         "adaptive": len(generations) > len(members) or any(k != "seed" for k in origins),
     }
+    history["inferential_claims"] = None  # journal records evaluations; no frozen claim set exists
     history["budget_exhausted"] = history["unique_hypotheses"] > declared["search_budget"]
     history["sha256"] = digest(history)
     return history
 
 
-def bonferroni(p) -> np.ndarray:
+def _probabilities(p):
     p = np.asarray(p, dtype=float)
+    if p.ndim != 1 or not p.size or not np.isfinite(p).all() or np.any((p < 0) | (p > 1)):
+        raise StatisticalRefusal("unavailable", "Expected a nonempty vector of probabilities in [0, 1]")
+    return p
+
+
+def bonferroni(p) -> np.ndarray:
+    p = _probabilities(p)
     return np.minimum(1.0, p * len(p))
 
 
 def holm(p) -> np.ndarray:
-    p = np.asarray(p, dtype=float)
+    p = _probabilities(p)
     m = len(p)
     order = np.argsort(p, kind="stable")
     adjusted = np.maximum.accumulate((m - np.arange(m)) * p[order])
@@ -97,12 +110,13 @@ def benjamini_hochberg(p, *, dependence: str) -> np.ndarray:
 
 def benjamini_yekutieli(p) -> np.ndarray:
     """BY q-values, valid under arbitrary dependence."""
+    p = _probabilities(p)
     m = len(p)
     return _step_up(p, float(np.sum(1.0 / np.arange(1, m + 1))))
 
 
 def _step_up(p, constant: float) -> np.ndarray:
-    p = np.asarray(p, dtype=float)
+    p = _probabilities(p)
     m = len(p)
     order = np.argsort(p, kind="stable")
     ranked = p[order] * m * constant / np.arange(1, m + 1)
@@ -123,7 +137,10 @@ def romano_wolf(returns, delta: float = 0.0, *, resamples: int, seed: int, block
         raise StatisticalRefusal("unavailable", "Aligned finite T x N strategy returns are required")
     t_len, n = x.shape
     means = x.mean(axis=0)
-    se = np.array([math.sqrt(max(long_run_variance(x[:, j]), 1e-300) / t_len) for j in range(n)])
+    variances = np.array([long_run_variance(x[:, j]) for j in range(n)])
+    if not np.isfinite(variances).all() or np.any(variances <= 0):
+        raise StatisticalRefusal("unavailable", "Undefined max-t studentizer")
+    se = np.sqrt(variances / t_len)
     stat = (means - delta) / se
     idx = stationary_bootstrap_indices(t_len, resamples, block, np.random.default_rng(seed))
     boot = np.stack([(x[idx, j].mean(axis=1) - means[j]) / se[j] for j in range(n)], axis=1)  # B x N
@@ -135,7 +152,7 @@ def romano_wolf(returns, delta: float = 0.0, *, resamples: int, seed: int, block
         max_null = boot[:, remaining].max(axis=1)
         running = max(running, (1 + np.sum(max_null >= stat[j])) / (resamples + 1))
         adjusted[j] = running
-    return {"statistic": stat, "adjusted_p": adjusted, "resamples": resamples, "seed": seed, "block": block}
+    return {"evidence_class": "diagnostic_only", "statistic": stat, "adjusted_p": adjusted, "resamples": resamples, "seed": seed, "block": block}
 
 
 def effective_trials(correlation) -> dict:

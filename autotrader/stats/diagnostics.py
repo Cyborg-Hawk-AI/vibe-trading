@@ -113,7 +113,7 @@ def _diagnose_locked(registry, trial_id, claim, method, benchmark, delta_annual)
     ).fetchone()
     if found is None:
         raise StatisticalRefusal("unavailable", "Unknown or unsuccessful research trial")
-    registry.journal.verify_projections_locked()
+    _, checkpoint = registry.journal.verify_projections_locked(evidence_partition="train")
     result_row, experiment_id, partition = json.loads(found[0]), found[1], found[2]
     metadata = registry.journal.experiment_metadata_locked(experiment_id)  # journal-verified metadata
     if partition != "train" or not is_managed_trial(result_row, metadata):
@@ -121,11 +121,11 @@ def _diagnose_locked(registry, trial_id, claim, method, benchmark, delta_annual)
     ref = result_row["execution_evidence"]
     series = ReturnSeries.from_evidence(read(registry.evidence_root, ref))
     family = (metadata.get("research_family") or {}).get("name")
-    history = search_history(registry, family) if family else None
+    history = search_history(registry, family, _verified_snapshot=True) if family else None
     result = inference.evaluate_claim(claim, returns=series.returns, periods_per_year=series.periods_per_year,
                                       benchmark=benchmark, delta_annual=delta_annual, method=method)
     test_method = "hac_sharpe" if claim == "risk_adjusted" else METHOD_FOR[method]
-    binding = {"candidate_sha256": digest(result_row.get("genome")),
+    binding = {"candidate_sha256": digest({"trial_id": trial_id, "result": result_row, "journal": checkpoint}),
                "cohort_sha256": digest(metadata["scored_cohort"]),
                "dataset_sha256": digest(metadata.get("dataset") or metadata.get("data_snapshot")),
                "runtime_sha256": digest(metadata.get("execution_runtime") or metadata.get("runtime")),
