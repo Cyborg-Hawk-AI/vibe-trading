@@ -24,7 +24,7 @@ import pandas as pd
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-from autotrader.candidate_identity import verify_candidate
+from autotrader.candidate_identity import bind_evaluation_executable, verify_candidate
 from autotrader.config import PipelineConfig
 from autotrader.dataset_manifest import _unique_object
 from autotrader.execution_evidence import VERSION as EVIDENCE_VERSION, completed, persist, read, reconstruct
@@ -35,7 +35,7 @@ from autotrader.strategy_space import bars_per_year_for
 
 SCHEMAS = {
     "validation_protocol": {"protocol_id", "attempt_limit", "lead_start", "scored_start", "scored_end",
-                            "interval", "symbols"},
+                            "interval", "symbols", "cohort_sha256"},
     "candidate_approval": {"candidate_sha256", "protocol_id", "protocol_sha256"},
     "validation_release": {"protocol_sha256", "candidate_sha256", "dataset_id", "dataset_sha256", "release_id"},
     "holdout_seal": {"dataset_id", "dataset_sha256", "start", "end"},
@@ -43,9 +43,11 @@ SCHEMAS = {
 }
 
 
+#: Version 3 protocols sign the exact evaluation cohort (lead-in and scheduled exits).
+#: Version 2 protocols are historical and cannot authorize an evaluation.
 AUTHORIZATION_VERSION = {
-    kind: 2 if kind in {"validation_protocol", "validation_release", "candidate_approval"} else 1
-    for kind in SCHEMAS
+    "validation_protocol": 3, "validation_release": 2, "candidate_approval": 2,
+    "holdout_seal": 1, "paper_blackouts": 1,
 }
 
 
@@ -206,6 +208,9 @@ class ValidationCustodian:
         if not train_start <= lower < scored or not protected_start <= scored < upper <= protected_end:
             raise ValueError("Requested dates exceed authorized validation or lead-in bounds")
         cohort = _build_scored_grid(result["interval"], protocol["symbols"], cfg, (lower, upper), scored_date=scored)
+        if cohort.sha256 != _sha(protocol["cohort_sha256"]):
+            raise ValueError("Evaluation cohort differs from the signed protocol clock")
+        bind_evaluation_executable(identity, cohort)
         expiry = min(datetime.fromisoformat(item["expires_at"]) for item in (protocol, candidate, release))
         return protocol, release, identity, cfg, cohort, expiry
 
@@ -263,9 +268,9 @@ class ValidationCustodian:
 
         try:
             frames = self._payload(release, cohort)
-            execution = self._evaluate_frozen(identity, cfg, cohort, frames)
+            execution, clock = self._evaluate_frozen(identity, cfg, cohort, frames)
             scope = {
-                "attempt_id": attempt, "candidate_sha256": digest(identity),
+                "attempt_id": attempt, "candidate_sha256": digest(identity), "evaluation_clock": clock,
                 "approvals": {key: request[key] for key in ("protocol", "candidate_approval", "release")},
                 "dataset_sha256": release["dataset_sha256"],
             }
@@ -338,19 +343,22 @@ class ValidationCustodian:
         engine.research_events = []
         engine.research_positions = []
         annualization = bars_per_year_for(cohort.interval, sleeve)
+        # Scheduling is carried only by the bound executable bytes, never by runtime attributes.
+        executable, clock = bind_evaluation_executable(identity, cohort)
         with tempfile.TemporaryDirectory(prefix="custody-run-", dir=self.database.parent) as root:
             source = Path(root) / "frozen_signal.py"
-            source.write_text(identity["executable"], encoding="utf-8")
-            module = _load_module_from_file(source, f"frozen_{identity['executable_sha256']}")
+            source.write_text(executable, encoding="utf-8")
+            if sha256(source.read_bytes()).hexdigest() != clock["executable_sha256"]:
+                raise ValueError("Bound evaluation executable did not persist exactly")
+            module = _load_module_from_file(source, f"frozen_{clock['executable_sha256']}")
             _validate_signal_engine_class(module.SignalEngine)
             signal = module.SignalEngine()
-            signal.approved_cohort_clock = (cohort.lead, cohort.exits)
             _run_scored_execution(engine, cohort, frames, signal, Path(root), annualization)
         result = SimulationResult(
             genome=identity["result"]["genome"], gid=identity["result"]["gid"], sleeve=sleeve,
             partition="validation", interval=cohort.interval, ok=False,
         )
-        return completed(engine, cohort, frames, identity["config"], {}, result, annualization)
+        return completed(engine, cohort, frames, identity["config"], {}, result, annualization), clock
 
     def recover(self, attempt: str, *, writer_confirmed_stopped: bool) -> None:
         if not writer_confirmed_stopped:

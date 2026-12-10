@@ -59,13 +59,13 @@ def setup_custody(tmp_path, training):
     private.mkdir()
     service = ValidationCustodian(tmp_path / "external.db", private, source / "training.db.evidence",
                                   authority.public_key())
-    protocol = sign(authority, "validation_protocol", protocol_id="demo", attempt_limit=2,
-                    lead_start="2024-07-01", scored_start="2025-09-02", scored_end="2025-11-04",
-                    interval="1D", symbols=CODES)
-    approval = sign(authority, "candidate_approval", candidate_sha256=candidate["sha256"], protocol_id="demo",
-                    protocol_sha256=digest(protocol["payload"]))
     cfg = PipelineConfig.from_overrides(candidate["identity"]["config"])
     cohort = _build_scored_grid("1D", CODES, cfg, ("2024-07-01", "2025-11-04"), scored_date="2025-09-02")
+    protocol = sign(authority, "validation_protocol", protocol_id="demo", attempt_limit=2,
+                    lead_start="2024-07-01", scored_start="2025-09-02", scored_end="2025-11-04",
+                    interval="1D", symbols=CODES, cohort_sha256=cohort.sha256)
+    approval = sign(authority, "candidate_approval", candidate_sha256=candidate["sha256"], protocol_id="demo",
+                    protocol_sha256=digest(protocol["payload"]))
     dataset = {code: {"timestamps": [ts.isoformat() for ts in frame.index], "ohlcv": frame.to_numpy().tolist()}
                for code, frame in frames_for(cohort).items()}
     raw = canonical(dataset).encode()
@@ -97,7 +97,7 @@ def test_freeze_and_independent_candidate_verification(training, monkeypatch):
         require_exact_replay(identity, config={}, cohort=identity["cohort"], dataset=identity["dataset"])
     real_runtime = identity["runtime"]
     changed_runtime = deepcopy(real_runtime)
-    changed_runtime["dependencies"]["numpy"]["files_sha256"] = "0" * 64
+    changed_runtime["dependencies"]["numpy"]["payload_sha256"] = "0" * 64
     monkeypatch.setattr("autotrader.candidate_identity.runtime_identity", lambda: changed_runtime)
     with pytest.raises(ValueError, match="dependency context"):
         verify_candidate(candidate, candidate["sha256"], evidence_root)

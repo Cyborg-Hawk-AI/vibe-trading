@@ -317,10 +317,9 @@ PARAMS_JSON = """{params}"""
 
 class SignalEngine:
     def generate(self, data_map: Dict[str, pd.DataFrame]) -> Dict[str, pd.Series]:
+        # The evaluation clock is part of the rendered bytes (PARAMS_JSON);
+        # no runtime attribute can alter lead-in or scheduled exits.
         p = json.loads(PARAMS_JSON)
-        context = getattr(self, "approved_cohort_clock", None)
-        if context is not None:
-            p["cohort_lead_bars"], p["cohort_exit_bars"] = context
         closes = {{}}
         feats = {{}}
         for code, df in data_map.items():
@@ -425,7 +424,11 @@ class SignalEngine:
             minutes = local.hour * 60 + local.minute
             eod_flat_v = minutes >= 16 * 60 - 2 * int(p["session_bar_minutes"])
 
-        for exit_bar in p.get("cohort_exit_bars", []):
+        exit_bars = p.get("cohort_exit_bars", [])
+        if (lead < 0 or (lead and lead >= n_idx) or list(exit_bars) != sorted(set(exit_bars))
+                or any(type(bar) is not int or not lead <= bar < n_idx for bar in exit_bars)):
+            raise ValueError("Scheduled exits must be ordered scored bars of the approved clock")
+        for exit_bar in exit_bars:
             eod_flat_v[exit_bar] = True
 
         for code in codes:
