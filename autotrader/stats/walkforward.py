@@ -93,7 +93,9 @@ class StandardizedRidge:
 def _evaluate(model, x, r, rows, cost):
     positions = model.position(x[rows])
     previous = np.r_[0.0, positions[:-1]]
-    return positions * r[rows + 1] - cost * np.abs(positions - previous), positions
+    pnl = positions * r[rows + 1] - cost * np.abs(positions - previous)
+    pnl[-1] -= cost * abs(positions[-1])
+    return pnl, positions
 
 
 def nested_select(make_model, params: list, x, r, train_rows: np.ndarray, *, horizon: int, embargo: int,
@@ -122,12 +124,40 @@ def nested_select(make_model, params: list, x, r, train_rows: np.ndarray, *, hor
 
 
 def walk_forward(x, returns, splits: list[Split], make_model, *, params: list | None = None, horizon: int = 1,
-                 cost: float = 0.0, initial_capital: float = 1.0) -> dict:
+                 cost: float = 0.0, initial_capital: float = 1.0, clock=None) -> dict:
     """Refit per fold on purged training rows; evaluate causally on the later test window."""
     x = np.asarray(x, dtype=float)
     r = np.asarray(returns, dtype=float)
-    if x.shape[0] != len(r) or not np.isfinite(x).all() or not np.isfinite(r).all():
+    if x.ndim != 2 or r.ndim != 1 or x.shape[0] != len(r) or not np.isfinite(x).all() or not np.isfinite(r).all():
         raise StatisticalRefusal("unavailable", "Features and returns must be aligned and finite")
+    if type(horizon) is not int or horizon < 1 or not np.isfinite([cost, initial_capital]).all() \
+            or cost < 0 or initial_capital <= 0 or not splits:
+        raise StatisticalRefusal("unavailable", "Invalid evaluation configuration")
+    seen, prior_end = set(), 0
+    for split in splits:
+        lo, hi = split.train
+        start, end = split.test
+        if (any(type(v) is not int for v in (lo, hi, start, end, split.fold, split.embargo))
+                or not 0 <= lo < hi <= start < end < len(r)
+                or start < prior_end or split.fold in seen or split.embargo < 0
+                or len(split.train_rows(horizon)) < 2):
+            raise StatisticalRefusal("unavailable", "Invalid, overlapping or unpurgeable chronological split")
+        seen.add(split.fold)
+        prior_end = end
+    if clock is not None:
+        # Each return has an executable entry and a later end. Feature availability
+        # must precede the very next entry, and labels must be known by their end.
+        times = np.asarray(clock, dtype="datetime64[ns]")
+        if times.shape != (len(r), 3) or np.isnat(times).any():
+            raise StatisticalRefusal("unavailable", "Invalid feature/entry/return-end clock")
+        feature, entry, end = times.T
+        if (np.any(entry >= end) or np.any(entry[1:] < end[:-1])
+                or np.any(feature[:-1] >= entry[1:]) or np.any(feature[1:] < feature[:-1])):
+            raise StatisticalRefusal("unavailable", "Noncausal feature/entry/return-end clock")
+        for split in splits:
+            fit = split.train_rows(horizon)
+            if np.any(end[fit + horizon] > entry[split.test[0] - split.embargo]):
+                raise StatisticalRefusal("unavailable", "Label information crosses the embargo boundary")
     y = labels(r, horizon)
     folds, pnl = [], []
     for split in splits:
@@ -143,10 +173,14 @@ def walk_forward(x, returns, splits: list[Split], make_model, *, params: list | 
         folds.append({"fold": split.fold, "train": split.train, "test": split.test, "train_rows": len(train_rows),
                       "purged": split.purged, "embargo": split.embargo, "param": chosen, "inner_scores": scores,
                       "model_sha256": digest(model.state()) if hasattr(model, "state") else None,
+                      "path_sha256": digest([fold_pnl.tolist(), positions.tolist()]),
                       "mean_return": float(np.mean(fold_pnl)), "exposure": float(np.mean(np.abs(positions)))})
     equity = initial_capital * np.cumprod(1.0 + np.array(pnl))
     definitions = [{"fold": s.fold, "train": s.train, "test": s.test, "embargo": s.embargo} for s in splits]
-    return {"method": "walk_forward_refit", "refits": len(splits), "horizon": horizon, "folds": folds,
+    if not np.isfinite(equity).all() or np.any(equity <= 0):
+        raise StatisticalRefusal("assumption_violation", "Non-finite or insolvent stitched equity")
+    return {"clock_sha256": digest(times.astype("int64").tolist()) if clock is not None else None,
+            "method": "walk_forward_refit", "refits": len(splits), "horizon": horizon, "folds": folds,
             "returns": np.array(pnl), "equity": equity, "splits_sha256": digest(definitions),
             "evidence_class": "internal_development_folds_not_external_confirmation"}
 
@@ -159,7 +193,7 @@ def future_perturbation_check(run, x, returns, cut: int, *, seed: int = 0) -> bo
     x2[cut + 1:] = rng.normal(size=x2[cut + 1:].shape) * 10
     r2[cut + 1:] = rng.normal(size=r2[cut + 1:].shape)
     base, perturbed = run(np.asarray(x, dtype=float), np.asarray(returns, dtype=float)), run(x2, r2)
-    keys = ("model_sha256", "mean_return", "param")
+    keys = ("model_sha256", "path_sha256", "param")
     early = [f for f in base["folds"] if f["test"][1] <= cut]
     other = {f["fold"]: f for f in perturbed["folds"]}
     return bool(early) and all(all(f[k] == other[f["fold"]][k] for k in keys) for f in early)

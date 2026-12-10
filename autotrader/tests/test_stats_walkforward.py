@@ -89,3 +89,11 @@ def test_test_window_data_cannot_change_the_fitted_model():
     altered = W.walk_forward(x2, r, splits, lambda _: W.StandardizedRidge(1.0))
     assert altered["folds"][0]["model_sha256"] == base["folds"][0]["model_sha256"]
     assert base["splits_sha256"] == altered["splits_sha256"]
+
+
+def test_negative_index_cannot_supply_future_rows():
+    from autotrader.stats.walkforward import Split
+
+    with pytest.raises(ValueError, match="chronological split"):
+        walk_forward(np.arange(80.)[:, None], np.arange(80.) / 10_000,
+                     [Split(0, (-5, -2), (20, 30), 0, 0)], lambda _: StandardizedRidge())
