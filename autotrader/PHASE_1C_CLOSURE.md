@@ -46,7 +46,9 @@ annual Sharpe of about 2.3 under IID returns and about 3.2 under AR(0.3).
 | `20ecb0f` | I: evidence-bound statistical records and governance |
 | `363b848` | Protocol amendment 1C.2 (disclosed; only tightens) |
 | `4d6be42` | H: calibration status from the 1C.2 run |
-| this commit | Methodology, closure, limitations, traceability and handoff |
+| `55a26aa` | Methodology, closure, limitations, traceability and handoff |
+| `24a0e90` | Independent numerical references; per-method reference cards |
+| this commit | Closure corrections (test and mutation counts) |
 
 ## Protocol changes after observing results
 
@@ -161,7 +163,7 @@ as correlation rises, while Bonferroni and Holm become conservative.
 
 ## Verification
 
-- **Unit, reference and property tests:** 70 tests in
+- **Unit, reference and property tests:** 79 tests in
   `autotrader/tests/test_stats_*.py`. They include:
   - hand-computed references: NW LRV, the Mertens SE, PSR, E[max SR] for
     N = 100 (2.5314), Holm, BH and buy-and-hold drift;
@@ -171,8 +173,16 @@ as correlation rises, while Bonferroni and Holm become conservative.
   - future-perturbation and leakage probes, including detection of a
     deliberately leaky pipeline;
   - deterministic replay of every calibration runner.
-- **Safeguard mutations:** `harness/stats_mutations.py`. All 16 mutations
-  are killed, and the unmutated baseline passes. The targets cover:
+- **Independent numerical cross-checks** (`test_stats_references.py`):
+  - the Bartlett LRV against a brute-force quadratic form and the
+    analytic AR(1) limit;
+  - the Sharpe SE against the Monte Carlo dispersion of the estimator;
+  - E[max SR] against simulated maxima;
+  - PSR uniformity under its null;
+  - the stationary-bootstrap block law and the variance of the mean.
+- **Safeguard mutations:** `harness/stats_mutations.py`. All 17 mutations
+  are killed, and the unmutated baseline passes. S17 covers the 1C.2
+  budget term. The targets cover:
   - initial return, insolvency, HAC dependence, bootstrap recentring and
     the dependence prerequisite;
   - Holm monotonicity, the BH justification and history reset;
