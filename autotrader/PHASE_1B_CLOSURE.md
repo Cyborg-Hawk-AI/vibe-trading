@@ -13,7 +13,9 @@ review package, not in this repository.
 | `a8c042e` | C: diagnostic accounting and quarantine of invalid inference |
 | `3d515b2` | D: broker mutation refusal from unidentified MCP servers |
 | `4b66d05` | E: defense-in-depth freeze test exposed by safeguard mutation |
-| (final) | E: this record, the Phase 1C handoff and traceability update |
+| `d004ace` | E: this record, the Phase 1C handoff and traceability update |
+| `7c15646` | Final targeted checks: pre-acquisition dates, MCP fail-closed dispatch, managed-only default ranking and registry freeze |
+| (final) | Final targeted-check record and traceability update |
 
 ## A. Frozen identity and runtime integrity
 
@@ -196,3 +198,63 @@ consolidated closure assignment.
 - Dormant Futu dual-size semantics remain a Phase 9 review item.
 - A sufficiently privileged local operator can edit the research database.
   Independent checkpoint retention is still required.
+
+## Final targeted closure checks
+
+Final closure was assessed by the implementation agent, not by an
+independent model.
+
+1. **Protected-data acquisition.** Fixed in `7c15646`. Before this commit,
+   `require_unprotected_request` returned early when a date was omitted, so
+   the provider was called and only the returned rows were checked.
+   - An omitted start is now unbounded in the past, and an omitted end is
+     unbounded in the future.
+   - Any request whose span could reach protected dates is refused before the
+     provider call.
+   - Unverifiable dates are refused.
+   - A reversed range is checked over the span it names, and the loader's own
+     validation then rejects it.
+   - Row rejection after retrieval remains a second layer.
+   - Remaining limit: a provider that returns more history than was requested
+     (for example, one that downloads full history for a bounded request, or a
+     local file that spans the window) is caught only after retrieval.
+     Independent storage isolation is still required.
+2. **Broker isolation.** Fixed in `7c15646`. Mutation-name classification was
+   the only control for unidentified servers. Now, while the research lock
+   holds:
+   - an unidentified MCP server may dispatch only tools it declared with
+     `readOnlyHint=True` at discovery;
+   - undiscovered tools, unannotated tools, tools declared not read-only,
+     curated broker writes and mutation-named tools fail closed;
+   - identified brokers remain limited to curated reads.
+
+   The read-only declaration is asserted by the server. A deceptive server
+   that marks an unfamiliar mutation as read-only is not detected, so the
+   research lock and the absence of broker credentials remain the governing
+   controls. Generic MCP tools that do not declare themselves read-only are
+   unavailable during research.
+3. **Managed research integrity.** Fixed in `7c15646`.
+   - The default training ranking and the export select only cohort-bound
+     experiments and managed rows, even when no managed experiment exists.
+   - `Registry.freeze_candidate` (the `validate_candidate freeze` CLI)
+     requires a managed trial, as `candidate_identity.freeze_candidate`
+     already did.
+   - Validation requires a v2 frozen identity.
+   - Optimizer feedback reads only the experiment's own managed results.
+   - Legacy experiments stay readable by explicit id, flagged
+     `managed=False`.
+4. **Verification integrity.** Already satisfied; no change.
+   - `legacy_broker_simulation` and `synthetic_dates_in_protected_window` are
+     opt-in, limited to monkeypatch scope, and assert the production refusal
+     before relaxing anything.
+   - Native refusal tests never use them.
+   - `test_research_lock_has_no_override_and_fixture_seams_do_not_leak`
+     verifies that the lock has no override.
+   - `offline-run-fs.sh` and its 28-check canary hide the Windows mounts, the
+     real home and credentials, host processes and the network.
+
+Fixtures that exercised legacy uncohorted experiments through the default
+ranking now declare a synthetic managed cohort
+(`autotrader/tests/managed_fixture.py`) or pass an explicit experiment id.
+Synthetic read-only MCP fixture tools declare `readOnlyHint`. Twenty-four
+safeguard mutations, including the four new ones (F1–F4), were all killed.
