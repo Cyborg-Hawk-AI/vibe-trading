@@ -225,3 +225,31 @@ def test_startup_hooks_are_measured(tmp_path, monkeypatch):
     before = ci._startup_hooks()
     (tmp_path / "inject.pth").write_text("import os\n")
     assert ci._startup_hooks() != before
+
+
+def test_freeze_refuses_row_without_cohort_binding_even_when_other_checks_pass(training, monkeypatch):
+    """Defense in depth: recording already refuses uncohorted trials in managed experiments."""
+    from autotrader.registry import Registry
+
+    root, _ = training
+    monkeypatch.setattr("autotrader.bootstrap.STATE_ROOT", root / "state")
+    registry = Registry(root / "training.db")
+    try:
+        trial = registry.research_leaderboard("equities")[0]["trial_id"]
+        assert ci.freeze_candidate(registry, trial)["sha256"]  # genuine managed trial freezes
+        genuine = registry.research_trial_locked
+
+        def stripped(trial_id):
+            row = dict(genuine(trial_id))
+            row.pop("scored_cohort", None)
+            return row
+
+        monkeypatch.setattr(registry, "research_trial_locked", stripped)
+        with pytest.raises(ValueError, match="cohort-bound managed"):
+            ci.freeze_candidate(registry, trial)
+        monkeypatch.setattr(registry, "research_trial_locked",
+                            lambda trial_id: dict(genuine(trial_id), execution_evidence=None))
+        with pytest.raises(ValueError, match="cohort-bound managed"):
+            ci.freeze_candidate(registry, trial)
+    finally:
+        registry.close()
