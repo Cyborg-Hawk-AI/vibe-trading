@@ -51,7 +51,7 @@ def statistical_record(*, binding: dict, claim: str, result: dict, method: str, 
     reason = result.get("reason") or "No independently approved calibration and family evidence"
     record = {
         "version": RECORD_VERSION, "protocol_version": PROTOCOL["version"], "protocol_sha256": protocol_digest(),
-        "binding": {key: binding[key] for key in BINDING_KEYS},
+        "binding": {key: binding[key] for key in (*BINDING_KEYS, "benchmark_sha256") if key in binding},
         "research_family": history["family"]["name"] if history else None,
         "search_history_sha256": history["sha256"] if history else None,
         "claim": claim, "method": method, "method_config": method_config, "seeds": seeds,
@@ -120,6 +120,9 @@ def _diagnose_locked(registry, trial_id, claim, method, benchmark, delta_annual)
         raise StatisticalRefusal("unavailable", "Only managed training evidence may be diagnosed in Phase 1C")
     ref = result_row["execution_evidence"]
     series = ReturnSeries.from_evidence(read(registry.evidence_root, ref))
+    if benchmark is not None:
+        from autotrader.stats.benchmarks import aligned_benchmark_returns
+        benchmark = aligned_benchmark_returns(series, benchmark)
     family = (metadata.get("research_family") or {}).get("name")
     history = search_history(registry, family, _verified_snapshot=True) if family else None
     result = inference.evaluate_claim(claim, returns=series.returns, periods_per_year=series.periods_per_year,
@@ -129,7 +132,8 @@ def _diagnose_locked(registry, trial_id, claim, method, benchmark, delta_annual)
                "cohort_sha256": digest(metadata["scored_cohort"]),
                "dataset_sha256": digest(metadata.get("dataset") or metadata.get("data_snapshot")),
                "runtime_sha256": digest(metadata.get("execution_runtime") or metadata.get("runtime")),
-               "evidence_sha256": ref["sha256"]}
+               "evidence_sha256": ref["sha256"],
+               "benchmark_sha256": digest(benchmark.tolist()) if benchmark is not None else None}
     seeds = [result["seed"]] if "seed" in result else []
     return statistical_record(
         binding=binding, claim=claim, result=result, method=test_method,

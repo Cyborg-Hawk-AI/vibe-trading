@@ -147,7 +147,7 @@ def signal_randomization_test(run_strategy, signal, *, min_shift: int, replicati
         raise StatisticalRefusal("unavailable", "Non-finite rerun under the null")
     return {"method": "signal_circular_shift", "estimate": statistic, "statistic": statistic,
             "p_value": (1 + int(np.sum(null >= statistic))) / (replications + 1), "replications": replications,
-            "min_shift": min_shift, "seed": seed, "n": n}
+            "min_shift": min_shift, "seed": seed, "n": n, "evidence_class": "diagnostic_only"}
 
 
 def evaluate_claim(claim: str, *, returns, periods_per_year: float, benchmark=None, rf_annual: float | None = None,
