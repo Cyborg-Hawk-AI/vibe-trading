@@ -13,6 +13,7 @@ ladder (annotations -> curated map -> default-deny); UNKNOWN is treated as WRITE
 from __future__ import annotations
 
 import logging
+import re
 
 from src.config.schema import (
     LIVE_BROKER_SERVER_KEYS,
@@ -54,6 +55,27 @@ _BROKER_CURATED_MAPS = {
     "shoonya": SHOONYA_TOOL_CLASS,
     "trading212": TRADING212_TOOL_CLASS,
 }
+
+
+_MUTATING_VERB = re.compile(
+    r"(?:^|_)(place|submit|cancel|modify|amend|replace|close|flatten|liquidate|exit|buy|sell|"
+    r"short|cover|transfer|withdraw|exercise|convert|create|update|delete)(?:_|$)")
+_BROKER_OBJECT = re.compile(r"(?:^|_)(orders?|positions?|trades?|bracket|oco|gtt|basket|holdings?)(?:_|$)")
+_BARE_SIDE = re.compile(r"(?:^|_)(buy|sell|short|cover|liquidate|flatten)(?:_|$)")
+
+
+def is_broker_mutation_name(tool: str) -> bool:
+    """Name-based broker mutation detection, independent of server identification.
+
+    A curated WRITE or UNKNOWN op of any broker, or a name pairing a mutating verb
+    with an order/position object (or a bare side such as ``buy``), is treated as a
+    broker mutation even when the server key and URL do not identify a broker.
+    """
+    name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", str(tool)).lower().replace("-", "_").replace(".", "_")
+    for classes in _BROKER_CURATED_MAPS.values():
+        if tool in classes and classes[tool] != ToolClass.READ:
+            return True
+    return bool(_BARE_SIDE.search(name) or (_MUTATING_VERB.search(name) and _BROKER_OBJECT.search(name)))
 
 
 def is_curated_broker_read(broker: str, tool: str) -> bool:

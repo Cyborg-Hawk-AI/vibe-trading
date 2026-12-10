@@ -523,12 +523,16 @@ class MCPServerAdapter:
         Raises:
             Exception: Propagates non-transient or exhausted failures.
         """
-        from src.live.registry import is_curated_broker_read
+        from src.live.registry import is_broker_mutation_name, is_curated_broker_read
         from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
 
-        broker = live_broker_key_for_entry(self.server_name, self.server_config)
-        if broker_write_blocked() and broker is not None and not is_curated_broker_read(broker, remote_name):
-            raise PermissionError(BROKER_WRITES_DISABLED)
+        if broker_write_blocked():
+            broker = live_broker_key_for_entry(self.server_name, self.server_config)
+            # Identified brokers: curated reads only. Any server: refuse broker-mutation
+            # names, so an aliased stdio broker cannot bypass identification.
+            if ((broker is not None and not is_curated_broker_read(broker, remote_name))
+                    or is_broker_mutation_name(remote_name)):
+                raise PermissionError(BROKER_WRITES_DISABLED)
 
         async def _invoke() -> CallToolResult:
             async with self._client_factory() as client:
