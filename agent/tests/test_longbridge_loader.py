@@ -82,6 +82,7 @@ def test_is_available_contains_secret_bearing_sdk_exception(
     assert loader_mod.LongbridgeLoader().is_available() is False
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_fetch_rejects_missing_credentials_before_sdk_initialization(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
@@ -101,6 +102,7 @@ def test_fetch_rejects_missing_credentials_before_sdk_initialization(
         )
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_loader_partial_environment_with_complete_file_fails_before_sdk(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
@@ -143,6 +145,7 @@ def test_loader_partial_environment_with_complete_file_fails_before_sdk(
     assert exc_info.value.__context__ is None
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_loader_differing_complete_sources_fail_before_sdk(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
@@ -191,6 +194,7 @@ def _configured_loader() -> loader_mod.LongbridgeLoader:
     return loader
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_fetch_combines_all_windows_and_caches_complete_frame(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -253,6 +257,7 @@ def test_fetch_combines_all_windows_and_caches_complete_frame(
     pd.testing.assert_frame_equal(cached[0], result["AAPL"])
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_fetch_rejects_partial_history_when_a_window_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -304,6 +309,7 @@ def test_fetch_rejects_partial_history_when_a_window_fails(
     assert exc_info.value.__context__ is None
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_fetch_redacts_sdk_initialization_exception_and_drops_cause(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -336,6 +342,7 @@ def test_fetch_redacts_sdk_initialization_exception_and_drops_cause(
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_partial_credentials_never_call_require_longbridge(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
@@ -374,6 +381,7 @@ def test_partial_credentials_never_call_require_longbridge(
     assert call_count == 0
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_conflict_credentials_never_call_require_longbridge(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:

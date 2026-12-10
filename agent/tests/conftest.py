@@ -23,6 +23,23 @@ def _reset_env_config():
 
 
 @pytest.fixture
+def synthetic_dates_in_protected_window(monkeypatch):
+    """Run loader unit tests whose synthetic fixtures predate the protected-date boundary.
+
+    The production loader boundary is asserted to refuse protected dates first.
+    Only the registry wrapper's two checks are then relaxed for this test; the
+    fixtures contain generated bars, never provider data. Native boundary tests
+    never use this fixture.
+    """
+    from backtest import research_access
+
+    with pytest.raises(PermissionError):
+        research_access.require_unprotected_request("2026-01-01", "2026-01-02")
+    monkeypatch.setattr(research_access, "require_unprotected_request", lambda *_: None)
+    monkeypatch.setattr(research_access, "require_unprotected_frames", lambda data: data)
+
+
+@pytest.fixture
 def legacy_broker_simulation(request, monkeypatch, tmp_path):
     """Exercise dormant broker contracts with offline doubles only.
 

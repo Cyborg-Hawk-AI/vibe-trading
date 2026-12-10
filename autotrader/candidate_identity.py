@@ -279,6 +279,17 @@ def bind_evaluation_executable(identity: dict, cohort) -> tuple[str, dict]:
     return source, clock
 
 
+def is_managed_trial(result: dict, metadata: dict) -> bool:
+    """A managed trial ran on its experiment's predeclared scored cohort with retained evidence.
+
+    Legacy ``simulate_genome(cohort=None)`` outputs and historical uncohorted rows fail this test.
+    """
+    cohort = metadata.get("scored_cohort")
+    return (isinstance(cohort, dict) and isinstance(result.get("scored_cohort"), dict)
+            and result["scored_cohort"].get("sha256") == digest(cohort)
+            and bool(result.get("execution_evidence")))
+
+
 def freeze_candidate(registry, trial_id: int) -> dict:
     """Return a content-addressed approval request from an authenticated scored trial."""
     with registry.journal.read_snapshot():
@@ -294,6 +305,8 @@ def freeze_candidate(registry, trial_id: int) -> dict:
         row = registry.research_trial_locked(trial_id)
         if metadata.get("return_evidence_version") != EVIDENCE_VERSION or row["partition"] != "train":
             raise ValueError("Trial predates the frozen executable evidence policy")
+        if not is_managed_trial(row, metadata):
+            raise ValueError("Only cohort-bound managed training evidence can be frozen")
         cfg = PipelineConfig.from_overrides(metadata["config"])
         cohort = build_scored_cohort(row["interval"], metadata["requested_symbols"], cfg)
         if digest(metadata["scored_cohort"]) != cohort.sha256:

@@ -343,11 +343,14 @@ class Registry:
         self, sleeve: str, partition: str, limit: int, experiment_id: str | None,
     ) -> list[dict]:
         if partition == "train" and experiment_id is None:
+            # Managed (cohort-bound) experiments always take precedence over retained legacy
+            # experiments, so uncohorted outputs never displace a managed ranking.
             row = self._conn.execute(
                 """SELECT e.id FROM research_experiments e
                    WHERE e.sleeve = ? AND e.partition = 'train'
                      AND EXISTS (SELECT 1 FROM research_trials t WHERE t.experiment_id = e.id)
-                   ORDER BY e.created_at DESC, e.id DESC LIMIT 1""",
+                   ORDER BY json_type(e.metadata_json, '$.scored_cohort') = 'object' DESC,
+                            e.created_at DESC, e.id DESC LIMIT 1""",
                 (sleeve,),
             ).fetchone()
             if row is None:
@@ -364,7 +367,7 @@ class Registry:
                 # There is no defensible single leaderboard for that experiment.
                 return []
         cur = self._conn.execute(
-            """SELECT t.id, t.experiment_id, t.generation, t.result_json
+            """SELECT t.id, t.experiment_id, t.generation, t.result_json, e.metadata_json
                FROM research_trials t JOIN research_experiments e ON e.id = t.experiment_id
                WHERE e.sleeve = ? AND e.partition = ? AND t.ok = 1
                  AND (? IS NULL OR e.id = ?)
@@ -372,10 +375,14 @@ class Registry:
                LIMIT ?""",
             (sleeve, partition, experiment_id, experiment_id, limit),
         )
-        return [
-            dict(json.loads(result), trial_id=trial, experiment_id=experiment, generation=gen)
-            for trial, experiment, gen, result in cur
-        ]
+        from autotrader.candidate_identity import is_managed_trial
+
+        rows = []
+        for trial, experiment, gen, result, metadata in cur:
+            row = dict(json.loads(result), trial_id=trial, experiment_id=experiment, generation=gen)
+            row["managed"] = is_managed_trial(row, json.loads(metadata))
+            rows.append(row)
+        return rows
 
     def research_leaderboard(
         self, sleeve: str, limit: int = 10, *, experiment_id: str | None = None,
@@ -459,14 +466,18 @@ class Registry:
         return rows
 
     def gate_passers(self, sleeve: str) -> list[dict[str, Any]]:
-        return [r for r in self.leaderboard(sleeve, limit=1000) if r["gate_passed"]]
+        """Quarantined: historical gate flags came from overlapping-window pass-rate heuristics.
+
+        They cannot establish validation success, promotion or live eligibility.
+        """
+        return []
 
     def export_json(self, path: str | Path) -> None:
         """Share only Phase 1 training rankings and generation summaries."""
         fields = (
             "trial_id", "experiment_id", "generation", "gid", "sleeve", "interval",
             "partition", "genome", "fitness", "train_pass_rate", "train_mean_window_ret",
-            "train_sharpe", "scored_cohort",
+            "train_sharpe", "scored_cohort", "managed",
         )
         with self.journal.read_snapshot():
             self.journal.verify_projections_locked()

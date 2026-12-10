@@ -30,6 +30,41 @@ def require_unprotected_range(start: str | pd.Timestamp, end: str | pd.Timestamp
         raise PermissionError(PROTECTED_DATA_DISABLED)
 
 
+def require_unprotected_request(start_date, end_date) -> None:
+    """Refuse a provider request whose inclusive calendar dates touch protected data.
+
+    Applies to every registered loader regardless of any caller ``strict_dates`` flag.
+    Unbounded requests are checked after retrieval by ``require_unprotected_frames``.
+    """
+    if not start_date or not end_date:
+        return
+    first, last = pd.Timestamp(str(start_date)), pd.Timestamp(str(end_date))
+    if pd.isna(first) or pd.isna(last):
+        return
+    first, last = first.tz_localize(None) if first.tz else first, last.tz_localize(None) if last.tz else last
+    if last >= first and _overlaps_protected(first, last.normalize() + pd.Timedelta(days=1), inclusive_end=False):
+        raise PermissionError(PROTECTED_DATA_DISABLED)
+
+
+def require_unprotected_frames(data):
+    """Refuse retrieved observations inside the protected window before any caller can use them."""
+    if not isinstance(data, dict):
+        return data
+    start, end = pd.Timestamp(PROTECTED_START), pd.Timestamp(PROTECTED_END)
+    for frame in data.values():
+        if not isinstance(frame, pd.DataFrame) or frame.empty:
+            continue
+        try:
+            index = pd.DatetimeIndex(frame.index)
+        except (TypeError, ValueError) as exc:
+            raise PermissionError("Observation dates cannot be verified against protected data") from exc
+        if index.tz is not None:
+            index = index.tz_localize(None)
+        if ((index >= start) & (index < end)).any():
+            raise PermissionError(PROTECTED_DATA_DISABLED)
+    return data
+
+
 def read_unprotected_parquet(
     path: Path, *, session_timezone: str | None = None, expected_sha256: str | None = None, range_guard=None,
 ) -> pd.DataFrame:

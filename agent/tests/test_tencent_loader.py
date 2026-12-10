@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import pytest
+
 import pandas as pd
 
 from backtest.loaders import tencent_loader
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_intraday_request_does_not_return_daily_bars(monkeypatch) -> None:
     calls: list[str] = []
     daily = pd.DataFrame(
