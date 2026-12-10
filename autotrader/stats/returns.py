@@ -78,16 +78,19 @@ class ReturnSeries:
         lead = evidence["cohort"]["lead_bars"]
         grid = evidence["grid"][lead:]
         rows = evidence["observations"]
-        if len(grid) != len(rows):
+        if not grid or len(grid) != len(rows):
             raise StatisticalRefusal("unavailable", "Observations do not cover the scored grid")
         stamps = pd.DatetimeIndex(pd.to_datetime([row[2] for row in grid], utc=True))
         opens, trades = {}, []
         for event in evidence.get("events", []):
             if event["kind"] == "entry":
-                opens[event["symbol"]] = event
+                opens[event["symbol"]] = (event, 0.0)
+            elif event["kind"] == "financing" and event["symbol"] in opens:
+                entry, financing = opens[event["symbol"]]
+                opens[event["symbol"]] = (entry, financing + event["cost"])
             elif event["kind"] == "exit" and event["symbol"] in opens:
-                entry = opens.pop(event["symbol"])
-                trades.append(event["gross_pnl"] - entry.get("fee", 0.0) - event.get("fee", 0.0))
+                entry, financing = opens.pop(event["symbol"])
+                trades.append(event["gross_pnl"] - entry.get("fee", 0.0) - event.get("fee", 0.0) - financing)
         last = rows[-1] if rows else {}
         return cls(float(evidence["initial_equity"]), np.array([row["equity"] for row in rows], dtype=float),
                    stamps, fees=float(last.get("fees", 0.0)), financing=float(last.get("financing", 0.0)),
@@ -238,7 +241,7 @@ def summarize(series: ReturnSeries, benchmark: np.ndarray | None = None, rf_annu
         "max_drawdown": max_drawdown(series.initial_capital, series.equity),
         "fees": series.fees, "financing": series.financing,
         "trade_count": len(series.trade_net_pnl),
-        "trade_expectancy_before_financing_fraction_of_capital": (float(np.mean(series.trade_net_pnl)) / series.initial_capital
+        "trade_expectancy_fraction_of_capital": (float(np.mean(series.trade_net_pnl)) / series.initial_capital
                                                  if series.trade_net_pnl else None),
         "lag1_autocorrelation": autocorrelation(r, 1),
     }

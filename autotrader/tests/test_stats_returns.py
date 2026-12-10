@@ -11,7 +11,8 @@ from autotrader.stats import returns as R
 
 def _series(equity, capital=100.0, freq="D"):
     stamps = pd.date_range("2024-01-02", periods=len(equity), freq=freq, tz="UTC")
-    return R.ReturnSeries(capital, np.array(equity, dtype=float), stamps)
+    return R.ReturnSeries(capital, np.array(equity, dtype=float), stamps,
+                          opening_timestamp=stamps[0] - pd.Timedelta(days=1))
 
 
 def test_initial_scored_return_is_retained():
