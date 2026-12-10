@@ -67,13 +67,51 @@ def test_unidentified_broker_server_cannot_dispatch_mutations(config):
             asyncio.run(adapter._call_tool(tool, {}))
 
 
-def test_unidentified_server_keeps_unrelated_tools():
+class DiscoveryFixture(ReadFixture):
+    """Synthetic unidentified server: two declared read-only tools, the rest unannotated."""
+
+    async def list_tools(self):
+        from mcp import types
+
+        read_only = types.ToolAnnotations(readOnlyHint=True)
+        return [types.Tool(name=name, inputSchema={"type": "object"}, annotations=read_only)
+                for name in ("get_quote", "search_docs", "place_order")] + [
+            types.Tool(name=name, inputSchema={"type": "object"},
+                       annotations=types.ToolAnnotations(readOnlyHint=False) if name == "rebalance" else None)
+            for name in ("execute_instruction", "rebalance", "process", "apply_allocation")]
+
+
+def _discovered_adapter():
     ReadFixture.calls = []
     adapter = MCPServerAdapter("my_tools", MCPServerConfig(type="stdio", command="synthetic"),
-                               client_factory=ReadFixture)
-    for tool in ("get_quote", "read_file", "search_docs", "get_equity_orders"):
+                               client_factory=DiscoveryFixture)
+    adapter.discover_tools()
+    return adapter
+
+
+def test_unidentified_server_dispatches_only_declared_read_only_tools():
+    adapter = _discovered_adapter()
+    for tool in ("get_quote", "search_docs"):
         assert asyncio.run(adapter._call_tool(tool, {})) == "synthetic-read"
-    assert ReadFixture.calls == ["get_quote", "read_file", "search_docs", "get_equity_orders"]
+    assert ReadFixture.calls == ["get_quote", "search_docs"]
+
+
+@pytest.mark.parametrize("tool", ["execute_instruction", "rebalance", "process", "apply_allocation",
+                                  "never_discovered", "place_order"])
+def test_unfamiliar_or_unannotated_tools_fail_closed_on_unidentified_servers(tool):
+    """Unfamiliar mutation names are refused without relying on name classification."""
+    adapter = _discovered_adapter()
+    with pytest.raises(PermissionError, match="Phase 9"):
+        asyncio.run(adapter._call_tool(tool, {}))
+    assert ReadFixture.calls == []
+
+
+def test_undiscovered_adapter_refuses_everything_on_unidentified_servers():
+    adapter = MCPServerAdapter("my_tools", MCPServerConfig(type="stdio", command="synthetic"),
+                               client_factory=unexpected)
+    for tool in ("get_quote", "read_file", "search_docs"):
+        with pytest.raises(PermissionError, match="Phase 9"):
+            asyncio.run(adapter._call_tool(tool, {}))
 
 
 def test_mutation_name_detection_never_refuses_a_curated_read():

@@ -17,6 +17,7 @@ from autotrader.config import PipelineConfig
 from autotrader.journal import digest, verify_checkpoint
 from autotrader.registry import Registry
 from autotrader.simulator import SimulationResult
+from autotrader.tests.managed_fixture import bind, managed_metadata
 from autotrader.strategy_space import random_genome
 
 
@@ -200,10 +201,10 @@ def test_outcome_and_trial_are_atomic(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="fixture abort"):
         registry.record_attempt_result(attempt, result())
     assert registry.journal.events() == before
-    assert registry.research_leaderboard("equities") == []
+    assert registry.research_leaderboard("equities", experiment_id=experiment) == []
     monkeypatch.setattr(registry.journal, "outcome_locked", original)
     registry.record_attempt_result(attempt, result())
-    assert len(registry.research_leaderboard("equities")) == 1
+    assert len(registry.research_leaderboard("equities", experiment_id=experiment)) == 1
     registry.close()
 
 
@@ -266,7 +267,8 @@ def test_concurrent_writers_and_additive_migration(tmp_path):
     assert registry.leaderboard("equities")[0]["gid"] == "original"
     assert len(set(experiments)) == 12
     assert all(len(registry.research_leaderboard("equities", experiment_id=exp)) == 1 for exp in experiments)
-    assert len(registry.research_leaderboard("equities", limit=50)) == 1
+    # Uncohorted experiments are never selected as the default managed ranking.
+    assert registry.research_leaderboard("equities", limit=50) == []
     events_path, checkpoint_path = tmp_path / "events", tmp_path / "checkpoint"
     registry.journal.export(events_path, checkpoint_path)
     events = json.loads(events_path.read_text())
@@ -313,7 +315,7 @@ def test_failed_trial_remains_recorded_and_excluded_from_leaderboard(tmp_path):
     failure = SimulationResult({}, "failed", "equities", False, error="provider failed").to_dict()
     registry.record_attempt_result(attempt, failure)
     registry.journal.finish(experiment, "completed")
-    assert registry.research_leaderboard("equities") == []
+    assert registry.research_leaderboard("equities", experiment_id=experiment) == []
     state = registry.journal.accounting(experiment)
     assert state["failed"] == state["completed_evaluations"] == state["dispatch_requests"] == 1
     assert state["unresolved"] == state["successful"] == 0
@@ -326,7 +328,7 @@ def test_managed_experiment_rejects_legacy_result_insertion(tmp_path):
     experiment = registry.start_experiment("equities", "train", {})
     with pytest.raises(ValueError, match="dispatched attempt"):
         registry.record_trial(experiment, 0, result(), "seed")
-    assert registry.research_leaderboard("equities") == []
+    assert registry.research_leaderboard("equities", experiment_id=experiment) == []
     registry.close()
 
 
@@ -347,12 +349,12 @@ def test_consumer_and_export_reject_inconsistent_projections(tmp_path, change):
     db = tmp_path / "tamper.db"
     registry = Registry(db)
     metadata, dataset = evaluation_context()
-    exp = registry.start_experiment("equities", "train", metadata)
+    exp = registry.start_experiment("equities", "train", managed_metadata(**metadata))
     registry.record_experiment_inputs(exp, dataset)
     attempt, = intents(registry, exp, [({}, "elite", "parent", "1D")])
     registry.journal.dispatch(attempt)
     registry.journal.submitted(attempt)
-    registry.record_attempt_result(attempt, result())
+    registry.record_attempt_result(attempt, bind(result()))
     registry.record_research_generation(exp, 0, "fixture", {}, "")
     trial = registry.research_leaderboard("equities")[0]["trial_id"]
     candidate = registry.freeze_candidate(trial)

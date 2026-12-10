@@ -342,15 +342,17 @@ class Registry:
     def _partition_leaderboard(
         self, sleeve: str, partition: str, limit: int, experiment_id: str | None,
     ) -> list[dict]:
-        if partition == "train" and experiment_id is None:
-            # Managed (cohort-bound) experiments always take precedence over retained legacy
-            # experiments, so uncohorted outputs never displace a managed ranking.
+        managed_only = partition == "train" and experiment_id is None
+        if managed_only:
+            # The default ranking is managed-only: retained legacy (uncohorted) experiments
+            # are never selected, even when no managed experiment exists. They remain
+            # readable only by explicit experiment_id, flagged managed=False.
             row = self._conn.execute(
                 """SELECT e.id FROM research_experiments e
                    WHERE e.sleeve = ? AND e.partition = 'train'
+                     AND json_type(e.metadata_json, '$.scored_cohort') = 'object'
                      AND EXISTS (SELECT 1 FROM research_trials t WHERE t.experiment_id = e.id)
-                   ORDER BY json_type(e.metadata_json, '$.scored_cohort') = 'object' DESC,
-                            e.created_at DESC, e.id DESC LIMIT 1""",
+                   ORDER BY e.created_at DESC, e.id DESC LIMIT 1""",
                 (sleeve,),
             ).fetchone()
             if row is None:
@@ -381,7 +383,8 @@ class Registry:
         for trial, experiment, gen, result, metadata in cur:
             row = dict(json.loads(result), trial_id=trial, experiment_id=experiment, generation=gen)
             row["managed"] = is_managed_trial(row, json.loads(metadata))
-            rows.append(row)
+            if row["managed"] or not managed_only:
+                rows.append(row)
         return rows
 
     def research_leaderboard(
@@ -415,13 +418,17 @@ class Registry:
         with self.journal.transaction():
             self.journal.verify_projections_locked()
             trial = self._conn.execute(
-                """SELECT t.id FROM research_trials t
+                """SELECT t.id, t.result_json, e.metadata_json FROM research_trials t
                    JOIN research_experiments e ON e.id = t.experiment_id
                    WHERE t.id = ? AND t.ok = 1 AND e.partition = 'train'""",
                 (trial_id,),
             ).fetchone()
             if trial is None:
                 raise ValueError("Candidate must come from a successful training trial")
+            from autotrader.candidate_identity import is_managed_trial
+
+            if not is_managed_trial(json.loads(trial[1]), json.loads(trial[2])):
+                raise ValueError("Only cohort-bound managed training evidence can be frozen")
             self._conn.execute(
                 "INSERT OR IGNORE INTO frozen_candidates VALUES (?,?,?)",
                 (uuid.uuid4().hex, trial_id, time.time()),

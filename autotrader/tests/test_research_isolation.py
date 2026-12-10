@@ -7,6 +7,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from autotrader.tests.managed_fixture import bind, managed_metadata
+
 from autotrader import optimize_loop
 from autotrader.config import PipelineConfig
 from autotrader.data import load_snapshot, write_frames
@@ -210,13 +212,13 @@ def test_advanced_validation_fails_closed(monkeypatch, advanced):
 
 def test_frozen_candidate_stays_auditable_during_validation_lock(tmp_path):
     registry = Registry(tmp_path / "registry.db")
-    exp = registry.start_experiment("equities", "train", {})
+    exp = registry.start_experiment("equities", "train", managed_metadata())
     result = SimulationResult({}, "fixture", "equities", True)
     for generation, origin in enumerate(("seed", "elite")):
         attempt, = registry.journal.prepare_generation(exp, generation, [({}, origin, None, "1D")], 1)
         registry.journal.dispatch(attempt)
         registry.journal.submitted(attempt)
-        registry.record_attempt_result(attempt, result.to_dict())
+        registry.record_attempt_result(attempt, bind(result.to_dict()))
     board = registry.research_leaderboard("equities")
     assert len(board) == 2 and board[0]["trial_id"] != board[1]["trial_id"]
     candidate = registry.freeze_candidate(board[0]["trial_id"])

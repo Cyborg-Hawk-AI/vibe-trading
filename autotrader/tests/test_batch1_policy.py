@@ -6,6 +6,8 @@ import pandas as pd
 import pyarrow.parquet as pq
 import pytest
 
+from autotrader.tests.managed_fixture import bind, managed_metadata
+
 from autotrader import data, paper_trader, simulator, validate_candidate
 from autotrader.config import PipelineConfig
 from autotrader.registry import Registry
@@ -83,13 +85,13 @@ def test_shared_export_strips_legacy_validation_and_unshared_attributes(tmp_path
     registry.record_result(sample, 0)
     registry.record_generation("equities", 0, sample.gid, (1, 1, 1), {}, "legacy-memo")
 
-    train = registry.start_experiment("equities", "train", {})
+    train = registry.start_experiment("equities", "train", managed_metadata())
     record = simulator.SimulationResult({}, "training-evidence", "equities", True)
     record.run_dir = "/internal/path"
     attempt, = registry.journal.prepare_generation(train, 0, [({}, "seed", None, "1D")], 1)
     registry.journal.dispatch(attempt)
     registry.journal.submitted(attempt)
-    registry.record_attempt_result(attempt, record.to_dict())
+    registry.record_attempt_result(attempt, bind(record.to_dict()))
     registry.record_research_generation(train, 0, record.gid, {}, "training-memo")
     valid = "historical-validation"
     with registry._conn:

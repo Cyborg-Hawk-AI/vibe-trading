@@ -16,7 +16,7 @@ from fastmcp import FastMCP
 mcp = FastMCP("fake-mcp-server")
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True})
 def echo(message: str) -> str:
     """Echo a message back with a prefix.
 
@@ -29,7 +29,7 @@ def echo(message: str) -> str:
     return f"echo: {message}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True})
 def add(a: int, b: int) -> int:
     """Add two integers.
 

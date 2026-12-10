@@ -55,11 +55,30 @@ def test_registered_loader_refuses_protected_request_before_provider_call(synthe
     assert set(loader().fetch(["SYN.US"], "2026-07-01", "2026-08-01")) == {"SYN.US"}
 
 
-def test_registered_loader_refuses_protected_rows_from_unbounded_requests(synthetic_loader):
+@pytest.mark.parametrize("start, end", [("", ""), (None, None), ("2024-01-02", ""),
+                                        ("2024-01-02", None), (None, "2026-08-01"), ("2026-08-01", "2024-01-02")])
+def test_omitted_or_unbounded_dates_are_refused_before_any_provider_call(synthetic_loader, start, end):
     loader, calls = synthetic_loader
+    research_access.require_unprotected_request("", "2024-03-01")  # unbounded past ending before protection
     with pytest.raises(PermissionError, match="Protected"):
-        loader().fetch(["SYN.US"], "", "")  # provider default returns protected bars
-    assert calls == [("", "")]
+        loader().fetch(["SYN.US"], start, end)
+    assert calls == []
+
+
+def test_omitted_end_after_protected_window_is_permitted(synthetic_loader):
+    loader, calls = synthetic_loader
+    assert set(loader().fetch(["SYN.US"], "2026-07-01", None)) == {"SYN.US"}
+    with pytest.raises(PermissionError, match="cannot be verified"):
+        loader().fetch(["SYN.US"], "not-a-date", "2024-01-02")
+    assert calls == [("2026-07-01", None)]
+
+
+def test_registered_loader_refuses_protected_rows_as_a_second_layer(synthetic_loader, monkeypatch):
+    loader, calls = synthetic_loader
+    monkeypatch.setattr(loader, "payload_for", staticmethod(lambda start: _frame("2025-12-01")))
+    with pytest.raises(PermissionError, match="Protected"):
+        loader().fetch(["SYN.US"], "2024-01-02", "2024-03-01")  # provider over-returns protected rows
+    assert calls == [("2024-01-02", "2024-03-01")]
     tz_aware = {"SYN.US": _frame("2025-12-01").tz_localize("America/New_York")}
     with pytest.raises(PermissionError):
         research_access.require_unprotected_frames(tz_aware)
@@ -158,4 +177,18 @@ def test_historical_heuristic_gate_flags_confer_no_authority(tmp_path):
             "VALUES ('historical','equities',0,1,1,0.9,0)")
     assert registry.leaderboard("equities")[0]["gate_passed"] == 1  # retained, not deleted
     assert registry.gate_passers("equities") == []
+    registry.close()
+
+
+def test_legacy_evidence_is_excluded_even_when_no_managed_experiment_exists(tmp_path):
+    registry = Registry(tmp_path / "legacy-only.db")
+    legacy = _legacy_experiment(registry)
+    assert registry.research_leaderboard("equities") == []
+    target = tmp_path / "export.json"
+    registry.export_json(target)
+    assert json.loads(target.read_text())["training_leaderboards"]["equities"] == []
+    trial = registry.research_leaderboard("equities", experiment_id=legacy)[0]
+    assert trial["managed"] is False  # retained for audit only
+    with pytest.raises(ValueError, match="cohort-bound managed"):
+        registry.freeze_candidate(trial["trial_id"])
     registry.close()

@@ -212,7 +212,7 @@ def test_remote_tool_execute_does_not_retry_timeout_and_strips_run_dir() -> None
         "call_calls": 0,
         "call_records": [],
         "list_outcomes": [[
-            mcp_types.Tool(
+            mcp_types.Tool(annotations=mcp_types.ToolAnnotations(readOnlyHint=True),
                 name="quote",
                 description="Quote lookup",
                 inputSchema={
@@ -246,7 +246,7 @@ def test_remote_tool_execute_forwards_arguments_for_composed_schema() -> None:
         "call_calls": 0,
         "call_records": [],
         "list_outcomes": [[
-            mcp_types.Tool(
+            mcp_types.Tool(annotations=mcp_types.ToolAnnotations(readOnlyHint=True),
                 name="lookup",
                 description="Lookup by symbol or cusip",
                 inputSchema={
@@ -360,7 +360,7 @@ def test_remote_tool_execute_returns_normalized_error_payload_without_retry() ->
         "call_calls": 0,
         "call_records": [],
         "list_outcomes": [[
-            mcp_types.Tool(name="quote", description="Quote", inputSchema={"type": "object"})
+            mcp_types.Tool(annotations=mcp_types.ToolAnnotations(readOnlyHint=True), name="quote", description="Quote", inputSchema={"type": "object"})
         ]],
         "call_outcomes": [ToolError("validation failed")],
     }

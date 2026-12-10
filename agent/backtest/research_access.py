@@ -33,16 +33,28 @@ def require_unprotected_range(start: str | pd.Timestamp, end: str | pd.Timestamp
 def require_unprotected_request(start_date, end_date) -> None:
     """Refuse a provider request whose inclusive calendar dates touch protected data.
 
-    Applies to every registered loader regardless of any caller ``strict_dates`` flag.
-    Unbounded requests are checked after retrieval by ``require_unprotected_frames``.
+    Applies to every registered loader regardless of any caller ``strict_dates`` flag,
+    before the provider is called. An omitted start is unbounded in the past and an
+    omitted end is unbounded in the future, so a request that could reach protected
+    dates is refused before acquisition. Unverifiable bounds are refused.
     """
-    if not start_date or not end_date:
-        return
-    first, last = pd.Timestamp(str(start_date)), pd.Timestamp(str(end_date))
-    if pd.isna(first) or pd.isna(last):
-        return
-    first, last = first.tz_localize(None) if first.tz else first, last.tz_localize(None) if last.tz else last
-    if last >= first and _overlaps_protected(first, last.normalize() + pd.Timedelta(days=1), inclusive_end=False):
+    def bound(value, missing):
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return missing
+        try:
+            stamp = pd.Timestamp(str(value))
+        except (TypeError, ValueError) as exc:
+            raise PermissionError("Request dates cannot be verified against protected data") from exc
+        if pd.isna(stamp):
+            raise PermissionError("Request dates cannot be verified against protected data")
+        return stamp.tz_localize(None) if stamp.tz else stamp
+
+    first = bound(start_date, pd.Timestamp.min)
+    last = bound(end_date, pd.Timestamp.max)
+    # A reversed range is checked over the span it names; the loader's own validation
+    # still rejects it. Either way no protected date reaches the provider.
+    first, last = min(first, last), max(first, last)
+    if first < pd.Timestamp(PROTECTED_END) and last >= pd.Timestamp(PROTECTED_START):
         raise PermissionError(PROTECTED_DATA_DISABLED)
 
 
