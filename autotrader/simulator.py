@@ -569,15 +569,9 @@ def _score_equity(result, equity, cfg, skip_bars, return_capital, bars_per_year)
             float(np.mean([w.ret for w in train])) if train else 0.0
         )
         result.oos_mean_window_ret = float(np.mean([w.ret for w in oos])) if oos else 0.0
-        result.gate_passed = bool(
-            partition == "validation"
-            and oos
-            and len(oos) >= dt_gate.min_oos_sessions
-            and result.oos_pass_rate >= dt_gate.min_green_rate
-            and result.oos_mean_window_ret >= dt_gate.min_mean_daily_ret
-            and result.max_drawdown <= dt_gate.max_drawdown
-            and result.trades_per_session >= dt_gate.min_trades_per_session
-        )
+        # Quarantined: session pass rates are an uncalibrated heuristic. They are
+        # reported descriptively and never establish a validation or promotion pass.
+        result.gate_passed = False
     else:
         gate = cfg.gate
         # Express the 2-week gate window in bars for the active timeframe so
@@ -604,14 +598,10 @@ def _score_equity(result, equity, cfg, skip_bars, return_capital, bars_per_year)
         )
         result.oos_mean_window_ret = float(np.mean([w.ret for w in oos])) if oos else 0.0
 
-        # Operational gate: >= target return in >= min pass rate of HELD-OUT
-        # windows, plus the account-level drawdown cap over the whole run.
-        result.gate_passed = bool(
-            partition == "validation"
-            and oos
-            and result.oos_pass_rate >= gate.min_window_pass_rate
-            and result.max_drawdown <= gate.max_drawdown
-        )
+        # Quarantined: pass rates over overlapping windows are serially dependent
+        # and uncalibrated. They are reported descriptively and never establish a
+        # validation, promotion or live-eligibility pass.
+        result.gate_passed = False
 
         # Stretch metric (informational): same windows re-scored at 25%/80%.
         stretch_windows = slice_windows(
@@ -760,6 +750,9 @@ def _training_sharpe(
     return float(returns.mean() / std * math.sqrt(bars_per_year))
 
 
+#: Requested diagnostics. Under diagnostic schema version 2 "monte_carlo" and
+#: "bootstrap" are quarantined and never complete, so advanced validation through
+#: this path fails closed; calibrated replacements belong to Phase 1C.
 VALIDATION_METHODS = {
     "monte_carlo": {"n_simulations": 1000, "seed": 42},
     "bootstrap": {"n_bootstrap": 1000, "confidence": 0.95, "seed": 42},

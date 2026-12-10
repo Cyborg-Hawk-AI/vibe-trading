@@ -86,7 +86,8 @@ def test_main_writes_strict_json_for_non_finite_results(tmp_path: Path, monkeypa
     loaded = json.loads(raw)
     assert loaded == result
     assert set(loaded) == {"monte_carlo", "bootstrap", "walk_forward"}
-    for report in loaded.values():
-        assert report["status"] == "incomplete"
+    for method, report in loaded.items():
+        # Invalid inference methods are quarantined before their kernels run.
+        assert report["status"] == ("incomplete" if method == "walk_forward" else "quarantined")
         assert report["metrics"] is None
         assert report["error"]

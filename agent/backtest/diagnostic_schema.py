@@ -1,4 +1,4 @@
-"""Versioned research diagnostics. Computational checks confer no decision authority."""
+"""Versioned research diagnostics. No diagnostic confers significance, validation, promotion or live authority."""
 
 from __future__ import annotations
 
@@ -9,14 +9,28 @@ import math
 from numbers import Integral, Real
 import re
 
-VERSION = 1
+#: Version 2 corrects the accounting kernels and quarantines invalid inference.
+#: Version 1 records remain verifiable as historical artifacts with invalid status.
+VERSION = 2
+SUPPORTED_VERSIONS = {1, 2}
+QUARANTINE = {
+    "monte_carlo": ("Quarantined: trade-PnL permutation is not a valid null for strategy significance "
+                    "and per-trade returns have no fixed period to annualize"),
+    "bootstrap": ("Quarantined: IID resampling of dependent returns gives uncalibrated intervals"),
+}
+#: Status of retained version 1 records. None confers significance, validation or promotion.
+HISTORICAL_STATUS = {
+    "monte_carlo": "invalid_trade_permutation_null_and_annualization",
+    "bootstrap": "invalid_iid_bootstrap_of_dependent_returns",
+    "walk_forward": "superseded_defective_boundary_and_initial_capital_accounting",
+}
 METHOD_CONFIG = {
     "monte_carlo": {"n_simulations": 1000, "seed": 42},
     "bootstrap": {"n_bootstrap": 1000, "confidence": .95, "seed": 42},
     "walk_forward": {"n_windows": 5},
 }
 IDENTITY_KEYS = {"candidate_sha256", "attempt_id", "cohort_sha256", "evidence_sha256", "runtime_sha256"}
-STATUSES = {"completed", "failed", "incomplete", "unavailable", "inapplicable"}
+STATUSES = {"completed", "failed", "incomplete", "unavailable", "inapplicable", "quarantined"}
 MC_KEYS = {
     "actual_sharpe", "p_value_sharpe", "actual_max_dd", "p_value_max_dd", "simulated_sharpe_mean",
     "simulated_sharpe_std", "simulated_sharpe_p5", "simulated_sharpe_p95", "n_simulations", "n_trades",
@@ -29,6 +43,7 @@ WF_KEYS = {
     "return_mean", "return_std", "sharpe_mean", "sharpe_std",
 }
 WINDOW_KEYS = {"window", "start", "end", "return", "sharpe", "max_dd", "trades", "win_rate"}
+WF_KEYS_V2 = WF_KEYS | {"segmentation", "total_return", "compounded_return", "return_basis"}
 
 
 def canonical_digest(value) -> str:
@@ -151,13 +166,81 @@ def validate_metrics(method, metrics, config, sample_count):
         raise ValueError("Unsupported diagnostic method")
 
 
+def _validate_segments_v2(metrics, config, sample_count):
+    """Version 2 sequential segments: exact compounding reconciliation, no rounding of returns."""
+    _keys(metrics, WF_KEYS_V2)
+    n = config["n_windows"]
+    _count(sample_count, 3 * n)
+    if (metrics["segmentation"] != "fixed_replay_segments_no_retraining"
+            or metrics["return_basis"] not in {"initial_capital", "first_mark"}):
+        raise ValueError("Segments must describe one fixed replay")
+    windows = metrics["windows"]
+    if not isinstance(windows, list) or len(windows) != n or metrics["n_windows"] != n:
+        raise ValueError("Walk-forward window count mismatch")
+    last_end = None
+    for position, window in enumerate(windows, 1):
+        _keys(window, WINDOW_KEYS)
+        start, end = (date.fromisoformat(window[field]) for field in ("start", "end"))
+        if window["window"] != position or start > end or (last_end and start < last_end):
+            raise ValueError("Invalid walk-forward ordering")
+        last_end = end
+        _real(window["return"], -1.)
+        _real(window["sharpe"])
+        _real(window["max_dd"], -1., 0.)
+        _count(window["trades"])
+        if window["trades"]:
+            _discrete_probability(window["win_rate"], window["trades"])
+        else:
+            _real(window["win_rate"], 0., 0.)
+    returns = [window["return"] for window in windows]
+    compounded = math.prod(1 + value for value in returns) - 1
+    _real(metrics["total_return"], -1.)
+    _real(metrics["compounded_return"], -1.)
+    if not (math.isclose(metrics["compounded_return"], compounded, rel_tol=1e-9, abs_tol=1e-12)
+            and math.isclose(metrics["total_return"], compounded, rel_tol=1e-9, abs_tol=1e-12)):
+        raise ValueError("Segment returns do not reconcile to the replay return")
+    wins = sum(value > 0 for value in returns)
+    mean = sum(returns) / n
+    deviation = math.sqrt(sum((value - mean) ** 2 for value in returns) / n)
+    if (metrics["profitable_windows"] != wins or metrics["consistency_rate"] != round(wins / n, 4)
+            or not math.isclose(metrics["return_mean"], mean, rel_tol=1e-9, abs_tol=1e-12)
+            or not math.isclose(metrics["return_std"], deviation, rel_tol=1e-9, abs_tol=1e-12)):
+        raise ValueError("Walk-forward summary contradicts windows")
+    sharpes = [window["sharpe"] for window in windows]
+    sharpe_mean = sum(sharpes) / n
+    if not math.isclose(metrics["sharpe_mean"], sharpe_mean, abs_tol=1e-4):
+        raise ValueError("Walk-forward summary contradicts windows")
+
+
+def historical_status(record) -> str:
+    """Interpretation of a retained diagnostic record. Nothing here confers authority."""
+    if record.get("version") == 1:
+        return HISTORICAL_STATUS.get(record.get("method"), "unsupported")
+    if record.get("method") in QUARANTINE:
+        return "invalid_quarantined"
+    return "descriptive_only"
+
+
 def verify_record(record, method, *, identity=None, series_sha256=None, require_complete=True):
     fields = {"version", "method", "status", "identity", "series_sha256", "config", "sample_count",
               "annualization", "inference", "metrics", "error"}
     _keys(record, fields)
-    if (type(record["version"]) is not int or record["version"] != VERSION or record["method"] != method
-            or record["status"] not in STATUSES or record["inference"] != "diagnostic_only"):
+    version = record["version"]
+    if type(version) is not int or version not in SUPPORTED_VERSIONS or record["method"] != method:
         raise ValueError("Invalid diagnostic completion record")
+    if version == 1:
+        if record["status"] not in STATUSES - {"quarantined"} or record["inference"] != "diagnostic_only":
+            raise ValueError("Invalid diagnostic completion record")
+    else:
+        quarantined = method in QUARANTINE
+        if (record["status"] not in STATUSES or record["inference"] != (
+                "invalid_quarantined" if quarantined else "descriptive_only")
+                or (record["status"] == "quarantined") != quarantined):
+            raise ValueError("Invalid diagnostic completion record")
+        if quarantined:
+            if record["metrics"] is not None or record["error"] != QUARANTINE[method] or require_complete:
+                raise ValueError("Quarantined diagnostic cannot complete")
+            return
     if identity is not None:
         verify_identity(identity)
         if record["identity"] != identity:
@@ -176,6 +259,11 @@ def verify_record(record, method, *, identity=None, series_sha256=None, require_
     if effective != record["config"]:
         raise ValueError("Diagnostic configuration incomplete")
     _real(record["annualization"], 1.)
-    if method == "monte_carlo" and record["annualization"] != 252:
-        raise ValueError("Permutation kernel uses fixed annualization")
-    validate_metrics(method, record["metrics"], effective, record["sample_count"])
+    if version == 1:
+        if method == "monte_carlo" and record["annualization"] != 252:
+            raise ValueError("Permutation kernel uses fixed annualization")
+        validate_metrics(method, record["metrics"], effective, record["sample_count"])
+    elif method == "walk_forward":
+        _validate_segments_v2(record["metrics"], effective, record["sample_count"])
+    else:
+        raise ValueError("Unsupported diagnostic method")

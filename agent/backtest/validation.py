@@ -1,12 +1,21 @@
-"""Statistical validation for backtest results.
+"""Descriptive diagnostics for backtest results.
 
-Three independent tools:
-  - Monte Carlo permutation test: is the strategy significantly better than random?
-  - Bootstrap Sharpe CI: how stable is the risk-adjusted return?
-  - Walk-Forward analysis: is performance consistent across time windows?
+Statistical status (diagnostic schema version 2):
+  - Trade-PnL permutation ("monte_carlo"): QUARANTINED. Reordering one set of
+    trade PnLs is not a valid null for strategy significance, and per-trade
+    returns have no fixed period to annualize. It establishes nothing.
+  - IID bootstrap of returns ("bootstrap"): QUARANTINED. Resampling dependent
+    returns independently yields uncalibrated intervals.
+  - Sequential segments ("walk_forward"): descriptive only. The segments
+    partition ONE fixed replay; no model is retrained between segments, so
+    this is not walk-forward validation. Segment returns compound exactly to
+    the replay's total return from initial capital.
 
-Usage: called automatically by BaseEngine.run_backtest when config[\"validation\"]
-is present, or invoked directly on backtest outputs.
+No output of this module establishes statistical significance, validation
+success, promotion or live eligibility. Phase 1C owns calibrated inference.
+
+Usage: called by BaseEngine.run_backtest when config["validation"] is present,
+or invoked directly on backtest outputs.
 """
 
 from __future__ import annotations
@@ -22,7 +31,7 @@ import pandas as pd
 
 from backtest.models import TradeRecord
 from backtest.diagnostic_schema import (
-    METHOD_CONFIG, VERSION, canonical_digest, method_config, verify_identity, verify_record,
+    METHOD_CONFIG, QUARANTINE, VERSION, canonical_digest, method_config, verify_identity, verify_record,
 )
 
 
@@ -89,19 +98,37 @@ def monte_carlo_test(
         "simulated_sharpe_p95": round(float(np.percentile(sim_arr, 95)), 4),
         "n_simulations": n_simulations,
         "n_trades": len(trades),
+        "inference": QUARANTINE["monte_carlo"],
     }
 
 
 def _path_metrics(pnls: np.ndarray, initial_capital: float) -> Dict[str, float]:
-    """Compute Sharpe and max drawdown from a PnL sequence."""
-    equity = initial_capital + np.cumsum(pnls)
-    returns = np.diff(equity) / equity[:-1] if len(equity) > 1 else np.array([0.0])
+    """Per-trade return ratio and maximum drawdown of a PnL path from initial capital.
+
+    Initial capital is the first mark, so a first losing trade is a drawdown
+    (capital 100, PnL [-10, 0, 0] -> 10%). Every trade's return, including the
+    first, is measured against the equity before it. Trades have no fixed
+    period, so the ratio is NOT annualized.
+    """
+    equity = np.r_[initial_capital, initial_capital + np.cumsum(pnls)]
+    returns = np.diff(equity) / equity[:-1]
     std = returns.std()
-    sharpe = float(returns.mean() / (std + 1e-10) * np.sqrt(252))
+    sharpe = float(returns.mean() / (std + 1e-10))
     peak = np.maximum.accumulate(equity)
     dd = (equity - peak) / np.where(peak > 0, peak, 1.0)
     max_dd = float(dd.min())
     return {"sharpe": sharpe, "max_dd": max_dd}
+
+
+def conventional_returns(equity_curve: pd.Series, initial_capital: float | None = None) -> np.ndarray:
+    """Simple returns between consecutive marks, starting from initial capital when supplied.
+
+    Initial equity 100 followed by marks [90, 91, ...] yields a first return of -10%.
+    """
+    values = equity_curve.to_numpy(dtype=float)
+    if initial_capital is not None:
+        values = np.r_[float(initial_capital), values]
+    return values[1:] / values[:-1] - 1.0
 
 
 # ─── Bootstrap Sharpe CI ───
@@ -113,6 +140,7 @@ def bootstrap_sharpe_ci(
     confidence: float = 0.95,
     bars_per_year: int = 252,
     seed: int = 42,
+    initial_capital: float | None = None,
 ) -> Dict[str, Any]:
     """Resample daily returns to estimate Sharpe confidence interval.
 
@@ -139,7 +167,8 @@ def bootstrap_sharpe_ci(
     if isinstance(seed, bool) or not isinstance(seed, Integral) or seed < 0:
         return {"error": f"seed must be >= 0, got {seed}"}
 
-    returns = equity_curve.pct_change().dropna().values
+    returns = conventional_returns(equity_curve, initial_capital)
+    returns = returns[np.isfinite(returns)]
     if len(returns) < 5:
         return {"error": "need at least 5 return observations"}
 
@@ -165,6 +194,7 @@ def bootstrap_sharpe_ci(
         "prob_positive": round(prob_pos, 4),
         "confidence": confidence,
         "n_bootstrap": n_bootstrap,
+        "inference": QUARANTINE["bootstrap"],
     }
 
 
@@ -181,57 +211,60 @@ def walk_forward_analysis(
     trades: List[TradeRecord],
     n_windows: int = 5,
     bars_per_year: int = 252,
+    initial_capital: float | None = None,
 ) -> Dict[str, Any]:
-    """Split backtest into sequential windows, check consistency.
+    """Partition one fixed replay into sequential segments (no retraining).
 
-    Each window is evaluated independently (returns normalised to window start).
-
-    Args:
-        equity_curve: Equity time series.
-        trades: Completed trades.
-        n_windows: Number of non-overlapping windows.
-        bars_per_year: Annualisation factor.
+    Every conventional return belongs to exactly one segment, including the
+    return across each segment boundary and, when ``initial_capital`` is
+    supplied, the first return from initial capital. Each segment's return is
+    measured from the mark preceding it, so segment returns compound exactly
+    to the replay's total return.
 
     Returns:
-        Dict with per_window stats, consistency metrics.
+        Per-segment returns, drawdowns and descriptive consistency counts.
     """
     if isinstance(n_windows, bool) or not isinstance(n_windows, Integral) or n_windows < 1:
         return {"error": f"n_windows must be >= 1, got {n_windows}"}
     if len(equity_curve) < n_windows * 2:
         return {"error": f"need at least {n_windows * 2} bars for {n_windows} windows"}
 
-    indices = equity_curve.index
-    window_size = len(indices) // n_windows
+    dates = equity_curve.index
+    indices = dates
+    marks = equity_curve.to_numpy(dtype=float)
+    if initial_capital is not None:
+        bases = np.r_[float(initial_capital), marks[:-1]]
+        first_offset = 0
+    else:
+        bases = marks[:-1]
+        marks, indices = marks[1:], indices[1:]
+        first_offset = 1
+    returns = marks / bases - 1.0
+    size = len(returns) // n_windows
     windows = []
-
     for i in range(n_windows):
-        start_idx = i * window_size
-        end_idx = (i + 1) * window_size if i < n_windows - 1 else len(indices)
-        win_eq = equity_curve.iloc[start_idx:end_idx]
-        win_start = indices[start_idx]
-        win_end = indices[end_idx - 1]
-
-        # Per-window trades
-        win_trades = [t for t in trades if win_start <= t.entry_time <= win_end]
-
-        # Per-window metrics
-        ret = float(win_eq.iloc[-1] / win_eq.iloc[0] - 1) if win_eq.iloc[0] > 0 else 0.0
-        win_returns = win_eq.pct_change().dropna().values
+        lo = i * size
+        hi = (i + 1) * size if i < n_windows - 1 else len(returns)
+        base = float(bases[lo])
+        path = np.r_[base, marks[lo:hi]]
+        # A segment spans from the mark preceding its first return to its last mark,
+        # so adjacent segments share one boundary date and no return is dropped.
+        win_start, win_end = dates[max(lo + first_offset - 1, 0)], indices[hi - 1]
+        win_returns = returns[lo:hi]
+        ret = float(path[-1] / base - 1)
         sharpe = _sharpe(win_returns, bars_per_year) if len(win_returns) > 1 else 0.0
-
-        peak = win_eq.cummax()
-        dd = (win_eq - peak) / peak.replace(0, 1)
-        max_dd = float(dd.min())
-
+        peak = np.maximum.accumulate(path)
+        max_dd = float(((path - peak) / np.where(peak > 0, peak, 1.0)).min())
+        win_trades = [t for t in trades
+                      if (win_start <= t.entry_time if i == 0 else win_start < t.entry_time) and t.entry_time <= win_end]
         win_pnls = [t.pnl for t in win_trades]
         win_rate = len([p for p in win_pnls if p > 0]) / len(win_pnls) if win_pnls else 0.0
-
         windows.append(
             {
                 "window": i + 1,
                 "start": str(win_start.date()) if hasattr(win_start, "date") else str(win_start),
                 "end": str(win_end.date()) if hasattr(win_end, "date") else str(win_end),
-                "return": round(ret, 6),
+                "return": ret,
                 "sharpe": round(sharpe, 4),
                 "max_dd": round(max_dd, 6),
                 "trades": len(win_trades),
@@ -239,20 +272,24 @@ def walk_forward_analysis(
             }
         )
 
-    # Consistency metrics
     returns_list = [w["return"] for w in windows]
     sharpes_list = [w["sharpe"] for w in windows]
     profitable_windows = sum(1 for r in returns_list if r > 0)
-
+    total = float(marks[-1] / bases[0] - 1)
+    compounded = float(np.prod([1 + r for r in returns_list]) - 1)
     return {
+        "segmentation": "fixed_replay_segments_no_retraining",
         "n_windows": n_windows,
         "windows": windows,
         "profitable_windows": profitable_windows,
         "consistency_rate": round(profitable_windows / n_windows, 4),
-        "return_mean": round(float(np.mean(returns_list)), 6),
-        "return_std": round(float(np.std(returns_list)), 6),
+        "return_mean": float(np.mean(returns_list)),
+        "return_std": float(np.std(returns_list)),
         "sharpe_mean": round(float(np.mean(sharpes_list)), 4),
         "sharpe_std": round(float(np.std(sharpes_list)), 4),
+        "total_return": total,
+        "compounded_return": compounded,
+        "return_basis": "initial_capital" if first_offset == 0 else "first_mark",
     }
 
 
@@ -284,16 +321,17 @@ def _diagnostic_input_error(method, equity, trades, initial, options):
         return None
     if (equity <= 0).any():
         return "Conventional return denominator becomes nonpositive"
-    chunks = [equity]
+    returns = conventional_returns(equity, initial)
+    chunks = [returns]
     if method == "walk_forward":
         n = options["n_windows"]
         if len(equity) < 3 * n:
             return "Need at least three observed equity marks per window"
-        size = len(equity) // n
-        chunks = [equity.iloc[i * size:(i + 1) * size if i + 1 < n else len(equity)] for i in range(n)]
-    elif len(equity) < 6:
+        size = len(returns) // n
+        chunks = [returns[i * size:(i + 1) * size if i + 1 < n else len(returns)] for i in range(n)]
+    elif len(returns) < 5:
         return "Need at least five observed returns"
-    if any(np.std(chunk.pct_change(fill_method=None).iloc[1:].to_numpy()) <= 1e-12 for chunk in chunks):
+    if any(np.std(chunk) <= 1e-12 for chunk in chunks):
         return "Sharpe unavailable for constant returns"
     return None
 
@@ -315,7 +353,7 @@ def run_validation(config, equity_curve, trades, initial_capital, bars_per_year=
         record = {
             "version": VERSION, "method": method, "status": "failed", "identity": identity,
             "series_sha256": sample_id, "config": None, "sample_count": None,
-            "annualization": None, "inference": "diagnostic_only", "metrics": None, "error": None,
+            "annualization": None, "inference": "descriptive_only", "metrics": None, "error": None,
         }
         results[method] = record
         if method not in METHOD_CONFIG:
@@ -323,23 +361,23 @@ def run_validation(config, equity_curve, trades, initial_capital, bars_per_year=
             continue
         try:
             options = method_config(method, overrides)
-            annualization = 252 if method == "monte_carlo" else bars_per_year
+            if method in QUARANTINE:
+                # Statistically invalid methods are recorded, never computed or relied upon.
+                record.update(config=options, status="quarantined", inference="invalid_quarantined",
+                              error=QUARANTINE[method])
+                continue
+            annualization = bars_per_year
             if isinstance(annualization, bool) or not isinstance(annualization, Real) or not math.isfinite(annualization) or annualization < 1:
                 raise ValueError("Invalid annualization")
-            count = len(trades) if method == "monte_carlo" else max(0, len(equity_curve) - (method == "bootstrap"))
-            record.update(config=options, sample_count=count, annualization=annualization)
+            record.update(config=options, sample_count=len(equity_curve), annualization=annualization)
             if sample_id is None:
                 raise ValueError("Invalid or nonfinite diagnostic observations")
             unavailable = _diagnostic_input_error(method, equity_curve, trades, initial_capital, options)
             if unavailable:
                 record.update(status="unavailable", error=unavailable)
                 continue
-            if method == "monte_carlo":
-                metrics = monte_carlo_test(trades, initial_capital, **options)
-            elif method == "bootstrap":
-                metrics = bootstrap_sharpe_ci(equity_curve, bars_per_year=annualization, **options)
-            else:
-                metrics = walk_forward_analysis(equity_curve, trades, bars_per_year=annualization, **options)
+            metrics = walk_forward_analysis(equity_curve, trades, bars_per_year=annualization,
+                                            initial_capital=initial_capital, **options)
         except Exception as exc:
             record["error"] = type(exc).__name__ + ": diagnostic computation or input failed"
             continue
