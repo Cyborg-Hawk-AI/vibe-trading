@@ -97,3 +97,22 @@ def test_negative_index_cannot_supply_future_rows():
     with pytest.raises(ValueError, match="chronological split"):
         W.walk_forward(np.arange(80.)[:, None], np.arange(80.) / 10_000,
                      [Split(0, (-5, -2), (20, 30), 0, 0)], lambda _: W.StandardizedRidge())
+
+
+def test_raw_prefix_pipeline_is_invariant_with_costs_and_clock():
+    _, r = world(.01, 8, n=180)
+    day = np.arange(180).astype("timedelta64[D]") + np.datetime64("2024-01-01")
+    clock = np.column_stack((day + np.timedelta64(20, "h"), day + np.timedelta64(8, "h"),
+                             day + np.timedelta64(16, "h")))
+    splits = W.chronological_splits(180, min_train=60, test_size=30, horizon=2, embargo=2)
+
+    def run(raw):
+        features = np.column_stack((raw, np.r_[0., raw[:-1]]))
+        return W.walk_forward(features, raw, splits, W.StandardizedRidge, params=[.1, 2.],
+                              horizon=2, cost=.001, clock=clock)
+
+    altered = r.copy()
+    altered[91:] = .025
+    base, changed = run(r), run(altered)
+    assert base["folds"][0] == changed["folds"][0]
+    np.testing.assert_array_equal(base["equity"][:30], changed["equity"][:30])

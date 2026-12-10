@@ -191,7 +191,7 @@ def future_perturbation_check(run, x, returns, cut: int, *, seed: int = 0) -> bo
     rng = np.random.default_rng(seed)
     x2, r2 = np.array(x, dtype=float), np.array(returns, dtype=float)
     x2[cut + 1:] = rng.normal(size=x2[cut + 1:].shape) * 10
-    r2[cut + 1:] = rng.normal(size=r2[cut + 1:].shape)
+    r2[cut + 1:] = rng.normal(scale=.03, size=r2[cut + 1:].shape)
     base, perturbed = run(np.asarray(x, dtype=float), np.asarray(returns, dtype=float)), run(x2, r2)
     keys = ("model_sha256", "path_sha256", "param")
     early = [f for f in base["folds"] if f["test"][1] <= cut]
