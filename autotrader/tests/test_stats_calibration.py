@@ -59,12 +59,13 @@ def test_judge_applies_predeclared_bounds():
 
 
 def test_authority_requires_every_required_cell_at_that_size():
-    rows = [{"kind": "size_power", "method": "hac_mean_t", "n": n, "role": "required", "case": case,
-             "verdict": "pass"} for n in (252, 504, 1000) for case in C.CAL["required_cases_dgp"]]
-    rows.append({"kind": "size_power", "method": "hac_mean_t", "n": 252, "role": "power", "case": "ar1_-0.3",
-                 "verdict": "fail"})
-    rows.append({"kind": "size_power", "method": "hac_mean_t", "n": 504, "role": "stress", "case": "regime_switch",
-                 "verdict": "fail"})
+    rows = [dict(spec, kind=kind, verdict="pass") for kind, spec in C.plan()
+            if kind == "size_power" and spec["method"] == "hac_mean_t"]
+    victim = next(row for row in rows if row["n"] == 252 and row["role"] == "power")
+    rows.remove(victim)
+    assert 252 not in C.authority_status(rows)["passing_sample_sizes"]["hac_mean_t"]
+    rows.append(dict(next(row for row in rows if row["n"] == 252 and row["role"] == "power")))
+    assert 252 not in C.authority_status(rows)["passing_sample_sizes"]["hac_mean_t"]
     status = C.authority_status(rows)
     assert status["passing_sample_sizes"]["hac_mean_t"] == [504, 1000]
     assert status["passing_sample_sizes"]["hac_sharpe"] == []

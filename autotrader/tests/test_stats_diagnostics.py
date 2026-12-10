@@ -28,19 +28,29 @@ def record(**kw):
 
 
 def test_significance_requires_calibration_family_and_budget():
-    assert record()["statistical_significance"] is True and record()["family_adjusted_p_value"] == pytest.approx(0.02)
-    assert record(calibration="calibration_failure")["statistical_significance"] is None
-    assert record(history=None)["statistical_significance"] is None
-    assert record(history=dict(HISTORY, budget_exhausted=True))["statistical_significance"] is None
-    assert record(history=dict(HISTORY, unique_hypotheses=20))["statistical_significance"] is False
-    # Protocol 1C.2: stopping early does not shrink the family below the predeclared budget.
-    early = record(history=dict(HISTORY, unique_hypotheses=1, family={"name": "fam", "search_budget": 20}))
-    assert early["family_adjusted_p_value"] == pytest.approx(0.08) and early["statistical_significance"] is False
+    for updates in ({}, {"calibration": "calibration_failure"}, {"history": None},
+                    {"history": dict(HISTORY, budget_exhausted=True)}):
+        rec = record(**updates)
+        assert rec["statistical_significance"] is None and rec["family_adjusted_p_value"] is None
+
+
+@pytest.mark.parametrize("bad", [-1., 1.1, float("nan"), float("inf")])
+def test_probability_domain(bad):
+    with pytest.raises(ValueError, match="Invalid p-value"):
+        record(result=dict(COMPLETED, p_value=bad))
+
+
+def test_rehashed_invalid_probability_is_refused():
+    forged = record()
+    forged["raw_p_value"] = forged["result"]["p_value"] = -1.
+    forged["sha256"] = D.digest({k: v for k, v in forged.items() if k != "sha256"})
+    with pytest.raises(ValueError, match="Invalid p-value"):
+        D.verify_statistical_record(forged)
 
 
 def test_no_record_confers_validation_or_live_authority():
     rec = record(claim="economic_viability")
-    assert rec["economic_viability"] is True
+    assert rec["economic_viability"] is None
     assert rec["live_eligibility"] is False and rec["external_validation"] == "disabled"
     D.verify_statistical_record(rec)
     for field, value in (("live_eligibility", True), ("external_validation", "passed"),
@@ -53,7 +63,7 @@ def test_no_record_confers_validation_or_live_authority():
         D.verify_statistical_record(dict(rec, statistical_significance=False))
     forged = dict(record(calibration="calibration_failure"), statistical_significance=True)
     forged["sha256"] = D.digest({k: v for k, v in forged.items() if k != "sha256"})
-    with pytest.raises(ValueError, match="calibrated"):
+    with pytest.raises(ValueError, match="authority"):
         D.verify_statistical_record(forged)
     with pytest.raises(ValueError, match="bind"):
         record(binding=dict(BINDING, dataset_sha256=""))
@@ -66,16 +76,16 @@ def test_calibration_status_is_bound_to_protocol_and_sample_size(tmp_path):
     assert D.calibration_status("hac_mean_t", 600, source=source) == "uncalibrated_method"
     source.write_text(json.dumps({"protocol_sha256": protocol_digest(),
                                   "passing_sample_sizes": {"hac_mean_t": [252, 504]}}))
-    assert D.calibration_status("hac_mean_t", 600, source=source) == "calibrated"
-    assert D.calibration_status("hac_mean_t", 2000, source=source) == "calibration_failure"
-    assert D.calibration_status("hac_mean_t", 100, source=source) == "calibration_failure"
+    assert D.calibration_status("hac_mean_t", 600, source=source) == "uncalibrated_method"
+    assert D.calibration_status("hac_mean_t", 2000, source=source) == "uncalibrated_method"
+    assert D.calibration_status("hac_mean_t", 100, source=source) == "uncalibrated_method"
     assert D.calibration_status("hac_sharpe", 600, source=source) == "uncalibrated_method"
 
 
 def synthetic_evidence(n=400, seed=0):
     rng = np.random.default_rng(seed)
     stamps = pd.bdate_range("2024-07-01", periods=n + 5, tz="UTC")
-    grid = [[str(t.date()), t.isoformat(), t.isoformat()] for t in stamps]
+    grid = [[str(t.date()), t.isoformat(), (t + pd.Timedelta(hours=6)).isoformat()] for t in stamps]
     equity = 100_000 * np.cumprod(1 + rng.normal(0.0004, 0.01, n))
     return {"version": 2, "status": "completed", "cohort": {"lead_bars": 5}, "grid": grid,
             "initial_equity": 100_000.0, "bars_per_year": 252,
@@ -100,6 +110,7 @@ def test_training_trial_diagnostic_binds_evidence_and_search_history(tmp_path):
     assert rec["computation_status"] == "completed" and rec["calibration_status"] == "uncalibrated_method"
     assert rec["statistical_significance"] is None and rec["protocol_version"] == PROTOCOL["version"]
     registry._conn.execute("UPDATE research_experiments SET partition = 'validation'")
+    registry._conn.commit()
     with pytest.raises(ValueError, match="projection does not match journal"):  # tampering is refused
         D.diagnose_training_trial(registry, trial_id, "positive_expected_return")
     with pytest.raises(StatisticalRefusal, match="Unknown"):

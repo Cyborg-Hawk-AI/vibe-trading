@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from numbers import Real
 from pathlib import Path
 
 from autotrader.journal import digest
@@ -24,7 +25,7 @@ RECORD_VERSION = 2
 CALIBRATION_FILE = Path(__file__).with_name("calibration_status.json")
 STATUSES = set(PROTOCOL["governance"]["statuses"])
 BINDING_KEYS = ("candidate_sha256", "cohort_sha256", "dataset_sha256", "runtime_sha256", "evidence_sha256")
-METHOD_FOR = {"hac": "hac_mean_t", "bootstrap": "stationary_bootstrap_mean", "sharpe": "hac_sharpe"}
+METHOD_FOR = {"hac": "hac_mean_t", "bootstrap": "stationary_bootstrap_mean"}
 
 
 def calibration_status(method: str, n: int, *, source: Path = CALIBRATION_FILE) -> str:
@@ -37,6 +38,18 @@ def _check_probability(value):
         raise ValueError("Invalid p-value")
 
 
+def _check_result(computation, result):
+    if computation == "completed" or result.get("p_value") is not None:
+        _check_probability(result.get("p_value"))
+    if computation == "completed":
+        n, estimate, interval = result.get("n"), result.get("estimate"), result.get("ci")
+        if (type(n) is not int or n < 2 or not isinstance(estimate, Real) or not math.isfinite(estimate)
+                or not isinstance(interval, (tuple, list)) or len(interval) != 2
+                or any(not isinstance(value, Real) or not math.isfinite(value) for value in interval)
+                or interval[0] > interval[1]):
+            raise ValueError("Invalid statistical result")
+
+
 def statistical_record(*, binding: dict, claim: str, result: dict, method: str, method_config: dict,
                        history: dict | None, seeds: list[int], calibration: str) -> dict:
     missing = [key for key in BINDING_KEYS if not re.fullmatch(r"[0-9a-f]{64}", str(binding.get(key)))]
@@ -45,8 +58,9 @@ def statistical_record(*, binding: dict, claim: str, result: dict, method: str, 
     computation = result.get("status", "unavailable")
     if computation not in STATUSES:
         raise ValueError("Unknown computation status")
-    if computation == "completed" or result.get("p_value") is not None:
-        _check_probability(result.get("p_value"))
+    if method not in {*METHOD_FOR.values(), "hac_sharpe"} or claim not in set(inference.CLAIMS) - {"predictive_signal"}:
+        raise ValueError("Unsupported diagnostic method or claim")
+    _check_result(computation, result)
     calibration = calibration if calibration == "calibration_failure" else "uncalibrated_method"
     reason = result.get("reason") or "No independently approved calibration and family evidence"
     record = {
@@ -82,8 +96,7 @@ def verify_statistical_record(record: dict) -> None:
         raise ValueError("Statistical diagnostics cannot confer validation or live authority")
     if record.get("protocol_sha256") != protocol_digest():
         raise ValueError("Protocol digest mismatch")
-    if record.get("computation_status") == "completed" or record.get("raw_p_value") is not None:
-        _check_probability(record.get("raw_p_value"))
+    _check_result(record["computation_status"], record["result"])
     if record["result"].get("p_value") != record.get("raw_p_value"):
         raise ValueError("Raw p-value disagrees with result")
     if (record.get("calibration_status") not in {"uncalibrated_method", "calibration_failure"}
