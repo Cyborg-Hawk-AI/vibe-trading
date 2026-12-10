@@ -17,7 +17,7 @@ from autotrader.tests.managed_fixture import bind, managed_metadata
 
 BINDING = {key: "f" * 64 for key in D.BINDING_KEYS}
 COMPLETED = {"status": "completed", "p_value": 0.004, "estimate": 0.001, "n": 600, "ci": [0.0, 0.002]}
-HISTORY = {"family": {"name": "fam"}, "sha256": "h" * 64, "unique_hypotheses": 3, "budget_exhausted": False}
+HISTORY = {"family": {"name": "fam", "search_budget": 5}, "sha256": "h" * 64, "unique_hypotheses": 3, "budget_exhausted": False}
 
 
 def record(**kw):
@@ -28,11 +28,14 @@ def record(**kw):
 
 
 def test_significance_requires_calibration_family_and_budget():
-    assert record()["statistical_significance"] is True and record()["family_adjusted_p_value"] == pytest.approx(0.012)
+    assert record()["statistical_significance"] is True and record()["family_adjusted_p_value"] == pytest.approx(0.02)
     assert record(calibration="calibration_failure")["statistical_significance"] is None
     assert record(history=None)["statistical_significance"] is None
     assert record(history=dict(HISTORY, budget_exhausted=True))["statistical_significance"] is None
     assert record(history=dict(HISTORY, unique_hypotheses=20))["statistical_significance"] is False
+    # Protocol 1C.2: stopping early does not shrink the family below the predeclared budget.
+    early = record(history=dict(HISTORY, unique_hypotheses=1, family={"name": "fam", "search_budget": 20}))
+    assert early["family_adjusted_p_value"] == pytest.approx(0.08) and early["statistical_significance"] is False
 
 
 def test_no_record_confers_validation_or_live_authority():

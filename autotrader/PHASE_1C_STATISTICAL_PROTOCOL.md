@@ -1,4 +1,4 @@
-# Phase 1C statistical protocol (version 1C.1)
+# Phase 1C statistical protocol (version 1C.2; amends 1C.1)
 
 This protocol was committed before any Phase 1C statistical implementation.
 The machine-readable copy is `autotrader/stats/protocol.py` (`PROTOCOL`). Every
@@ -127,3 +127,30 @@ validation and live eligibility stay disabled. Inferential claims require a
 predeclared research family, a search budget, a selection protocol and
 independent confirmation. Search history is never reset when a new
 optimization run begins.
+
+## Amendment 1C.2 (disclosed after the 1C.1 preliminary calibration)
+
+The 1C.1 preliminary calibration run (223 cells, protocol digest
+`4c48732b…`, retained in the review package as `calibration-1C.1-preliminary/`)
+showed that the governance family adjustment, Bonferroni over the
+*cumulative count of hypotheses tried so far*, is invalid under adaptive
+stopping. A sequential pure-noise search that stops at its first
+`p <= 0.05` and then applies that adjustment had a false-discovery rate
+of **0.157** (bound 0.064, R = 2000). With an unbounded search the
+probability is roughly α·H_k (about 0.18 for k = 20), because the
+multiplier is only as large as the search happened to be when it
+stopped.
+
+Change: the governance adjustment uses
+`max(predeclared search budget, cumulative unique hypotheses)`, and the
+adaptive calibration cell is judged on that procedure. The withdrawn
+procedure is still measured and reported in every run.
+
+This amendment **only tightens inference**. No tolerance, replication
+count, DGP, case list, seed or sample size changed. Every other 1C.1
+failure (the HAC and stationary-bootstrap mean tests and the HAC Sharpe
+test under AR(+0.3), and the HAC Sharpe test under Student-t5 at
+n = 252) stays a calibration failure and is reported unchanged. Those
+methods keep no inferential authority in the failed domains. No
+bandwidth, block length or reference distribution was retuned in
+response.

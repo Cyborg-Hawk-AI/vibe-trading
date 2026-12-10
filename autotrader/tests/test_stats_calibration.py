@@ -69,4 +69,13 @@ def test_authority_requires_every_required_cell_at_that_size():
     assert status["passing_sample_sizes"]["hac_mean_t"] == [504, 1000]
     assert status["passing_sample_sizes"]["hac_sharpe"] == []
     assert status["procedures"]["pbo"] == "calibration_failure"
-    assert PROTOCOL["version"] == status["protocol_version"]
+    assert PROTOCOL["version"] == status["protocol_version"] == "1C.2"
+
+
+def test_adaptive_search_is_judged_on_the_predeclared_budget(small):
+    row = C._execute(("adaptive", {"n": 120, "budget": 5, "role": "required"}))
+    assert row["false_discovery_budget_bonferroni"] <= row["false_discovery_cumulative_bonferroni"] \
+        <= row["false_discovery_naive"]
+    judged = dict(row, false_discovery_budget_bonferroni=0.0, false_discovery_cumulative_bonferroni=0.9)
+    C.judge([judged])
+    assert judged["verdict"] == "pass" and judged["criteria"]["withdrawn_cumulative_count_ok"] is False

@@ -59,7 +59,9 @@ def statistical_record(*, binding: dict, claim: str, result: dict, method: str, 
             reason = "research family search budget exhausted"
         else:
             # Conservative fixed-family reference over the cumulative (never reset) search history.
-            family_adjusted_p = min(1.0, result["p_value"] * max(1, history["unique_hypotheses"]))
+            # Protocol 1C.2: adjust over the predeclared budget, never only the hypotheses tried so far.
+            family_size = max(1, history["family"]["search_budget"], history["unique_hypotheses"])
+            family_adjusted_p = min(1.0, result["p_value"] * family_size)
             significant = family_adjusted_p <= PROTOCOL["thresholds"]["family_alpha"]
     record = {
         "version": RECORD_VERSION, "protocol_version": PROTOCOL["version"], "protocol_sha256": protocol_digest(),

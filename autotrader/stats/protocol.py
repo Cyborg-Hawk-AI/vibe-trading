@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-PROTOCOL_VERSION = "1C.1"
+PROTOCOL_VERSION = "1C.2"
 
 PROTOCOL = {
     "version": PROTOCOL_VERSION,
@@ -94,7 +94,20 @@ PROTOCOL = {
         "confirmation_required": "internal development folds are never external confirmation",
         "live_eligibility": "disabled",
         "external_validation": "disabled",
+        "family_adjustment": "bonferroni over max(predeclared search budget, cumulative unique hypotheses)",
     },
+    "amendments": [{
+        "version": "1C.2",
+        "supersedes": "1C.1",
+        "observed": "1C.1 preliminary calibration: Bonferroni over the cumulative count of hypotheses tried "
+                    "so far, applied when a sequential null search stops at its first p <= alpha, gave a "
+                    "false-discovery rate of 0.157 (bound 0.064, R=2000). That procedure is not valid under "
+                    "adaptive stopping and is withdrawn.",
+        "change": "Governance family adjustment uses the predeclared search budget (or the cumulative unique "
+                  "hypotheses if larger); an added required calibration cell measures that procedure. "
+                  "This only tightens inference. No tolerance, replication count, case, seed or sample "
+                  "size changed, and every 1C.1 failure remains recorded.",
+    }],
 }
 
 

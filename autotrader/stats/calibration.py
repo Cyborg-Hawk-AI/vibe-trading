@@ -175,16 +175,18 @@ def adaptive_cell(spec: dict) -> dict:
     reps, n, budget = CAL["replications"]["analytic"], spec["n"], spec["budget"]
     seed = cell_seed(json.dumps(spec, sort_keys=True))
     rng = np.random.default_rng(seed)
-    naive = corrected = 0
+    naive = corrected = budgeted = 0
     for _ in range(reps):
         for tried in range(1, budget + 1):
             p = I.hac_mean_test(rng.normal(size=n))["p_value"]
             if p <= ALPHA:
                 naive += 1
-                corrected += min(1.0, p * tried) <= ALPHA  # Bonferroni over the cumulative history at stopping
+                corrected += min(1.0, p * tried) <= ALPHA  # 1C.1: count so far (withdrawn, kept as evidence)
+                budgeted += min(1.0, p * max(budget, tried)) <= ALPHA  # 1C.2: predeclared budget
                 break
     return dict(spec, replications=reps, seed=seed, false_discovery_naive=naive / reps,
-                false_discovery_cumulative_bonferroni=corrected / reps)
+                false_discovery_cumulative_bonferroni=corrected / reps,
+                false_discovery_budget_bonferroni=budgeted / reps)
 
 
 def signal_cell(spec: dict) -> dict:
@@ -294,7 +296,7 @@ def judge(rows: list[dict]) -> dict:
             verdict = "pass" if ok_cov else "fail"
         elif row["kind"] == "multiplicity":
             bound = size_bound(row["replications"])
-            row["criteria"] = {k: row[f"fwer_{k}"] <= bound for k in ("bonferroni", "holm", "romano_wolf", "by")}
+            row["criteria"] = {k: bool(row[f"fwer_{k}"] <= bound) for k in ("bonferroni", "holm", "romano_wolf", "by")}
             verdict = "pass" if all(row["criteria"].values()) else "fail"
         elif row["kind"] == "dsr" and row["role"] == "required":
             verdict = "pass" if row["false_positive_dsr"] <= size_bound(row["replications"]) else "fail"
@@ -304,7 +306,10 @@ def judge(rows: list[dict]) -> dict:
             else:
                 verdict = "pass" if abs(row["mean_pbo"] - 0.5) <= 0.10 else "fail"
         elif row["kind"] == "adaptive":
-            verdict = "pass" if row["false_discovery_cumulative_bonferroni"] <= size_bound(row["replications"]) else "fail"
+            bound = size_bound(row["replications"])
+            row["criteria"] = {"withdrawn_cumulative_count_ok": bool(row["false_discovery_cumulative_bonferroni"] <= bound),
+                               "budget_bonferroni_ok": bool(row["false_discovery_budget_bonferroni"] <= bound)}
+            verdict = "pass" if row["criteria"]["budget_bonferroni_ok"] else "fail"
         elif row["kind"] == "signal":
             verdict = "pass" if row["rejection_rate"] <= size_bound(row["replications"]) else "fail"
         row["verdict"] = verdict
