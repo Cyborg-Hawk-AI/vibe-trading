@@ -79,3 +79,12 @@ def test_search_history_accumulates_across_runs_and_never_resets(tmp_path):
     with pytest.raises(StatisticalRefusal, match="declaration changed"):
         M.search_history(registry, "momentum-v1")
     registry.close()
+
+
+def test_multiplicity_refuses_invalid_probabilities():
+    from autotrader.stats.multiplicity import benjamini_yekutieli, bonferroni, holm
+
+    for adjust in (benjamini_yekutieli, bonferroni, holm):
+        for bad in (-.1, np.nan, 1.1):
+            with pytest.raises(ValueError, match="probabilities"):
+                adjust([.02, bad])

@@ -8,7 +8,6 @@ control error across unrestricted adaptive research.
 
 from __future__ import annotations
 
-import math
 
 import numpy as np
 

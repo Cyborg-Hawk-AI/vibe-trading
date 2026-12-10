@@ -59,3 +59,11 @@ def test_pbo_combinatorial_budget_and_ties():
     base = np.random.default_rng(4).normal(size=(200, 1))
     tied = np.hstack([base, base, np.random.default_rng(5).normal(size=(200, 2))])
     assert O.probability_of_backtest_overfitting(tied)["is_ties"] > 0
+
+
+def test_cscv_refuses_constant_split_before_ranking():
+    from autotrader.stats.overfitting import probability_of_backtest_overfitting
+
+    x = np.column_stack((np.r_[np.zeros(10), np.arange(1., 11.)], np.arange(20.)))
+    with pytest.raises(ValueError, match="Undefined CSCV split score"):
+        probability_of_backtest_overfitting(x, blocks=4)
