@@ -10,6 +10,8 @@ historical status and are not reinterpreted here.
 from __future__ import annotations
 
 import json
+import math
+import re
 from pathlib import Path
 
 from autotrader.journal import digest
@@ -18,7 +20,7 @@ from autotrader.stats.multiplicity import search_history
 from autotrader.stats.protocol import PROTOCOL, protocol_digest
 from autotrader.stats.returns import ReturnSeries, StatisticalRefusal
 
-RECORD_VERSION = 1
+RECORD_VERSION = 2
 CALIBRATION_FILE = Path(__file__).with_name("calibration_status.json")
 STATUSES = set(PROTOCOL["governance"]["statuses"])
 BINDING_KEYS = ("candidate_sha256", "cohort_sha256", "dataset_sha256", "runtime_sha256", "evidence_sha256")
@@ -26,43 +28,27 @@ METHOD_FOR = {"hac": "hac_mean_t", "bootstrap": "stationary_bootstrap_mean", "sh
 
 
 def calibration_status(method: str, n: int, *, source: Path = CALIBRATION_FILE) -> str:
-    """'calibrated' only when every required case passed at the largest calibrated n <= the sample size."""
-    if not source.exists():
-        return "uncalibrated_method"
-    status = json.loads(source.read_text())
-    if status.get("protocol_sha256") != protocol_digest():
-        return "uncalibrated_method"  # calibration evidence belongs to a different protocol version
-    passing = status.get("passing_sample_sizes", {}).get(method)
-    if passing is None:
-        return "uncalibrated_method"
-    eligible = [size for size in PROTOCOL["calibration"]["sample_sizes"] if size <= n]
-    if not eligible or max(eligible) not in passing:
-        return "calibration_failure"
-    return "calibrated"
+    """No independent calibration approval trust root is configured."""
+    return "uncalibrated_method"
+
+
+def _check_probability(value):
+    if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= 1:
+        raise ValueError("Invalid p-value")
 
 
 def statistical_record(*, binding: dict, claim: str, result: dict, method: str, method_config: dict,
                        history: dict | None, seeds: list[int], calibration: str) -> dict:
-    missing = [key for key in BINDING_KEYS if not binding.get(key)]
+    missing = [key for key in BINDING_KEYS if not re.fullmatch(r"[0-9a-f]{64}", str(binding.get(key)))]
     if missing:
         raise ValueError(f"Statistical diagnostics must bind to {missing}")
     computation = result.get("status", "unavailable")
-    significant = None
-    family_adjusted_p = None
-    reason = result.get("reason")
-    if computation == "completed":
-        if calibration != "calibrated":
-            reason = f"method not calibrated for n={result.get('n')}"
-        elif history is None:
-            reason = "no predeclared research family; inferential claim unavailable"
-        elif history["budget_exhausted"]:
-            reason = "research family search budget exhausted"
-        else:
-            # Conservative fixed-family reference over the cumulative (never reset) search history.
-            # Protocol 1C.2: adjust over the predeclared budget, never only the hypotheses tried so far.
-            family_size = max(1, history["family"]["search_budget"], history["unique_hypotheses"])
-            family_adjusted_p = min(1.0, result["p_value"] * family_size)
-            significant = family_adjusted_p <= PROTOCOL["thresholds"]["family_alpha"]
+    if computation not in STATUSES:
+        raise ValueError("Unknown computation status")
+    if computation == "completed" or result.get("p_value") is not None:
+        _check_probability(result.get("p_value"))
+    calibration = calibration if calibration == "calibration_failure" else "uncalibrated_method"
+    reason = result.get("reason") or "No independently approved calibration and family evidence"
     record = {
         "version": RECORD_VERSION, "protocol_version": PROTOCOL["version"], "protocol_sha256": protocol_digest(),
         "binding": {key: binding[key] for key in BINDING_KEYS},
@@ -72,9 +58,9 @@ def statistical_record(*, binding: dict, claim: str, result: dict, method: str, 
         "computation_status": computation, "reason": reason,
         "calibration_status": calibration,
         "result": {k: v for k, v in result.items() if k not in ("status", "reason", "significant")},
-        "raw_p_value": result.get("p_value"), "family_adjusted_p_value": family_adjusted_p,
-        "statistical_significance": significant,
-        "economic_viability": (significant if claim == "economic_viability" else None),
+        "raw_p_value": result.get("p_value"), "family_adjusted_p_value": None,
+        "statistical_significance": None,
+        "economic_viability": None,
         "research_eligibility": "development_evidence_only",
         "requires_independent_confirmation": True,
         "external_validation": "disabled", "live_eligibility": False,
@@ -94,17 +80,29 @@ def verify_statistical_record(record: dict) -> None:
     if record["live_eligibility"] is not False or record["external_validation"] != "disabled" \
             or record["research_eligibility"] != "development_evidence_only":
         raise ValueError("Statistical diagnostics cannot confer validation or live authority")
-    if record["statistical_significance"] is not None and (
-            record["computation_status"] != "completed" or record["calibration_status"] != "calibrated"
-            or record["research_family"] is None or record["family_adjusted_p_value"] is None):
-        raise ValueError("Significance requires completed, calibrated, family-accounted inference")
-    if any(not record["binding"].get(key) for key in BINDING_KEYS):
+    if record.get("protocol_sha256") != protocol_digest():
+        raise ValueError("Protocol digest mismatch")
+    if record.get("computation_status") == "completed" or record.get("raw_p_value") is not None:
+        _check_probability(record.get("raw_p_value"))
+    if record["result"].get("p_value") != record.get("raw_p_value"):
+        raise ValueError("Raw p-value disagrees with result")
+    if (record.get("calibration_status") not in {"uncalibrated_method", "calibration_failure"}
+            or record.get("requires_independent_confirmation") is not True
+            or any(record.get(field) is not None for field in
+                   ("statistical_significance", "family_adjusted_p_value", "economic_viability"))):
+        raise ValueError("Uncalibrated diagnostics cannot confer authority")
+    if any(not re.fullmatch(r"[0-9a-f]{64}", str(record["binding"].get(key))) for key in BINDING_KEYS):
         raise ValueError("Incomplete evidence binding")
 
 
 def diagnose_training_trial(registry, trial_id: int, claim: str, *, method: str = "hac", benchmark=None,
                             delta_annual: float | None = None, calibration_source: Path = CALIBRATION_FILE) -> dict:
-    """Build a statistical diagnostic from a managed training trial's retained evidence only."""
+    """Build a diagnostic from a single verified training snapshot."""
+    with registry.journal.read_snapshot():
+        return _diagnose_locked(registry, trial_id, claim, method, benchmark, delta_annual)
+
+
+def _diagnose_locked(registry, trial_id, claim, method, benchmark, delta_annual):
     from autotrader.candidate_identity import is_managed_trial
     from autotrader.execution_evidence import read
 
@@ -115,6 +113,7 @@ def diagnose_training_trial(registry, trial_id: int, claim: str, *, method: str 
     ).fetchone()
     if found is None:
         raise StatisticalRefusal("unavailable", "Unknown or unsuccessful research trial")
+    registry.journal.verify_projections_locked()
     result_row, experiment_id, partition = json.loads(found[0]), found[1], found[2]
     metadata = registry.journal.experiment_metadata_locked(experiment_id)  # journal-verified metadata
     if partition != "train" or not is_managed_trial(result_row, metadata):
@@ -135,4 +134,4 @@ def diagnose_training_trial(registry, trial_id: int, claim: str, *, method: str 
     return statistical_record(
         binding=binding, claim=claim, result=result, method=test_method,
         method_config=PROTOCOL["methods"].get(test_method, {}), history=history, seeds=seeds,
-        calibration=calibration_status(test_method, len(series.returns), source=calibration_source))
+        calibration=calibration_status(test_method, len(series.returns), source=CALIBRATION_FILE))

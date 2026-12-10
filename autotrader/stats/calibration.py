@@ -331,19 +331,25 @@ def authority_status(rows: list[dict]) -> dict:
     A method gains inferential authority at n only if all its in-assumption cells at n pass;
     stress, sensitivity and reproducibility rows never grant authority.
     """
-    passing = {}
-    for method in METHODS:
-        sizes = []
-        for n in CAL["sample_sizes"]:
-            cells = [r for r in rows if r["kind"] == "size_power" and r["method"] == method and r["n"] == n
-                     and r["role"] in ("required", "power") and r["case"] in CAL["required_cases_dgp"]]
-            if cells and all(r["verdict"] == "pass" for r in cells):
-                sizes.append(n)
-        passing[method] = sizes
-    others = {}
-    for kind in ("multiplicity", "dsr", "pbo", "adaptive", "signal"):
-        cells = [r for r in rows if r["kind"] == kind and r["role"] == "required"]
-        others[kind] = "calibrated" if cells and all(r["verdict"] == "pass" for r in cells) else "calibration_failure"
+    planned = plan()
+
+    def complete_pass(kind, predicate):
+        expected = [spec for item_kind, spec in planned if item_kind == kind and predicate(spec)]
+        observed = [row for row in rows if row["kind"] == kind and predicate(row)]
+        if not expected or len(expected) != len(observed):
+            return False
+        return all(sum(all(row.get(key) == value for key, value in spec.items())
+                       for row in observed) == 1 for spec in expected) and all(
+                           row.get("verdict") == "pass" for row in observed)
+
+    passing = {
+        method: [n for n in CAL["sample_sizes"] if complete_pass(
+            "size_power", lambda row: row["method"] == method and row["n"] == n
+            and row["role"] in ("required", "power") and row["case"] in CAL["required_cases_dgp"])]
+        for method in METHODS
+    }
+    others = {kind: "calibrated" if complete_pass(kind, lambda row: row["role"] == "required")
+              else "calibration_failure" for kind in ("multiplicity", "dsr", "pbo", "adaptive", "signal")}
     reproducible = all(r["verdict"] == "pass" for r in rows if r["role"] == "reproducibility")
     return {"protocol_version": PROTOCOL["version"], "protocol_sha256": protocol_digest(),
             "passing_sample_sizes": passing, "procedures": others, "seed_replicates_pass": reproducible}
