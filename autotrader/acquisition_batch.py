@@ -637,44 +637,54 @@ class BatchStore:
 
 
 def publish(store_root: Path, batch_id: str, destination: Path, authority: Ed25519PublicKey):
-    """Copy a promoted batch into a new read-only directory with SHA256SUMS (operator, no network)."""
+    """Copy a promoted batch into a new read-only directory with SHA256SUMS (operator, no network).
+
+    Built in a sibling temporary directory and renamed into place only after every
+    byte verifies, so a failure never leaves a partial publication.
+    """
+    import shutil
+    import tempfile
+
     store_root = Path(os.path.realpath(store_root))
     ledger = _contained(store_root, store_root / "ledger.sqlite")
     if not stat.S_ISREG(os.lstat(ledger).st_mode):
         raise PermissionError("Ledger is not a regular file")
-    uri = f"file:{ledger}?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True)) as conn:
-        row = conn.execute("SELECT promoted FROM batches WHERE id=?", (batch_id,)).fetchone()
-        if not row or not row[0]:
-            raise ValueError("Batch is not promoted")
-        manifest = json.loads(row[0])
-        snapshot = sqlite3.connect(destination.parent / f".{batch_id}.ledger.tmp")
-        conn.backup(snapshot)
-        snapshot.close()
-    verify_batch(manifest["authorization"], authority)
-    body = dict(manifest)
-    if body.pop("sha256") != sha(encoded(body)):
-        raise ValueError("Manifest digest mismatch")
-    destination.mkdir(mode=0o755)
-    (destination / "raw").mkdir(mode=0o755)
-    sums = {}
-    for entry in manifest["objects"]:
-        digest = entry["raw_sha256"]
-        payload = _read_regular(_contained(store_root, store_root / "raw" / digest[:2] / digest))
-        if sha(payload) != digest:
-            raise ValueError("Raw payload integrity failure")
-        name = f"raw/{digest}"
-        if name not in sums:
-            (destination / name).write_bytes(payload)
-            sums[name] = digest
-    (destination / "manifest.json").write_bytes(encoded(manifest))
-    os.rename(destination.parent / f".{batch_id}.ledger.tmp", destination / "ledger.sqlite")
-    for name in ("manifest.json", "ledger.sqlite"):
-        sums[name] = sha((destination / name).read_bytes())
-    (destination / "SHA256SUMS").write_text("".join(f"{d}  {n}\n" for n, d in sorted(sums.items())))
-    for path in destination.rglob("*"):
-        if path.is_file():
-            path.chmod(0o444)
+    if destination.exists():
+        raise FileExistsError(f"{destination} already exists")
+    staging = Path(tempfile.mkdtemp(prefix=f".{batch_id}.", dir=destination.parent))
+    try:
+        with closing(sqlite3.connect(f"file:{ledger}?mode=ro", uri=True)) as conn:
+            row = conn.execute("SELECT promoted FROM batches WHERE id=?", (batch_id,)).fetchone()
+            if not row or not row[0]:
+                raise ValueError("Batch is not promoted")
+            manifest = json.loads(row[0])
+            with closing(sqlite3.connect(staging / "ledger.sqlite")) as snapshot:
+                conn.backup(snapshot)
+        verify_batch(manifest["authorization"], authority)
+        body = dict(manifest)
+        if body.pop("sha256") != sha(encoded(body)) or manifest["batch_id"] != batch_id:
+            raise ValueError("Manifest digest or identity mismatch")
+        (staging / "raw").mkdir()
+        sums = {}
+        for entry in manifest["objects"]:
+            digest = entry["raw_sha256"]
+            payload = _read_regular(_contained(store_root, store_root / "raw" / digest[:2] / digest))
+            if sha(payload) != digest:
+                raise ValueError("Raw payload integrity failure")
+            if f"raw/{digest}" not in sums:
+                (staging / "raw" / digest).write_bytes(payload)
+                sums[f"raw/{digest}"] = digest
+        (staging / "manifest.json").write_bytes(encoded(manifest))
+        for name in ("manifest.json", "ledger.sqlite"):
+            sums[name] = sha((staging / name).read_bytes())
+        (staging / "SHA256SUMS").write_text("".join(f"{d}  {n}\n" for n, d in sorted(sums.items())))
+        for path in staging.rglob("*"):
+            path.chmod(0o444 if path.is_file() else 0o755)
+        staging.chmod(0o755)
+        os.rename(staging, destination)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
     return manifest
 
 

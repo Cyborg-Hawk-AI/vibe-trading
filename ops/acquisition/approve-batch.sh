@@ -16,8 +16,8 @@ RUN=(env -i PATH=/usr/bin:/bin HOME=/nonexistent PYTHONDONTWRITEBYTECODE=1 "$PY"
 CLI=("${RUN[@]}" -m autotrader.acquisition_batch)
 K=/root/vibe-dev-acq-signing; CALLER=vibe-acq-worker; W=vibe-acq
 install -d -m 0700 "$K"
-[[ $("${RUN[@]}" -c 'import json;print(json.load(open("/var/lib/vibe-acq/receipts/latest.json"))["status"])') == pass ]] \
-  || { echo "No passing preflight receipt; run preflight first" >&2; exit 1; }
+[[ $("${RUN[@]}" -c 'import json;r=json.load(open("/var/lib/vibe-acq/receipts/latest.json"));print(r["status"], r["release"])') == "pass $COMMIT" ]] \
+  || { echo "No passing preflight receipt for release $COMMIT; run preflight first" >&2; exit 1; }
 
 INCOMING=$(mktemp "$K/incoming.XXXXXX")
 "${RUN[@]}" -c '

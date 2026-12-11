@@ -242,6 +242,7 @@ def test_publish_refuses_symlinked_store_paths(two, tmp_path):
     os.symlink("/etc/passwd", raw)
     with pytest.raises((PermissionError, OSError)):
         ab.publish(two.root, "batch-1", tmp_path / "out", two.key.public_key())
+    assert not (tmp_path / "out").exists() and not list(tmp_path.glob(".batch-1.*"))
 
 
 @pytest.mark.parametrize("headers", [
