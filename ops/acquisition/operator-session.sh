@@ -6,6 +6,11 @@
 # their batches are skipped when a key is absent. French factors stay deferred: INCLUDE_CONDITIONAL="french-factors".
 # Databento spending is capped by DATABENTO_BUDGET_USD (default 100, at most 125) and shown before approval.
 set -euo pipefail
+CRED_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/vibe-trading/credentials.env
+if [[ -f $CRED_FILE ]]; then  # saved by persist-credentials.sh; used only by this session and its children
+  [[ $(stat -c %U:%a "$CRED_FILE") == "$(id -un):600" ]] || { echo "$CRED_FILE must be yours with mode 600" >&2; exit 1; }
+  set -a; . "$CRED_FILE"; set +a
+fi
 : "${SEC_CONTACT:?export SEC_CONTACT=<your contact email> first}"
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 KIT=${KIT:-$HOME/projects/phase2a-acquisition-kit}
