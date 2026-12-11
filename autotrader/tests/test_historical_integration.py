@@ -323,3 +323,148 @@ def test_staged_extract_outside_window_is_refused_at_processing():
     rows.loc[0, "round_updated_at_utc"] = rows["round_updated_at_utc"].max() + __import__("pandas").Timedelta(days=4000)
     with pytest.raises(ValueError, match="leaves"):
         ap._assert_staged_window(rows, obj)
+
+
+# ---------------------------------------------------------------- credentialed providers
+
+SECRET = "SECRETKEY1234567890abcdef"
+BEA_URL = ("https://apps.bea.gov/api/data?method=GetData&datasetname=NIPA&TableName=T10101&Frequency=Q"
+           "&Year=2022,2023&ResultFormat=JSON")
+
+
+def bea_object(url=BEA_URL, **change):
+    value = dict(object_id="bea-t10101-q", adapter="bea-nipa-json-v1", method="GET", url=url, credential="bea",
+                 window=dict(start="2022-01-01T00:00:00Z", end="2024-01-01T00:00:00Z"), instruments=["T10101"],
+                 fields=["value"], identity={}, max_bytes=1 << 20, max_rows=1000)
+    return dict(value, **change)
+
+
+def bea_payload():
+    data = [{"TableName": "T10101", "SeriesCode": "A191RL", "LineNumber": "1", "LineDescription": "Gross domestic product",
+             "TimePeriod": period, "CL_UNIT": "Percent change, annual rate", "UNIT_MULT": "0", "DataValue": value}
+            for period, value in (("2022Q1", "-1.0"), ("2023Q4", "3.4"), ("2023Q3", "(NA)"), ("2023Q2", "1,234.5"))]
+    request = {"RequestParam": [{"ParameterName": "USERID", "ParameterValue": SECRET}]}
+    return json.dumps({"BEAAPI": {"Request": request, "Results": {"Data": data}}}).encode()
+
+
+def test_bea_stores_observations_only_never_the_echoed_key(tmp_path):
+    batch = staged_batch(tmp_path, [bea_object()], "us_bea", "macro", "apps.bea.gov", {"bea-t10101-q": bea_payload()},
+                         window=("2022-01-01", "2024-01-01"))
+    destination = published(batch, tmp_path, "published")
+    for path in list(destination.rglob("*")) + list(batch.root.rglob("*")):
+        if path.is_file():
+            data = path.read_bytes()
+            assert SECRET.encode() not in data and SECRET.encode() not in ab.gzip_decompress(data) if data[:2] == b"\x1f\x8b" \
+                else SECRET.encode() not in data
+    ap.build_dataset(destination, batch.key.public_key(), tmp_path / "dataset")
+    ap.integrate(tmp_path / "dataset", tmp_path / "historical")
+    frame, _ = load_historical(tmp_path / "historical/macroeconomics/gdp/quarterly")
+    assert sorted(frame["period"]) == ["2022-Q1", "2023-Q2", "2023-Q4"] and set(frame["series"]) == {"BEA_T10101_A191RL_Q"}
+
+
+@pytest.mark.parametrize("change", [dict(url=BEA_URL + "&UserID=x"), dict(credential=None),
+                                    dict(url=BEA_URL.replace("2022,2023", "2022,2024"))])
+def test_bea_signed_request_never_carries_a_key_and_years_match(change):
+    with pytest.raises(ValueError):
+        ab._check_bea(ab.BatchObject.model_validate(bea_object(**change)))
+
+
+STOCK_URL = ("https://data.alpaca.markets/v2/stocks/bars?symbols=SPY&timeframe=1Day&start=2016-01-01T00:00:00Z"
+             "&end=2016-12-31T23:59:59Z&limit=10000&adjustment=all&feed=sip&sort=asc")
+
+
+def stock_object(**change):
+    value = dict(object_id="alpaca-spy", adapter="alpaca-stock-bars-v1", method="GET", url=STOCK_URL, credential="alpaca",
+                 window=dict(start="2016-01-01T00:00:00Z", end="2017-01-01T00:00:00Z"), instruments=["ETF:SPY"],
+                 fields=["ohlcv"], identity={}, max_bytes=1 << 20, max_rows=10_000)
+    return dict(value, **change)
+
+
+def test_alpaca_stock_bars_route_by_signed_classification(tmp_path):
+    payload = json.dumps({"bars": {"SPY": [{"t": "2016-01-04T05:00:00Z", "o": 1, "h": 2, "l": 0.5, "c": 1.5, "v": 9,
+                                            "n": 3, "vw": 1.2}]}, "next_page_token": None, "currency": "USD"}).encode()
+    batch = staged_batch(tmp_path, [stock_object()], "alpaca_stocks", "equities", "data.alpaca.markets",
+                         {"alpaca-spy": payload}, window=("2016-01-01", "2024-01-01"))
+    ap.build_dataset(published(batch, tmp_path, "published"), batch.key.public_key(), tmp_path / "dataset")
+    ap.integrate(tmp_path / "dataset", tmp_path / "historical")
+    frame, _ = load_historical(tmp_path / "historical/etfs/daily")
+    assert list(frame["instrument_id"]) == ["ETF:SPY@ALPACA_SIP"] and list(frame["adjustment"]) == ["all"]
+    report = ap.tree_report(tmp_path / "historical")
+    assert "ETF:SPY@ALPACA_SIP|all" in report["categories"]["etfs/daily"]["instruments"]
+
+
+@pytest.mark.parametrize("change", [dict(instruments=["EQUITY:QQQ"]), dict(credential=None),
+                                    dict(url=STOCK_URL.replace("feed=sip", "feed=iex"))])
+def test_alpaca_stock_contract(change):
+    with pytest.raises(ValueError):
+        ab._check_alpaca_stocks(ab.BatchObject.model_validate(stock_object(**change)))
+
+
+DB_URL = ("https://hist.databento.com/v0/timeseries.get_range?dataset=XNAS.ITCH&schema=ohlcv-1d&symbols=ALL_SYMBOLS"
+          "&stype_in=raw_symbol&start=2023-10-01T00:00:00Z&end=2024-01-01T00:00:00Z&encoding=csv&compression=none"
+          "&pretty_px=true&pretty_ts=true&map_symbols=true")
+DB_CSV = b"""ts_event,rtype,publisher_id,instrument_id,open,high,low,close,volume,symbol
+2023-10-02T00:00:00.000000000Z,35,2,1001,171.2,174.3,170.9,173.7,5100000,AAPL
+2023-10-02T00:00:00.000000000Z,35,2,2002,427.1,431.0,425.3,429.9,3100000,SPY
+"""
+
+
+def db_object(**change):
+    value = dict(object_id="db-xnas-q4", adapter="databento-range-csv-v1", method="GET", url=DB_URL, credential="databento",
+                 quoted_cost_usd=1.25, window=dict(start="2023-10-01T00:00:00Z", end="2024-01-01T00:00:00Z"),
+                 instruments=["ALL_SYMBOLS"], fields=["ohlcv-1d"], identity={}, max_bytes=1 << 20, max_rows=1000)
+    return dict(value, **change)
+
+
+def db_batch(tmp_path, cost_cap=10.0, **change):
+    batch = staged_batch(tmp_path, [db_object(**change)], "databento", "equities", "hist.databento.com",
+                         {"db-xnas-q4": DB_CSV}, window=("2018-01-01", "2024-01-01"))
+    batch.body["budgets"] = dict(batch.body["budgets"], max_cost_usd=cost_cap)
+    batch.body["retry"] = dict(batch.body["retry"], max_attempts_per_object=1)
+    batch.document = batch.sign()
+    return batch
+
+
+def test_databento_venue_bars_are_unclassified_and_venue_qualified(tmp_path):
+    batch = db_batch(tmp_path)
+    ap.build_dataset(published(batch, tmp_path, "published"), batch.key.public_key(), tmp_path / "dataset")
+    ap.integrate(tmp_path / "dataset", tmp_path / "historical")
+    frame, _ = load_historical(tmp_path / "historical/us_listed_unclassified/daily")
+    assert set(frame["instrument_id"]) == {"UNCLASSIFIED:AAPL@XNAS", "UNCLASSIFIED:SPY@XNAS"}
+    assert set(frame["adjustment"]) == {"raw"}
+
+
+@pytest.mark.parametrize("cap,change", [(1.0, {}), (None, {}), (10.0, dict(quoted_cost_usd=None))])
+def test_databento_quoted_costs_must_fit_the_signed_cap(tmp_path, cap, change):
+    batch = staged_batch(tmp_path, [db_object(**change)], "databento", "equities", "hist.databento.com", {},
+                         window=("2018-01-01", "2024-01-01"))
+    body = dict(batch.body, budgets=dict(batch.body["budgets"], max_cost_usd=cap))
+    with pytest.raises(ValueError):
+        ab.BatchPermit.model_validate(body)
+
+
+def test_credentials_are_injected_at_run_time_only(monkeypatch, tmp_path):
+    import http.client
+
+    (tmp_path / "bea").write_text(SECRET)
+    monkeypatch.setenv("CREDENTIALS_DIRECTORY", str(tmp_path))
+    sent = {}
+
+    class Response:
+        status = 401
+
+        def getheader(self, name, default=None):
+            return default
+
+        def getheaders(self):
+            return []
+
+    monkeypatch.setattr(http.client.HTTPSConnection, "request", lambda self, method, target, **k: sent.update(target=target))
+    monkeypatch.setattr(http.client.HTTPSConnection, "getresponse", lambda self: Response())
+    obj = ab.BatchObject.model_validate(bea_object())
+    with pytest.raises(ValueError) as error:
+        ab.PinnedHTTPS({"apps.bea.gov": ("23.1.2.3",)})(obj)
+    assert sent["target"].endswith("&UserID=" + SECRET) and SECRET not in str(error.value) and SECRET not in obj.url
+    monkeypatch.delenv("CREDENTIALS_DIRECTORY")
+    with pytest.raises(PermissionError):
+        ab.PinnedHTTPS({"apps.bea.gov": ("23.1.2.3",)})(obj)

@@ -54,6 +54,7 @@ class Adapter:
     parse: Callable
     requires_identity: bool
     staged: Callable | None = None  # loader for a confined pre-cutoff extract; the full download is never stored
+    credential: str | None = None  # injected at run time from the service manager, never signed or stored
 
 
 def _treasury_rows(payload, obj):
@@ -426,6 +427,154 @@ def _load_french(payload, obj):
     return _read_stage(payload, text=["series", "observation_date", "period"])
 
 
+# ---------------------------------------------------------------- credentialed providers
+
+ALPACA_STOCKS = re.compile(r"https://data\.alpaca\.markets/v2/stocks/bars\?symbols=([A-Z]{1,6}(?:\.[A-Z])?)"
+                           r"&timeframe=(1Day|1Hour)&start=(\d{4}-\d\d-\d\dT00:00:00Z)&end=(\d{4}-\d\d-\d\dT23:59:59Z)"
+                           r"&limit=10000&adjustment=(raw|all)&feed=sip&sort=asc")
+
+
+def _check_alpaca_stocks(obj):
+    match = ALPACA_STOCKS.fullmatch(obj.url)
+    if (not match or obj.method != "GET" or obj.body is not None or obj.fields != ("ohlcv",)
+            or obj.instruments not in ((f"EQUITY:{match[1]}",), (f"ETF:{match[1]}",)) or obj.identity != Identity()
+            or obj.credential != "alpaca" or datetime.fromisoformat(match[3]) != obj.window.start
+            or datetime.fromisoformat(match[4]) + timedelta(seconds=1) != obj.window.end):
+        raise ValueError("Alpaca stock objects are classified single-symbol, single-page SIP bar GETs over their exact window")
+
+
+def _alpaca_stock_rows(payload, obj):
+    import pandas as pd
+
+    match = ALPACA_STOCKS.fullmatch(obj.url)
+    document = parse_json(payload)
+    if set(document) - {"bars", "next_page_token", "currency"} or document.get("next_page_token") is not None:
+        raise ValueError("Alpaca response is paginated or malformed; the signed object must fit one page")
+    bars = document.get("bars") or {}
+    if set(bars) - {match[1]}:
+        raise ValueError("Alpaca response has unrequested symbols")
+    rows = pd.DataFrame(bars.get(match[1], []), columns=["t", "o", "h", "l", "c", "v", "n", "vw"]).rename(columns={
+        "t": "ts", "o": "open", "h": "high", "l": "low", "c": "close", "v": "volume", "n": "trades", "vw": "vwap"})
+    rows["ts"] = pd.to_datetime(rows["ts"], utc=True, format="ISO8601")
+    if len(rows) and ((rows["ts"] < obj.window.start) | (rows["ts"] >= obj.window.end)).any():
+        raise ValueError("Alpaca bar outside the signed window")
+    if rows["ts"].duplicated().any() or len(rows) > obj.max_rows:
+        raise ValueError("Duplicate Alpaca bars or row cap exceeded")
+    kind = obj.instruments[0].split(":")[0]
+    rows.insert(0, "instrument_id", f"{kind}:{match[1]}@ALPACA_SIP")
+    rows.insert(1, "symbol", match[1])
+    rows.insert(2, "security_type", kind)
+    rows.insert(3, "venue", "SIP_CONSOLIDATED")
+    rows.insert(4, "timeframe", match[2])
+    rows.insert(5, "adjustment", match[5])
+    return rows
+
+
+DATABENTO = re.compile(r"https://hist\.databento\.com/v0/timeseries\.get_range\?dataset=(XNAS\.ITCH|XNYS\.PILLAR|ARCX\.PILLAR|"
+                       r"EQUS\.SUMMARY|DBEQ\.BASIC)&schema=(ohlcv-1d|ohlcv-1h)&symbols=(ALL_SYMBOLS|[A-Z.,]{1,4000})"
+                       r"&stype_in=raw_symbol&start=(\d{4}-\d\d-\d\dT00:00:00Z)&end=(\d{4}-\d\d-\d\dT00:00:00Z)"
+                       r"&encoding=csv&compression=none&pretty_px=true&pretty_ts=true&map_symbols=true")
+DATABENTO_VENUE = {"XNAS.ITCH": "XNAS", "XNYS.PILLAR": "XNYS", "ARCX.PILLAR": "ARCX", "EQUS.SUMMARY": "EQUS_CONSOLIDATED",
+                   "DBEQ.BASIC": "DBEQ"}
+
+
+def _check_databento(obj):
+    match = DATABENTO.fullmatch(obj.url)
+    if (not match or obj.method != "GET" or obj.body is not None or obj.fields != (match[2],) or obj.identity != Identity()
+            or obj.credential != "databento" or obj.quoted_cost_usd is None
+            or datetime.fromisoformat(match[4]) != obj.window.start or datetime.fromisoformat(match[5]) != obj.window.end):
+        raise ValueError("Databento objects are priced, bounded CSV range GETs")
+    symbols = match[3].split(",")
+    if match[3] == "ALL_SYMBOLS":
+        if obj.instruments != ("ALL_SYMBOLS",):
+            raise ValueError("ALL_SYMBOLS objects declare ALL_SYMBOLS")
+    elif sorted(i.split(":", 1)[1] for i in obj.instruments) != sorted(symbols) or any(
+            i.split(":", 1)[0] not in ("EQUITY", "ETF") for i in obj.instruments):
+        raise ValueError("Databento symbol objects declare each symbol's classification")
+
+
+def _databento_rows(payload, obj):
+    import io
+
+    import pandas as pd
+
+    match = DATABENTO.fullmatch(obj.url)
+    frame = pd.read_csv(io.BytesIO(payload), dtype={"symbol": str})
+    required = {"ts_event", "instrument_id", "open", "high", "low", "close", "volume", "symbol"}
+    if missing := required - set(frame.columns):
+        raise ValueError(f"Databento CSV lacks {sorted(missing)}")
+    frame["ts"] = pd.to_datetime(frame.pop("ts_event"), utc=True, format="ISO8601")
+    if len(frame) and ((frame["ts"] < obj.window.start) | (frame["ts"] >= obj.window.end)).any():
+        raise ValueError("Databento record outside the signed window")
+    frame = frame.rename(columns={"instrument_id": "databento_instrument_id"})
+    venue = DATABENTO_VENUE[match[1]]
+    kinds = dict(i.split(":", 1)[::-1] for i in obj.instruments if ":" in i)
+    frame.insert(0, "security_type", frame["symbol"].map(kinds).fillna("UNCLASSIFIED"))
+    frame.insert(0, "instrument_id", frame["security_type"] + ":" + frame["symbol"] + "@" + venue)
+    frame.insert(2, "venue", venue)
+    frame.insert(3, "dataset", match[1])
+    frame.insert(4, "timeframe", {"ohlcv-1d": "1Day", "ohlcv-1h": "1Hour"}[match[2]])
+    if frame.duplicated(["databento_instrument_id", "ts"]).any() or len(frame) > obj.max_rows:
+        raise ValueError("Duplicate Databento records or row cap exceeded")
+    return frame
+
+
+BEA = re.compile(r"https://apps\.bea\.gov/api/data\?method=GetData&datasetname=NIPA&TableName=(T\d{5})"
+                 r"&Frequency=(A|Q|M)&Year=((?:\d{4},)*\d{4})&ResultFormat=JSON")
+
+
+def _check_bea(obj):
+    match = BEA.fullmatch(obj.url)
+    years = [int(y) for y in match[3].split(",")] if match else []
+    if (not match or "userid" in obj.url.lower() or obj.method != "GET" or obj.body is not None
+            or obj.instruments != (match[1],) or obj.fields != ("value",) or obj.identity != Identity()
+            or obj.credential != "bea" or years != list(range(years[0], years[-1] + 1))
+            or (obj.window.start, obj.window.end) != _year_window(years[0], years[-1])):
+        raise ValueError("BEA objects are keyless-signed NIPA table GETs over explicit consecutive years")
+
+
+def _bea_rows(payload, obj):
+    """NIPA observations only: the response echoes the request (including the UserID), so it is never stored."""
+    import pandas as pd
+
+    match = BEA.fullmatch(obj.url)
+    try:
+        results = parse_json(payload)["BEAAPI"]["Results"]
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("Malformed BEA response") from None
+    results = results[0] if isinstance(results, list) else results
+    if "Error" in results or "Data" not in results:
+        raise ValueError("BEA reported an error for the signed request")
+    first, last = obj.window.start.year, obj.window.end.year - 1
+    out = []
+    for item in results["Data"]:
+        if item.get("TableName") != match[1]:
+            raise ValueError("BEA row from another table")
+        period = item["TimePeriod"]
+        year = int(period[:4])
+        if not first <= year <= last:
+            raise ValueError("BEA observation outside the signed years")
+        if match[2] == "Q":
+            quarter = int(period[5])
+            day, label = date(year, 3 * quarter - 2, 1), f"{year}-Q{quarter}"
+        elif match[2] == "M":
+            month = int(period[5:7])
+            day, label = date(year, month, 1), f"{year}-M{month:02d}"
+        else:
+            day, label = date(year, 1, 1), f"{year}-A"
+        raw = str(item["DataValue"]).replace(",", "").strip()
+        try:
+            value = float(Decimal(raw))
+        except InvalidOperation:
+            continue  # "(NA)" and similar stay missing
+        out.append({"series": f"BEA_{match[1]}_{item['SeriesCode']}_{match[2]}", "observation_date": day.isoformat(),
+                    "period": label, "value": value})
+    frame = pd.DataFrame(out, columns=["series", "observation_date", "period", "value"]).drop_duplicates()
+    if frame.duplicated(["series", "period"]).any() or len(frame) > obj.max_rows:
+        raise ValueError("Conflicting BEA rows or row cap exceeded")
+    return frame
+
+
 ADAPTERS = {
     "treasury-archive-csv-v1": Adapter("us_treasury", _check_treasury_archive, _treasury_rows, True),
     "treasury-year-csv-v1": Adapter("us_treasury", _check_treasury_year, _treasury_rows, True),
@@ -434,6 +583,10 @@ ADAPTERS = {
     "french-factors-zip-v1": Adapter("french_library", _check_french, _french_rows, False, _load_french),
     "alpaca-crypto-bars-v1": Adapter("alpaca_crypto", _check_alpaca, _alpaca_rows, False),
     "foc-prices-csv-v1": Adapter("faironchain", _check_foc, _foc_rows, False, _load_foc),
+    "alpaca-stock-bars-v1": Adapter("alpaca_stocks", _check_alpaca_stocks, _alpaca_stock_rows, False, credential="alpaca"),
+    "databento-range-csv-v1": Adapter("databento", _check_databento, _databento_rows, False, credential="databento"),
+    # staged: the BEA response echoes the UserID, so only the parsed observations are ever stored
+    "bea-nipa-json-v1": Adapter("us_bea", _check_bea, _bea_rows, False, staged=_load_french, credential="bea"),
 }
 
 
@@ -450,7 +603,8 @@ class BatchObject(BaseModel):
     model_config = FROZEN
     object_id: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,120}$")
     adapter: Literal["treasury-archive-csv-v1", "treasury-year-csv-v1", "bls-v1-json", "sec-fsds-zip-v1",
-                     "french-factors-zip-v1", "alpaca-crypto-bars-v1", "foc-prices-csv-v1"]
+                     "french-factors-zip-v1", "alpaca-crypto-bars-v1", "foc-prices-csv-v1", "alpaca-stock-bars-v1",
+                     "databento-range-csv-v1", "bea-nipa-json-v1"]
     method: Literal["GET", "POST"]
     url: str
     body: dict | None = None
@@ -460,6 +614,8 @@ class BatchObject(BaseModel):
     identity: Identity
     max_bytes: int = Field(gt=0, le=256 * 1024 * 1024, strict=True)
     user_agent: str | None = Field(default=None, pattern=r"^[ -~]{8,200}$")
+    credential: Literal["alpaca", "databento", "bea"] | None = None  # a name only; the secret is injected at run time
+    quoted_cost_usd: float | None = Field(default=None, ge=0)
     max_rows: int = Field(gt=0, le=10_000_000, strict=True)
 
 
@@ -477,6 +633,7 @@ class Budgets(BaseModel):
     max_rows: int = Field(gt=0, strict=True)
     max_bytes: int = Field(gt=0, strict=True)
     max_storage_bytes: int = Field(gt=0, strict=True)
+    max_cost_usd: float | None = Field(default=None, ge=0, le=125)
 
 
 class Retry(BaseModel):
@@ -490,8 +647,9 @@ class BatchPermit(BaseModel):
     model_config = FROZEN
     version: Literal[1]
     batch_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,80}$")
-    provider: Literal["us_treasury", "us_bls", "us_sec", "french_library", "alpaca_crypto", "faironchain"]
-    asset_class: Literal["rates", "macro", "fundamentals", "factors", "crypto"]
+    provider: Literal["us_treasury", "us_bls", "us_sec", "french_library", "alpaca_crypto", "faironchain",
+                      "alpaca_stocks", "databento", "us_bea"]
+    asset_class: Literal["rates", "macro", "fundamentals", "factors", "crypto", "equities"]
     license: License
     purpose: Literal["historical_retrospective_diagnostic"]
     eligibility: Literal["development_diagnostic_only"]
@@ -536,6 +694,16 @@ class BatchPermit(BaseModel):
                 raise ValueError(f"Object {obj.object_id} needs an independently verified SHA-256")
             if obj.identity.size is not None and obj.identity.size > obj.max_bytes:
                 raise ValueError("Object identity exceeds its byte cap")
+            if obj.credential != adapter.credential:
+                raise ValueError(f"Object {obj.object_id} names the wrong credential")
+        quoted = [o.quoted_cost_usd for o in self.objects if o.quoted_cost_usd is not None]
+        if self.provider == "databento":
+            # Every attempt may be billed, so the signed cap covers all permitted attempts.
+            if (len(quoted) != len(self.objects) or self.budgets.max_cost_usd is None
+                    or sum(quoted) * self.retry.max_attempts_per_object > self.budgets.max_cost_usd):
+                raise ValueError("Databento batches need quoted costs within the signed cost cap")
+        elif quoted or self.budgets.max_cost_usd is not None:
+            raise ValueError("Only Databento batches carry costs")
         return self
 
 
@@ -607,6 +775,14 @@ class PinnedHTTPS:
         if obj.identity.etag:
             headers["If-Match"] = obj.identity.etag
         target = parts.path + ("?" + parts.query if parts.query else "")
+        if obj.credential == "databento":
+            import base64
+
+            headers["Authorization"] = "Basic " + base64.b64encode((_secret("databento") + ":").encode()).decode()
+        elif obj.credential == "alpaca":
+            headers["APCA-API-KEY-ID"], headers["APCA-API-SECRET-KEY"] = _secret("alpaca-key-id"), _secret("alpaca-secret")
+        elif obj.credential == "bea":
+            target += "&UserID=" + _secret("bea")
         if obj.adapter == "foc-prices-csv-v1":  # the files server issues an anonymous token; no account exists
             login = Pinned(host, timeout=timeout, context=ssl.create_default_context())
             try:
@@ -637,6 +813,17 @@ class PinnedHTTPS:
         finally:
             connection.close()
         return payload
+
+
+def _secret(name: str) -> str:
+    """Read a credential that systemd placed for this service only (LoadCredential); never logged or stored."""
+    directory = os.environ.get("CREDENTIALS_DIRECTORY")
+    if not directory:
+        raise PermissionError("Credential not provided to this worker by the service manager")
+    value = Path(directory, name).read_text().strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", value):
+        raise PermissionError(f"Credential {name} is malformed")
+    return value
 
 
 def check_identity(obj: BatchObject, payload: bytes):
@@ -1026,13 +1213,17 @@ def review(proposal: dict) -> str:
              f"eligibility {permit.eligibility}, expires {permit.expires.isoformat()}, caller {permit.caller}",
              f"destinations {dict(permit.destinations)}",
              f"budgets {permit.budgets.model_dump()}  retry {permit.retry.model_dump()}",
+             *([f"QUOTED COST ${sum(o.quoted_cost_usd for o in permit.objects):.2f} "
+                f"(signed cap ${permit.budgets.max_cost_usd:.2f}, Databento credit $125)"] if permit.provider == "databento" else []),
              f"objects {len(permit.objects)}:"]
     for obj in permit.objects:
         identity = obj.identity.model_dump(exclude_none=True)
         lines.append(f"  {obj.object_id}  {obj.method} {obj.url}"
                      + (f" body={json.dumps(obj.body, sort_keys=True)}" if obj.body else "")
                      + f"\n      window {obj.window.start.date()}..{obj.window.end.date()}  instruments {len(obj.instruments)}"
-                     + f"  max_bytes {obj.max_bytes}  identity {identity or 'provider-bounded request, no fixed version'}")
+                     + f"  max_bytes {obj.max_bytes}  identity {identity or 'provider-bounded request, no fixed version'}"
+                     + (f"\n      credential {obj.credential} (injected at run time)" if obj.credential else "")
+                     + (f"  quoted cost ${obj.quoted_cost_usd:.4f}" if obj.quoted_cost_usd is not None else ""))
     return "\n".join(lines)
 
 

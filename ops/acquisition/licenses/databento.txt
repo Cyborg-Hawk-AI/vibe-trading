@@ -1,0 +1,11 @@
+Provider: Databento historical API (https://hist.databento.com/v0/timeseries.get_range), usage-based.
+Credit: new accounts receive $125 in credits, applied before any charge and expiring after 6 months
+(https://databento.com/docs/faqs/usage-pricing-and-data-credits). No balance API exists; each object carries the exact
+quote from metadata.get_cost and the batch signs a cost cap (default $100) covering every permitted attempt.
+Access: API key injected at run time by the service manager; never signed, logged or stored.
+Rights: CONDITIONAL. Databento's licence and exchange-fee terms for retained historical data could not be read
+(databento.com/terms returned 404). Confirm internal research and retention rights with Databento.
+Permitted use recorded: internal_commercial_research (owner decision 2026-12-11, conditional on the above).
+Attribution: Source: Databento, <dataset>, retrieved <date>.
+Limits: venue-specific datasets (XNAS, XNYS, ARCX) reflect trading on that venue only; EQUS.SUMMARY is consolidated.
+Prices are unadjusted; ALL_SYMBOLS requests include instruments of every type and are filed as unclassified.

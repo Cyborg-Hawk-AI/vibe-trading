@@ -2,16 +2,18 @@
 # Complete Phase 2A acquisition in one session. Run as yourself (not root) from the published worktree:
 #   export SEC_CONTACT='<your contact email>'        # the SEC refuses requests without a contact
 #   bash ops/acquisition/operator-session.sh
-# Eligible by default: Treasury, BLS, SEC, FairOnChain. Providers with unresolved licensing are deferred;
-# include them only after resolving them, e.g. INCLUDE_CONDITIONAL="alpaca-crypto french-factors".
+# Credentialed providers use DATABENTO_API_KEY, APCA_API_KEY_ID/APCA_API_SECRET_KEY and BEA_API_KEY from this shell;
+# their batches are skipped when a key is absent. French factors stay deferred: INCLUDE_CONDITIONAL="french-factors".
+# Databento spending is capped by DATABENTO_BUDGET_USD (default 100, at most 125) and shown before approval.
 set -euo pipefail
 : "${SEC_CONTACT:?export SEC_CONTACT=<your contact email> first}"
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 KIT=${KIT:-$HOME/projects/phase2a-acquisition-kit}
 PY=${PY:-$HOME/projects/research-venv/bin/python}
 STORE_MIB=${STORE_MIB:-12288}
-ORDER=(treasury-par-1990-2023-b1 bls-macro-1990-2023-b1 sec-fsds-2009-2023-b1 faironchain-prices-2019-2023-b1)
-declare -A CONDITIONAL=([alpaca-crypto]=alpaca-crypto-2021-2023-b1 [french-factors]=french-factors-1926-2023-b1)
+ORDER=(treasury-par-1990-2023-b1 bls-macro-1990-2023-b1 bea-nipa-1990-2023-b1 sec-fsds-2009-2023-b1
+       faironchain-prices-2019-2023-b1 alpaca-stocks-2016-2023-b1 alpaca-crypto-2021-2023-b1 databento-equities-b1)
+declare -A CONDITIONAL=([french-factors]=french-factors-1926-2023-b1)
 for name in ${INCLUDE_CONDITIONAL:-}; do ORDER+=("${CONDITIONAL[$name]:?unknown provider $name}"); done
 
 echo "== 1. release: clean, published commit"
@@ -54,6 +56,10 @@ r = json.load(open("/var/lib/vibe-acq/receipts/latest.json"))
 assert r["status"] == "pass" and r["release"] == sys.argv[1], r
 import autotrader.acquisition_batch as b
 print("preflight pass; runtime", sys.version.split()[0], "adapters", len(b.ADAPTERS))' "$C"
+
+echo "== 4a. provider credentials (root-only files for the worker) and metadata-only entitlement checks"
+bash "$REPO/ops/acquisition/install-credentials.sh"
+"$PY" -I "$REPO/ops/acquisition/verify_providers.py" --out "$KIT/provider-verification.json"
 
 echo "== 4. proposals (built now: destination addresses rotate)"
 P=$KIT/proposals; rm -rf "$P"; mkdir -p "$P"

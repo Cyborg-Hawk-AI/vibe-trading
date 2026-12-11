@@ -120,8 +120,9 @@ def quality(data: pd.DataFrame) -> dict:
         annual = all_rows["period"].str.endswith("M13")
         group = all_rows[~annual]
         dates = pd.DatetimeIndex(group["observation_date"])
-        monthly = group["period"].str.contains("-M").any()
-        expected = pd.date_range(dates.min(), dates.max(), freq="MS" if monthly else "B")
+        grid = ("MS" if group["period"].str.contains("-M").any() else "QS" if group["period"].str.contains("-Q").any()
+                else "YS" if group["period"].str.endswith("-A").any() else "B")
+        expected = pd.date_range(dates.min(), dates.max(), freq=grid)
         report[series] = {"annual_average_rows": int(annual.sum()), "first": str(dates.min().date()), "last": str(dates.max().date()), "observations": len(group),
                           "expected_on_grid": len(expected), "missing_on_grid": int((~expected.isin(dates)).sum()),
                           "off_grid": int((~dates.isin(expected)).sum()), "nonfinite": int((~np.isfinite(group["value"])).sum())}
@@ -189,13 +190,16 @@ def _seal(out: Path, report: dict) -> dict:
     return report
 
 
-TABLE_PROVIDERS = {"us_sec", "alpaca_crypto", "faironchain"}
+TABLE_PROVIDERS = {"us_sec", "alpaca_crypto", "faironchain", "alpaca_stocks", "databento"}
+BAR_KEY = ["instrument_id", "timeframe", "adjustment", "ts"]
 TABLE_KEYS = {
     "fundamentals/financial_statements/filings": SEC_KEY,
     "crypto/spot_bars/daily": ["instrument_id", "timeframe", "ts"],
     "crypto/spot_bars/hourly": ["instrument_id", "timeframe", "ts"],
     "crypto/oracle_prices/rounds": ["feed_proxy_address", "global_round_id"],
     "crypto/dex_swaps/events": ["pool_address", "transaction_hash", "log_index"],
+    **{f"{kind}/{frequency}": BAR_KEY for kind in ("equities", "etfs", "us_listed_unclassified")
+       for frequency in ("daily", "hourly")},
 }
 
 
@@ -204,6 +208,13 @@ def _routes(provider: str, obj, rows: pd.DataFrame):
     if provider == "us_sec":
         quarter = f"{obj.window.start.year}q{(obj.window.start.month + 2) // 3}"
         return [("fundamentals/financial_statements/filings", f"filed_quarter={quarter}", rows)]
+    if provider in ("alpaca_stocks", "databento"):
+        if "adjustment" not in rows:
+            rows = rows.assign(adjustment="raw")  # Databento OHLCV is unadjusted
+        frequency = {"1Day": "daily", "1Hour": "hourly"}[rows["timeframe"].iloc[0]] if len(rows) else "daily"
+        folder = {"EQUITY": "equities", "ETF": "etfs", "UNCLASSIFIED": "us_listed_unclassified"}
+        return [(f"{folder[kind]}/{frequency}", f"year={year}", part)
+                for (kind, year), part in rows.groupby([rows["security_type"], rows["ts"].dt.year])]
     if provider == "alpaca_crypto":
         category, stamp = "crypto/spot_bars/" + ("daily" if obj.url.find("timeframe=1Day") > 0 else "hourly"), "ts"
     elif "global_round_id" in rows:
@@ -244,6 +255,12 @@ TABLE_LIMITS = {
     "alpaca_crypto": ["single venue (ALPACA); never combined with other venues",
                       "bars without trades (trades == 0) carry quote mid-prices, not transaction prices",
                       "Alpaca market-data terms for stored historical crypto data are unconfirmed (licence CONDITIONAL)"],
+    "alpaca_stocks": ["consolidated SIP bars via Alpaca's free plan; adjustment column says raw or split/dividend-adjusted",
+                      "current symbols mapped back in time (asof today): survivorship bias, delisted names are absent",
+                      "Alpaca market-data terms for stored historical data are unconfirmed (licence CONDITIONAL)"],
+    "databento": ["single-venue or consolidated bars as named by venue; never merged across venues",
+                  "unadjusted prices; corporate actions not included",
+                  "Databento licence and exchange terms for retained historical data unconfirmed (CONDITIONAL)"],
     "faironchain": ["CC BY-SA 4.0: credit Deep Mining Lab / FairOnChain; adaptations distributed must stay CC BY-SA",
                     "oracle rounds and DEX swaps are distinct price types and are never merged with exchange prices",
                     "extract restricted to the signed window by the confined worker; later rows were never stored"],
@@ -285,6 +302,9 @@ def category(series: str) -> str:
         return "macroeconomics/employment/monthly"
     if series.startswith("PRS"):
         return "macroeconomics/productivity/quarterly"
+    if series.startswith("BEA_"):
+        group = "gdp" if series.startswith("BEA_T1") else "consumption_income"
+        return f"macroeconomics/{group}/" + {"Q": "quarterly", "M": "monthly", "A": "annual"}[series[-1]]
     if series.startswith(("FF3_", "FF5_", "MOM_")):
         group = "market_factors" if series.split("_", 1)[1].startswith(("MKT_RF_", "RF_")) else "style_factors"
         return f"factors/{group}/{series.rsplit('_', 1)[1].lower()}"
@@ -324,10 +344,10 @@ def integrate(dataset_dir: Path, root: Path | None = None) -> dict:
     source = json.loads((dataset_dir / "dataset.json").read_text())
     if source.get("kind") == "table":
         groups = {}
-        for name in sorted(source["files"]):
-            parts = name.split("/")
-            groups.setdefault("/".join(parts[:3]), []).append(("/".join(parts[3:]), name))
         keys = source["keys"]
+        for name in sorted(source["files"]):
+            folder = next(c for c in keys if name.startswith(c + "/"))
+            groups.setdefault(folder, []).append((name[len(folder) + 1:], name))
     else:
         frame, _ = load_historical(dataset_dir)
         frame["category"] = frame["series"].map(category)
@@ -398,7 +418,7 @@ def tree_report(root: Path | None = None) -> dict:
     """Cumulative coverage and diagnostic sufficiency of the shared historical tree (metadata only)."""
     root = Path(root or default_root())
     report = {"root_relative": "autotrader/state/data/historical", "categories": {}}
-    for meta_path in sorted(root.glob("*/*/*/dataset.json")):
+    for meta_path in sorted(set(root.glob("*/*/dataset.json")) | set(root.glob("*/*/*/dataset.json"))):
         name = str(meta_path.parent.relative_to(root))
         meta = json.loads(meta_path.read_text())
         entry = {"dataset_json_sha256": sha(meta_path.read_bytes()), "observations": meta["observations"],
@@ -424,15 +444,21 @@ def tree_report(root: Path | None = None) -> dict:
                          submissions_by_form={k: int(v) for k, v in subs["form"].value_counts().head(12).items()})
         else:
             stamp = {"crypto/oracle_prices/rounds": "round_updated_at_utc", "crypto/dex_swaps/events": "timestamp"}.get(name, "ts")
-            columns = ["instrument_id", stamp] + (["close", "trades"] if stamp == "ts" else [])
-            frame = pd.concat([pd.read_parquet(f, columns=columns) for f in files], ignore_index=True)
+            import pyarrow.parquet as pq
+
+            wanted = ["instrument_id", stamp] + (["close", "trades", "adjustment"] if stamp == "ts" else [])
+            frame = pd.concat([pd.read_parquet(f, columns=[c for c in wanted if c in pq.read_schema(f).names])
+                               for f in files], ignore_index=True)
             entry["evidence_type"] = "market_prices" if stamp == "ts" else ("oracle_prices" if "oracle" in name else "dex_swaps")
             per = {}
-            for instrument, g in frame.groupby("instrument_id"):
+            keys = ["instrument_id"] + (["adjustment"] if "adjustment" in frame else [])
+            for group_key, g in frame.groupby(keys):
+                instrument = "|".join(group_key) if isinstance(group_key, tuple) else group_key
                 g = g.sort_values(stamp)
                 item = {"observations": len(g), "first": str(g[stamp].min()), "last": str(g[stamp].max())}
-                if stamp == "ts":
+                if "trades" in g:
                     item["bars_without_trades"] = int((g["trades"] == 0).sum())
+                if stamp == "ts":
                     if name.endswith("/daily"):
                         returns = np.diff(np.log(g["close"].to_numpy())) * 100
                         item["daily_log_return_information"] = _returns_information(returns[np.isfinite(returns)])
@@ -446,7 +472,7 @@ def tree_report(root: Path | None = None) -> dict:
     report["limits"] = ["counts are stored observations, not independent evidence; overlapping sources are deduplicated by key",
                         "indicators, fundamentals, oracle answers and DEX swaps are not tradable returns of the target universe",
                         "effective n and minimum detectable effects are diagnostic and confer no qualification",
-                        "no equity or ETF price history has been acquired; the 83-instrument equity cohort remains unfilled"]
+                        "instrument keys are instrument_id|adjustment where adjustments differ; raw and adjusted bars are not independent"]
     return report
 
 

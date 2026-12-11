@@ -1,0 +1,10 @@
+Provider: Alpaca Market Data API, historical stock bars (GET https://data.alpaca.markets/v2/stocks/bars, feed=sip).
+Plan: Basic (free). https://docs.alpaca.markets/docs/about-market-data-api lists Basic as "Free", historical data
+"Since 2016", limitation "latest 15 minutes", 200 historical calls per minute. All requested data ends before 2024.
+Access: account keys injected at run time by the service manager; never signed, logged or stored. Only market-data GETs
+are made; no trading endpoint is called and no order can be placed.
+Rights: CONDITIONAL. Alpaca's market-data agreement could not be read in full; storage and internal research use of
+historical SIP data are not confirmed in writing.
+Permitted use recorded: internal_commercial_research (owner decision 2026-12-11, conditional on the agreement above).
+Attribution: Source: Alpaca Market Data (SIP), retrieved <date>.
+Limits: symbols are mapped from today's tickers (survivorship: delisted names are absent); raw and adjusted bars are both kept.

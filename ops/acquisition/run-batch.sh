@@ -50,10 +50,20 @@ WORKER=(systemd-run --quiet --wait --pipe --collect --uid="$W" --gid="$W" --work
   --property=InaccessiblePaths=-/var/lib/vibe-acq/published --property=InaccessiblePaths=-/root
   --property=ProtectKernelTunables=yes --property=ProtectControlGroups=yes --property=RestrictAddressFamilies=AF_INET)
 CMD=(/usr/bin/env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 "$PY" -I -m autotrader.acquisition_batch)
+CREDS=()  # provider credentials go to the run step only, through systemd LoadCredential (never on disk in the store)
+for name in $("${RUN[@]}" -c '
+import json, sys
+names = {"alpaca": ["alpaca-key-id", "alpaca-secret"], "databento": ["databento"], "bea": ["bea"]}
+plan = json.load(open(sys.argv[1]))["authorization"]["permit"]["objects"]
+print(" ".join(sorted({n for o in plan if o.get("credential") for n in names[o["credential"]]})))' "$PLAN"); do
+  f=/etc/vibe-acq/credentials/$name
+  [[ -f $f && ! -L $f && $(stat -c %u:%a "$f") == 0:600 ]] || { echo "Missing root-only credential $f; run install-credentials.sh" >&2; exit 1; }
+  CREDS+=(--property=LoadCredential=$name:$f)
+done
 echo "== recover interrupted attempts (no network; they stay charged against the retry budget)"
 "${WORKER[@]}" --property=IPAddressDeny=any --property=RuntimeMaxSec=120 "${CMD[@]}" recover --batch-id "$BATCH" --worker-stopped
 echo "== run $BATCH (egress only to $ALLOW, max ${MAXSEC}s)"
-"${WORKER[@]}" --property=IPAddressDeny=any --property="IPAddressAllow=$ALLOW" --property=RuntimeMaxSec="$MAXSEC" \
+"${WORKER[@]}" "${CREDS[@]}" --property=IPAddressDeny=any --property="IPAddressAllow=$ALLOW" --property=RuntimeMaxSec="$MAXSEC" \
   "${CMD[@]}" run --plan "$PLAN"
 echo "== promote (no network)"
 "${WORKER[@]}" --property=IPAddressDeny=any --property=RuntimeMaxSec=600 \

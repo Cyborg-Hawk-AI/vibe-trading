@@ -39,4 +39,4 @@ After a crash, the operator confirms the worker stopped and runs the worker `rec
 
 ## Review status
 - 71178d7 through 96a946c: independently reviewed (Phase 2A consolidated independent review).
-- a64d2d9, b9f62f6 (batch acquisition, processing, ops) the live market-data commits eac735f, 2d326fa the SEC batch and historical-tree commit c80d26a, and the factor, crypto-bar and on-chain adapters with staged extracts: reviewed by the implementation agent only. **Independent review pending.** The work is published as engineering infrastructure, not as approved research, and it confers no statistical qualification.
+- a64d2d9, b9f62f6 (batch acquisition, processing, ops) the live market-data commits eac735f, 2d326fa the SEC batch and historical-tree commit c80d26a, the factor, crypto-bar and on-chain adapters with staged extracts, and the credentialed Alpaca, Databento and BEA adapters: reviewed by the implementation agent only. **Independent review pending.** The work is published as engineering infrastructure, not as approved research, and it confers no statistical qualification.

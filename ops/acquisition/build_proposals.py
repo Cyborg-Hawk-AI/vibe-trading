@@ -5,6 +5,7 @@ Every proposal is data for the independent approver; nothing here is authorizati
 """
 import argparse
 import hashlib
+import os
 import socket
 import sys
 import urllib.request
@@ -185,9 +186,135 @@ def faironchain():
                     {"files.deepmining.ch": ipv4("files.deepmining.ch")}, objects, 2000)
 
 
+def cohort():
+    from autotrader.universe import PENNY_LIQUID, US_LIQUID
+
+    etfs = set(s.removesuffix(".US") for s in US_LIQUID[US_LIQUID.index("SPY.US"):])
+    names = list(dict.fromkeys(s.removesuffix(".US") for s in US_LIQUID + PENNY_LIQUID))
+    return [("ETF" if n in etfs else "EQUITY", n) for n in names]
+
+
+def alpaca_stocks():
+    objects = []
+    for kind, symbol in cohort():
+        spans = [("1Day", "raw", 2016, 2023), ("1Day", "all", 2016, 2023)] + [("1Hour", "raw", y, y) for y in range(2016, 2024)]
+        for timeframe, adjustment, first, last in spans:
+            url = (f"https://data.alpaca.markets/v2/stocks/bars?symbols={symbol}&timeframe={timeframe}"
+                   f"&start={first}-01-01T00:00:00Z&end={last}-12-31T23:59:59Z&limit=10000&adjustment={adjustment}"
+                   "&feed=sip&sort=asc")
+            objects.append({"object_id": f"alpaca-{symbol.lower()}-{timeframe.lower()}-{adjustment}-{first}-{last}",
+                            "adapter": "alpaca-stock-bars-v1", "method": "GET", "url": url, "body": None,
+                            "credential": "alpaca", "window": {"start": f"{first}-01-01T00:00:00Z",
+                                                               "end": f"{last + 1}-01-01T00:00:00Z"},
+                            "instruments": [f"{kind}:{symbol}"], "fields": ["ohlcv"], "identity": {},
+                            "max_bytes": 4 * 1048576, "max_rows": 10_000})
+    return proposal("alpaca-stocks-2016-2023-b1", "alpaca_stocks", "equities", LICENSES / "alpaca-stocks.txt",
+                    {"data.alpaca.markets": ipv4("data.alpaca.markets")}, objects, 500)
+
+
+BEA_TABLES = [("T10101", "Q"), ("T10105", "Q"), ("T10106", "Q"), ("T10109", "Q"), ("T20600", "M"), ("T20805", "M")]
+
+
+def bea():
+    years = ",".join(str(y) for y in range(1990, 2024))
+    objects = [{"object_id": f"bea-nipa-{table.lower()}-{freq.lower()}", "adapter": "bea-nipa-json-v1", "method": "GET",
+                "url": f"https://apps.bea.gov/api/data?method=GetData&datasetname=NIPA&TableName={table}&Frequency={freq}"
+                       f"&Year={years}&ResultFormat=JSON", "body": None, "credential": "bea",
+                "window": {"start": "1990-01-01T00:00:00Z", "end": "2024-01-01T00:00:00Z"},
+                "instruments": [table], "fields": ["value"], "identity": {}, "max_bytes": 32 * 1048576, "max_rows": 200_000}
+               for table, freq in BEA_TABLES]
+    return proposal("bea-nipa-1990-2023-b1", "us_bea", "macro", LICENSES / "us-bea.txt",
+                    {"apps.bea.gov": ipv4("apps.bea.gov")}, objects, 1500)
+
+
+DB = "https://hist.databento.com/v0/"
+DB_BUDGET = float(os.environ.get("DATABENTO_BUDGET_USD", "100"))
+
+
+def _db(path):
+    import base64
+    import json
+
+    request = urllib.request.Request(DB + path, headers={"User-Agent": "vibe-research-acquisition/1", "Authorization":
+                                     "Basic " + base64.b64encode((os.environ["DATABENTO_API_KEY"] + ":").encode()).decode()})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return json.loads(response.read())
+
+
+def _quarters(start, end):
+    from datetime import date
+
+    current = date.fromisoformat(start)
+    stop = date.fromisoformat(end)
+    while current < stop:
+        nxt = date(current.year + (current.month > 9), (current.month - 1) // 3 * 3 % 12 + 4 if current.month <= 9 else 1, 1)
+        yield current.isoformat(), min(nxt, stop).isoformat()
+        current = nxt
+
+
+def databento():
+    from urllib.parse import urlencode
+
+    ranges = {}
+    for name in ("EQUS.SUMMARY", "XNAS.ITCH", "XNYS.PILLAR", "ARCX.PILLAR"):
+        info = _db(f"metadata.get_dataset_range?dataset={name}")
+        ranges[name] = str(info.get("start") or info.get("start_date"))[:10]
+    classified = cohort()
+    symbols = ",".join(sorted(s for _, s in classified))
+    groups = [("EQUS.SUMMARY", "ohlcv-1d", "ALL_SYMBOLS", "quarter"), ("XNAS.ITCH", "ohlcv-1d", "ALL_SYMBOLS", "quarter"),
+              ("XNAS.ITCH", "ohlcv-1h", symbols, "quarter"), ("XNYS.PILLAR", "ohlcv-1d", "ALL_SYMBOLS", "quarter"),
+              ("ARCX.PILLAR", "ohlcv-1d", "ALL_SYMBOLS", "quarter")]
+    objects, spent, report = [], 0.0, []
+    for dataset, schema, chosen, _ in groups:
+        start = max(ranges[dataset], "2016-01-01")
+        if start >= "2024-01-01":
+            report.append((dataset, schema, "starts after the development cutoff"))
+            continue
+        batch, cost = [], 0.0
+        for first, last in _quarters(start, "2024-01-01"):
+            query = {"dataset": dataset, "schema": schema, "symbols": chosen, "stype_in": "raw_symbol",
+                     "start": f"{first}T00:00:00Z", "end": f"{last}T00:00:00Z"}
+            price = float(_db("metadata.get_cost?" + urlencode(dict(query, mode="historical-streaming"))))
+            url = DB + "timeseries.get_range?" + "&".join(f"{k}={v}" for k, v in query.items()) + \
+                "&encoding=csv&compression=none&pretty_px=true&pretty_ts=true&map_symbols=true"
+            instruments = ["ALL_SYMBOLS"] if chosen == "ALL_SYMBOLS" else [f"{k}:{s}" for k, s in classified]
+            batch.append({"object_id": f"db-{dataset.lower().replace('.', '-')}-{schema}-{first}", "adapter":
+                          "databento-range-csv-v1", "method": "GET", "url": url, "body": None, "credential": "databento",
+                          "quoted_cost_usd": round(price, 6), "window": {"start": f"{first}T00:00:00Z", "end": f"{last}T00:00:00Z"},
+                          "instruments": instruments, "fields": [schema], "identity": {},
+                          "max_bytes": 256 * 1048576, "max_rows": 6_000_000})
+            cost += price
+        if spent + cost <= DB_BUDGET:
+            objects += batch
+            spent += cost
+            report.append((dataset, schema, f"included ${cost:.2f}"))
+        else:
+            report.append((dataset, schema, f"excluded: ${cost:.2f} would exceed the ${DB_BUDGET:.2f} cap"))
+    for line in report:
+        print("Databento", *line)
+    print(f"Databento quoted total ${spent:.2f} of cap ${DB_BUDGET:.2f}")
+    if not objects:
+        return None
+    doc = proposal("databento-equities-b1", "databento", "equities", LICENSES / "databento.txt",
+                   {"hist.databento.com": ipv4("hist.databento.com")}, objects, 1000)
+    doc["permit"]["retry"]["max_attempts_per_object"] = 1  # a failed download may still be billed
+    doc["permit"]["budgets"].update(max_requests=len(objects), max_rows=sum(o["max_rows"] for o in objects),
+                                    max_bytes=sum(o["max_bytes"] for o in objects),
+                                    max_cost_usd=round(min(DB_BUDGET, 125), 2))
+    return doc
+
+
 args.out.mkdir(parents=True, exist_ok=True)
-for build in (treasury, bls, french, alpaca, faironchain) + ((sec,) if args.sec_user_agent else ()):
+
+builders = [treasury, bls, french, alpaca, faironchain]
+builders += [sec] if args.sec_user_agent else []
+builders += [bea] if os.environ.get("BEA_API_KEY") else []
+builders += [alpaca_stocks] if os.environ.get("APCA_API_KEY_ID") else []
+builders += [databento] if os.environ.get("DATABENTO_API_KEY") else []
+for build in builders:
     doc = build()
+    if doc is None:
+        continue
     path = args.out / f"{doc['permit']['batch_id']}.proposal.json"
     path.write_bytes(encoded(doc))
     print(path, len(doc["permit"]["objects"]), "objects", doc["permit"]["budgets"], doc["permit"]["destinations"])
