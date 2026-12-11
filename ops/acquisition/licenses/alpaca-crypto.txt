@@ -1,0 +1,11 @@
+Provider: Alpaca, historical crypto bars (GET https://data.alpaca.markets/v1beta3/crypto/us/bars).
+Access: https://docs.alpaca.markets/docs/about-market-data-api says "With the exception of historical crypto data,
+all market data endpoints require authentication"; no key, account or payment is used.
+Venue: https://docs.alpaca.markets/docs/historical-crypto-data-1 says "Since Alpaca now executes all crypto orders in
+its own exchange, the v1beta3 crypto market data endpoints no longer distribute data from other providers, but from
+Alpaca itself". Earlier history may come from Alpaca's former upstream sources; the venue is recorded as ALPACA.
+"Crypto bars contain quote mid-prices": bars without trades are mid-quote values.
+Rights: CONDITIONAL. The Market Data Master Services Agreement could not be read in full; no clause permitting or
+forbidding storage for internal research was found. Confirm with Alpaca before relying on it beyond development.
+Permitted use recorded: internal_commercial_research (owner decision 2026-12-11, conditional on the agreement above).
+Attribution: Source: Alpaca historical crypto market data, retrieved <date>.

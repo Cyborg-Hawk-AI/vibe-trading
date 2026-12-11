@@ -21,13 +21,17 @@ All signed historical batches are routed by what the data is, never by vendor. P
       macroeconomics/inflation/monthly/          year=YYYY/part-0.parquet      CPI (CU*), PPI (WPU*), import prices (EIU*)
       macroeconomics/employment/monthly/         year=YYYY/part-0.parquet      CPS (LN*), CES payrolls and earnings, JOLTS
       macroeconomics/productivity/quarterly/     year=YYYY/part-0.parquet      PRS*
-      fundamentals/financial_statements/filings/ filed_quarter=YYYYqN/part-0.parquet   SEC primary-statement facts
+      fundamentals/financial_statements/filings/ filed_quarter=YYYYqN/part-<object>.parquet   SEC primary-statement facts
+      factors/market_factors/{daily,monthly}/    year=YYYY/part-0.parquet      FF3_/FF5_ MKT_RF and RF, percent
+      factors/style_factors/{daily,monthly}/     year=YYYY/part-0.parquet      FF3_/FF5_ SMB HML RMW CMA, MOM_MOM, percent
+      crypto/spot_bars/{daily,hourly}/           year=YYYY/part-<object>.parquet   CRYPTO_SPOT:<SYM>/USD@ALPACA OHLCV
+      crypto/oracle_prices/rounds/               year=YYYY/part-<object>.parquet   ORACLE:<BASE>/<QUOTE>@CHAINLINK:<proxy>
+      crypto/dex_swaps/events/                   year=YYYY/part-<object>.parquet   DEX_SWAP:<BASE>/<QUOTE>@<DEX>_<VER>:<pool>
 
 More categories follow the same pattern (`<asset_class>/<category>/<frequency>/`). Planned paths, not yet populated:
 - `equities/daily`, `etfs/daily`, `etfs/intraday_5m`
-- `crypto/daily`, `crypto/trades_quotes`
+- `crypto/trades_quotes`
 - `fundamentals/corporate_actions`
-- `factors/style/daily`
 
 `python -m autotrader.acquisition_processing ... --integrate` appends a verified batch into this tree:
 - Only touched partitions are rewritten.
@@ -35,6 +39,10 @@ More categories follow the same pattern (`<asset_class>/<category>/<frequency>/`
 - Each source batch is recorded once, with `rows_offered` and `net_new`.
 
 The tree is a working copy. An experiment must cite a frozen class C snapshot of the files it reads, by their SHA-256 hashes, and never the live tree.
+
+**Price types are never merged.** Exchange bars, oracle answers and individual DEX swaps sit in separate categories, and every row carries its own `instrument_id`, venue or pool, and provider. Alpaca bars with `trades == 0` are mid-quote values, not trades. Factor files from different models stay separate even when a column name repeats (FF3 and FF5 `SMB` differ), and `FF3_MKT_RF` and `FF5_MKT_RF` are the same market series, so they are not independent evidence.
+
+**Full-history sources** (French, FairOnChain): the confined worker keeps only rows before 2024-01-01. The published object is that extract (gzip CSV), so later rows never reach development storage.
 
 ## Instrument identity
 - **Live crypto:** `CRYPTO_SPOT:<BASE>/<QUOTE>@<VENUE>`, for example `CRYPTO_SPOT:BTC/USD@KRAKEN`. The venue is always part of the identity. Prices from different venues or feeds are never merged. Derivatives will use a separate `CRYPTO_PERP:` or `CRYPTO_FUT:` namespace and separate datasets.

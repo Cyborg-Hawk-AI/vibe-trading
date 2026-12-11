@@ -51,7 +51,7 @@ def head(url, user_agent="vibe-research-acquisition/1", strong_etag=True):
     return etag, size
 
 
-def proposal(batch_id, provider, asset_class, license_file, destinations, objects, interval_ms):
+def proposal(batch_id, provider, asset_class, license_file, destinations, objects, interval_ms, storage_factor=1):
     window = {"start": min(o["window"]["start"] for o in objects), "end": max(o["window"]["end"] for o in objects)}
     registration = register_plan(dict(DESIGN, hypothesis_id=batch_id, dataset_identity=batch_id,
                                       multiplicity_family=batch_id, window=window))
@@ -67,7 +67,7 @@ def proposal(batch_id, provider, asset_class, license_file, destinations, object
             "window": window, "destinations": destinations, "caller": "set-by-approver",
             "registration_sha256": registration["sha256"], "expires": "2000-01-01T00:00:00Z",
             "budgets": {"max_requests": attempts * len(objects), "max_rows": attempts * sum(o["max_rows"] for o in objects),
-                        "max_bytes": attempts * raw, "max_storage_bytes": raw + 1048576},
+                        "max_bytes": attempts * raw, "max_storage_bytes": storage_factor * raw + 1048576},
             "retry": {"max_attempts_per_object": attempts, "min_request_interval_ms": interval_ms, "failures_charged": True},
             "objects": objects}
     return {"permit": body, "registration": registration}
@@ -120,8 +120,73 @@ def sec():
                     {"www.sec.gov": ipv4("www.sec.gov")}, objects, 1000)
 
 
+FRENCH_FILES = ["F-F_Research_Data_Factors", "F-F_Research_Data_5_Factors_2x3", "F-F_Momentum_Factor"]
+ALPACA_SYMBOLS = ["BTC", "ETH", "LTC", "BCH", "LINK", "UNI", "AAVE", "DOGE", "SUSHI", "MKR", "YFI", "BAT", "GRT", "SOL",
+                  "DOT", "AVAX", "MATIC", "SHIB", "USDT", "USDC", "CRV", "XTZ", "TRX", "ALGO"]
+FOC_LIST = "https://files.deepmining.ch/api/resources/ethereum/prices/"
+MAX_OBJECT = 256 * 1024 * 1024
+
+
+def french():
+    objects = []
+    for stem in FRENCH_FILES:
+        for suffix in ("_daily", ""):
+            url = f"https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/{stem}{suffix}_CSV.zip"
+            _, size = head(url, strong_etag=False)
+            objects.append({"object_id": f"{stem}{suffix}".lower().replace("_", "-"), "adapter": "french-factors-zip-v1",
+                            "method": "GET", "url": url, "body": None,
+                            "window": {"start": "1926-01-01T00:00:00Z", "end": "2024-01-01T00:00:00Z"},
+                            "instruments": [stem + suffix], "fields": ["factor_returns_pct"], "identity": {},
+                            "max_bytes": min(MAX_OBJECT, 4 * size), "max_rows": 400_000})
+    return proposal("french-factors-1926-2023-b1", "french_library", "factors", LICENSES / "french-library.txt",
+                    {"mba.tuck.dartmouth.edu": ipv4("mba.tuck.dartmouth.edu")}, objects, 2000, storage_factor=8)
+
+
+def alpaca():
+    objects = []
+    for symbol in ALPACA_SYMBOLS:
+        spans = [("1Day", 2021, 2023)] + [("1Hour", y, y) for y in (2021, 2022, 2023)]
+        for timeframe, first, last in spans:
+            url = (f"https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols={symbol}%2FUSD&timeframe={timeframe}"
+                   f"&start={first}-01-01T00:00:00Z&end={last}-12-31T23:59:59Z&limit=10000&sort=asc")
+            objects.append({"object_id": f"alpaca-{symbol.lower()}-{timeframe.lower()}-{first}-{last}",
+                            "adapter": "alpaca-crypto-bars-v1", "method": "GET", "url": url, "body": None,
+                            "window": {"start": f"{first}-01-01T00:00:00Z", "end": f"{last + 1}-01-01T00:00:00Z"},
+                            "instruments": [f"{symbol}/USD"], "fields": ["ohlcv"], "identity": {},
+                            "max_bytes": 4 * 1048576, "max_rows": 10_000})
+    return proposal("alpaca-crypto-2021-2023-b1", "alpaca_crypto", "crypto", LICENSES / "alpaca-crypto.txt",
+                    {"data.alpaca.markets": ipv4("data.alpaca.markets")}, objects, 500)
+
+
+def faironchain():
+    import json
+
+    login = urllib.request.Request("https://files.deepmining.ch/api/login", data=b"{}", method="POST",
+                                   headers={"Content-Type": "application/json", "User-Agent": "vibe-research-acquisition/1"})
+    token = urllib.request.urlopen(login, timeout=30).read().decode()
+    listing = urllib.request.Request(FOC_LIST, headers={"X-Auth": token, "User-Agent": "vibe-research-acquisition/1"})
+    items = json.load(urllib.request.urlopen(listing, timeout=30))["items"]
+    objects, skipped = [], []
+    for item in sorted(items, key=lambda i: i["name"]):
+        name = item["name"]
+        if not name.endswith(".csv") or name.startswith("crvusd_"):  # the Curve pool starts in 2026
+            continue
+        if item["size"] > MAX_OBJECT:
+            skipped.append((name, item["size"]))
+            continue
+        stem = name.removesuffix(".csv")
+        objects.append({"object_id": stem, "adapter": "foc-prices-csv-v1", "method": "GET",
+                        "url": f"https://files.deepmining.ch/api/raw/ethereum/prices/{name}", "body": None,
+                        "window": {"start": "2019-12-01T00:00:00Z", "end": "2024-01-01T00:00:00Z"},
+                        "instruments": [stem], "fields": ["chain_prices"], "identity": {},
+                        "max_bytes": min(MAX_OBJECT, int(item["size"] * 1.1)), "max_rows": 4_000_000})
+    print("FairOnChain files above the per-object cap, deferred:", skipped)
+    return proposal("faironchain-prices-2019-2023-b1", "faironchain", "crypto", LICENSES / "faironchain.txt",
+                    {"files.deepmining.ch": ipv4("files.deepmining.ch")}, objects, 2000)
+
+
 args.out.mkdir(parents=True, exist_ok=True)
-for build in (treasury, bls) + ((sec,) if args.sec_user_agent else ()):
+for build in (treasury, bls, french, alpaca, faironchain) + ((sec,) if args.sec_user_agent else ()):
     doc = build()
     path = args.out / f"{doc['permit']['batch_id']}.proposal.json"
     path.write_bytes(encoded(doc))

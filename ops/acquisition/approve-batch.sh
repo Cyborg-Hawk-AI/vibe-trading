@@ -49,7 +49,7 @@ echo "== observing fixed-object identities under worker confinement"
 systemd-run --quiet --wait --pipe --collect --uid="$W" --gid="$W" \
   --property=ProtectSystem=strict --property=ProtectHome=yes --property=PrivateTmp=yes --property=NoNewPrivileges=yes \
   --property=InaccessiblePaths=-/mnt --property=InaccessiblePaths=-/run/WSL --property=InaccessiblePaths=-/var/lib/vibe-acq \
-  --property=RestrictAddressFamilies=AF_INET --property=IPAddressDeny=any $ALLOW --property=RuntimeMaxSec=1800 \
+  --property=RestrictAddressFamilies=AF_INET --property=IPAddressDeny=any $ALLOW --property=RuntimeMaxSec=7200 \
   /usr/bin/env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 "$PY" -I -m autotrader.acquisition_batch resolve \
   --proposal - --caller "$CALLER" --expires "$EXPIRES" < proposal.json > resolved.json
 "${CLI[@]}" review --proposal resolved.json | tee summary.txt

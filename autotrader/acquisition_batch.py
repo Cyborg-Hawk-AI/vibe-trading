@@ -53,6 +53,7 @@ class Adapter:
     check: Callable
     parse: Callable
     requires_identity: bool
+    staged: Callable | None = None  # loader for a confined pre-cutoff extract; the full download is never stored
 
 
 def _treasury_rows(payload, obj):
@@ -222,11 +223,217 @@ def _sec_fsds_rows(payload, obj):
     return out
 
 
+# ---------------------------------------------------------------- staged extracts (full-history sources)
+
+def stage_bytes(frame) -> bytes:
+    """Deterministic gzip CSV of an already window-restricted extract."""
+    import gzip
+
+    return gzip.compress(frame.to_csv(index=False, lineterminator="\n").encode(), compresslevel=6, mtime=0)
+
+
+def _read_stage(payload, dates=(), text=()):
+    import gzip
+    import io
+
+    import pandas as pd
+
+    frame = pd.read_csv(io.BytesIO(gzip.decompress(payload)), dtype={c: str for c in text}, keep_default_na=True)
+    for column in dates:
+        frame[column] = pd.to_datetime(frame[column], utc=True, format="ISO8601")
+    return frame
+
+
+def _restrict(frame, column, obj):
+    """Keep only rows inside the signed window; everything later is dropped inside the confined worker."""
+    stamps = frame[column]
+    keep = (stamps >= obj.window.start) & (stamps < obj.window.end)
+    if stamps.isna().any():
+        raise ValueError("Rows without a timestamp")
+    return frame[keep].reset_index(drop=True)
+
+
+FRENCH = re.compile(r"https://mba\.tuck\.dartmouth\.edu/pages/faculty/ken\.french/ftp/"
+                    r"(F-F_Research_Data_Factors|F-F_Research_Data_5_Factors_2x3|F-F_Momentum_Factor)(_daily)?_CSV\.zip")
+FRENCH_PREFIX = {"F-F_Research_Data_Factors": "FF3", "F-F_Research_Data_5_Factors_2x3": "FF5", "F-F_Momentum_Factor": "MOM"}
+
+
+def _check_french(obj):
+    match = FRENCH.fullmatch(obj.url)
+    if (not match or obj.method != "GET" or obj.body is not None or obj.fields != ("factor_returns_pct",)
+            or obj.instruments != (match[1] + (match[2] or ""),) or obj.identity != Identity()):
+        raise ValueError("French library objects are fixed factor-file GETs")
+
+
+def _french_rows(payload, obj):
+    """First (daily or monthly) table of a Fama/French CSV: percent returns, -99.99/-999 are missing."""
+    import io
+    import zipfile
+
+    import pandas as pd
+
+    match = FRENCH.fullmatch(obj.url)
+    daily = bool(match[2])
+    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+        names = [n for n in archive.namelist() if n.lower().endswith(".csv")]
+        if len(names) != 1 or archive.getinfo(names[0]).file_size > 64 << 20:
+            raise ValueError("French archive must hold one bounded CSV")
+        lines = archive.read(names[0]).decode("latin-1").splitlines()
+    pattern = re.compile(r"^\s*(\d{8})\s*," if daily else r"^\s*(\d{6})\s*,")
+    start = next((i for i, line in enumerate(lines) if pattern.match(line)), None)
+    if start is None or not lines[start - 1].lstrip().startswith(","):
+        raise ValueError("French table header not found")
+    columns = [c.strip() for c in lines[start - 1].split(",")[1:]]
+    if not columns or any(not re.fullmatch(r"[A-Za-z-]{2,8}", c) for c in columns):
+        raise ValueError("Unexpected French columns")
+    out = []
+    for line in lines[start:]:
+        if not pattern.match(line):
+            break
+        cells = [c.strip() for c in line.split(",")]
+        if len(cells) != len(columns) + 1:
+            raise ValueError("Ragged French row")
+        stamp = cells[0]
+        day = date(int(stamp[:4]), int(stamp[4:6]), int(stamp[6:]) if daily else 1)
+        moment = datetime(day.year, day.month, day.day, tzinfo=UTC)
+        if not obj.window.start <= moment < obj.window.end:
+            continue
+        for name, raw in zip(columns, cells[1:]):
+            value = float(Decimal(raw))
+            if value in (-99.99, -999.0):
+                continue
+            series = f"{FRENCH_PREFIX[match[1]]}_{name.upper().replace('-', '_')}_{'DAILY' if daily else 'MONTHLY'}"
+            out.append({"series": series, "observation_date": day.isoformat(),
+                        "period": day.isoformat() if daily else f"{day.year}-M{day.month:02d}", "value": value})
+    if not out or len(out) > obj.max_rows:
+        raise ValueError("French extract is empty or exceeds the row cap")
+    return pd.DataFrame(out)
+
+
+ALPACA_BARS = re.compile(r"https://data\.alpaca\.markets/v1beta3/crypto/us/bars\?symbols=([A-Z0-9]{2,10})%2FUSD"
+                         r"&timeframe=(1Day|1Hour)&start=(\d{4}-\d\d-\d\dT00:00:00Z)&end=(\d{4}-\d\d-\d\dT23:59:59Z)"
+                         r"&limit=10000&sort=asc")
+
+
+def _check_alpaca(obj):
+    match = ALPACA_BARS.fullmatch(obj.url)
+    if (not match or obj.method != "GET" or obj.body is not None or obj.instruments != (f"{match[1]}/USD",)
+            or obj.fields != ("ohlcv",) or obj.identity != Identity()
+            or datetime.fromisoformat(match[3]) != obj.window.start
+            or datetime.fromisoformat(match[4]) + timedelta(seconds=1) != obj.window.end):
+        raise ValueError("Alpaca crypto objects are single-symbol, single-page bar GETs over their exact window")
+
+
+def _alpaca_rows(payload, obj):
+    import pandas as pd
+
+    match = ALPACA_BARS.fullmatch(obj.url)
+    document = parse_json(payload)
+    if set(document) - {"bars", "next_page_token"} or document.get("next_page_token") is not None:
+        raise ValueError("Alpaca response is paginated or malformed; the signed object must fit one page")
+    bars = document.get("bars") or {}
+    if set(bars) - set(obj.instruments):
+        raise ValueError("Alpaca response has unrequested symbols")
+    rows = pd.DataFrame(bars.get(obj.instruments[0], []), columns=["t", "o", "h", "l", "c", "v", "n", "vw"])
+    rows = rows.rename(columns={"t": "ts", "o": "open", "h": "high", "l": "low", "c": "close", "v": "volume",
+                                "n": "trades", "vw": "vwap"})
+    rows["ts"] = pd.to_datetime(rows["ts"], utc=True, format="ISO8601")
+    if len(rows) and ((rows["ts"] < obj.window.start) | (rows["ts"] >= obj.window.end)).any():
+        raise ValueError("Alpaca bar outside the signed window")
+    if rows["ts"].duplicated().any() or len(rows) > obj.max_rows:
+        raise ValueError("Duplicate Alpaca bars or row cap exceeded")
+    symbol = obj.instruments[0]
+    rows.insert(0, "instrument_id", f"CRYPTO_SPOT:{symbol}@ALPACA")
+    rows.insert(1, "symbol", symbol)
+    rows.insert(2, "venue", "ALPACA")
+    rows.insert(3, "timeframe", match[2])
+    return rows
+
+
+FOC = re.compile(r"https://files\.deepmining\.ch/api/raw/ethereum/prices/([a-z0-9_]{3,60})\.csv")
+FOC_ORACLE = ["feed_description", "feed_proxy_address", "aggregator_address", "base_asset", "quote_asset",
+              "global_round_id", "phase", "aggregator_round", "round_started_at_utc", "round_updated_at_utc",
+              "answer_normalized", "answer_raw", "answered_in_round", "answer_status", "extraction_run_id"]
+FOC_SWAP = ["timestamp", "block_number", "transaction_hash", "log_index", "transaction_index", "pool_address",
+            "dex_protocol", "dex_version", "base_token_symbol", "quote_token_symbol", "base_token_address",
+            "quote_token_address", "amount0_normalized", "amount1_normalized", "swap_direction", "pool_tvl_at_block",
+            "slip_1k", "slip_10k", "quality_flags", "extraction_run_id"]
+FOC_TEXT = ["global_round_id", "answer_raw", "answered_in_round", "transaction_hash", "pool_address",
+            "base_token_address", "quote_token_address", "feed_proxy_address", "aggregator_address", "pool_fee_tier",
+            "quality_flags", "extraction_run_id", "phase", "aggregator_round"]
+
+
+def _check_foc(obj):
+    match = FOC.fullmatch(obj.url)
+    if (not match or obj.method != "GET" or obj.body is not None or obj.instruments != (match[1],)
+            or obj.fields != ("chain_prices",) or obj.identity != Identity()):
+        raise ValueError("FairOnChain objects are fixed price-file GETs")
+
+
+def _foc_rows(payload, obj):
+    """Ethereum-mainnet oracle rounds or DEX swaps, restricted to the signed window inside the worker."""
+    import io
+
+    import pandas as pd
+
+    header = payload[:payload.find(b"\n")].decode().split(",")
+    if "global_round_id" in header:
+        wanted, stamp = FOC_ORACLE, "round_updated_at_utc"
+    elif "transaction_hash" in header and len(header) > 5 and header[1].startswith("price_") and header[4].startswith("volume_"):
+        wanted, stamp = FOC_SWAP + ["pool_fee_tier"] * ("pool_fee_tier" in header), "timestamp"
+        wanted = wanted + header[1:2] + header[4:5]
+    else:
+        raise ValueError("Unknown FairOnChain file layout")
+    if missing := set(wanted) - set(header):
+        raise ValueError(f"FairOnChain file lacks {sorted(missing)}")
+    frame = pd.read_csv(io.BytesIO(payload), usecols=wanted, dtype={c: str for c in FOC_TEXT if c in wanted})
+    frame[stamp] = pd.to_datetime(frame[stamp], utc=True, format="ISO8601")
+    for column in ("round_started_at_utc",):
+        if column in frame:
+            frame[column] = pd.to_datetime(frame[column], utc=True, format="ISO8601")
+    frame = _restrict(frame, stamp, obj)
+    if stamp == "timestamp":
+        frame = frame.rename(columns={header[1]: "price", header[4]: "volume_quote"})
+        frame.insert(1, "price_field", header[1])
+        frame.insert(0, "instrument_id", "DEX_SWAP:" + frame["base_token_symbol"] + "/" + frame["quote_token_symbol"]
+                     + "@" + frame["dex_protocol"].str.upper() + "_" + frame["dex_version"].str.upper() + ":" + frame["pool_address"])
+        key = ["pool_address", "transaction_hash", "log_index"]
+    else:
+        frame.insert(0, "instrument_id", "ORACLE:" + frame["base_asset"] + "/" + frame["quote_asset"]
+                     + "@CHAINLINK:" + frame["feed_proxy_address"])
+        key = ["feed_proxy_address", "global_round_id"]
+    if frame.duplicated(key).any() or len(frame) > obj.max_rows:
+        raise ValueError("Duplicate FairOnChain keys or row cap exceeded")
+    frame.insert(1, "file", obj.instruments[0])
+    return frame
+
+
+def _load_foc(payload, obj):
+    frame = _read_stage(payload, text=FOC_TEXT)
+    for column in ("timestamp", "round_updated_at_utc", "round_started_at_utc"):
+        if column in frame:
+            frame[column] = pd_utc(frame[column])
+    return frame
+
+
+def pd_utc(values):
+    import pandas as pd
+
+    return pd.to_datetime(values, utc=True, format="ISO8601")
+
+
+def _load_french(payload, obj):
+    return _read_stage(payload, text=["series", "observation_date", "period"])
+
+
 ADAPTERS = {
     "treasury-archive-csv-v1": Adapter("us_treasury", _check_treasury_archive, _treasury_rows, True),
     "treasury-year-csv-v1": Adapter("us_treasury", _check_treasury_year, _treasury_rows, True),
     "bls-v1-json": Adapter("us_bls", _check_bls, _bls_rows, False),
     "sec-fsds-zip-v1": Adapter("us_sec", _check_sec_fsds, _sec_fsds_rows, True),
+    "french-factors-zip-v1": Adapter("french_library", _check_french, _french_rows, False, _load_french),
+    "alpaca-crypto-bars-v1": Adapter("alpaca_crypto", _check_alpaca, _alpaca_rows, False),
+    "foc-prices-csv-v1": Adapter("faironchain", _check_foc, _foc_rows, False, _load_foc),
 }
 
 
@@ -242,7 +449,8 @@ class Identity(BaseModel):
 class BatchObject(BaseModel):
     model_config = FROZEN
     object_id: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,120}$")
-    adapter: Literal["treasury-archive-csv-v1", "treasury-year-csv-v1", "bls-v1-json", "sec-fsds-zip-v1"]
+    adapter: Literal["treasury-archive-csv-v1", "treasury-year-csv-v1", "bls-v1-json", "sec-fsds-zip-v1",
+                     "french-factors-zip-v1", "alpaca-crypto-bars-v1", "foc-prices-csv-v1"]
     method: Literal["GET", "POST"]
     url: str
     body: dict | None = None
@@ -282,8 +490,8 @@ class BatchPermit(BaseModel):
     model_config = FROZEN
     version: Literal[1]
     batch_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,80}$")
-    provider: Literal["us_treasury", "us_bls", "us_sec"]
-    asset_class: Literal["rates", "macro", "fundamentals"]
+    provider: Literal["us_treasury", "us_bls", "us_sec", "french_library", "alpaca_crypto", "faironchain"]
+    asset_class: Literal["rates", "macro", "fundamentals", "factors", "crypto"]
     license: License
     purpose: Literal["historical_retrospective_diagnostic"]
     eligibility: Literal["development_diagnostic_only"]
@@ -399,6 +607,18 @@ class PinnedHTTPS:
         if obj.identity.etag:
             headers["If-Match"] = obj.identity.etag
         target = parts.path + ("?" + parts.query if parts.query else "")
+        if obj.adapter == "foc-prices-csv-v1":  # the files server issues an anonymous token; no account exists
+            login = Pinned(host, timeout=timeout, context=ssl.create_default_context())
+            try:
+                login.request("POST", "/api/login", body=b"{}", headers={"Content-Type": "application/json",
+                              "Accept-Encoding": "identity", "Connection": "close", "User-Agent": USER_AGENT})
+                answer = login.getresponse()
+                token = answer.read(8193).decode("ascii", "strict")
+                if answer.status != 200 or not re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", token):
+                    raise ValueError("FairOnChain anonymous login failed")
+            finally:
+                login.close()
+            headers["X-Auth"] = token
         connection = Pinned(host, timeout=timeout, context=ssl.create_default_context())
         try:
             connection.request(obj.method, target, body=body, headers=headers)
@@ -616,9 +836,12 @@ class BatchStore:
                     raise PermissionError("Batch expired before transport")
                 payload = self.transport(obj)
                 check_identity(obj, payload)
-                rows = ADAPTERS[obj.adapter].parse(payload, obj)
+                adapter = ADAPTERS[obj.adapter]
+                rows = adapter.parse(payload, obj)
                 if len(rows) > obj.max_rows:
                     raise ValueError("Row cap exceeded")
+                if adapter.staged:  # store only the confined pre-cutoff extract, never the full history
+                    payload = stage_bytes(rows)
                 error = self._finish(permit, obj, value, payload, len(rows))
             except Exception as exc:  # charged failure, recorded with its class
                 error = self._finish(permit, obj, value, payload, error=f"{type(exc).__name__}: {exc}")
@@ -914,3 +1137,9 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def gzip_decompress(payload: bytes) -> bytes:
+    import gzip
+
+    return gzip.decompress(payload)

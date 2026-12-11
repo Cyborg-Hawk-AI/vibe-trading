@@ -81,8 +81,12 @@ def _verified_objects(published: Path, manifest: dict, authority: Ed25519PublicK
         payload = _read_regular(published / "raw" / entry["raw_sha256"])
         if sha(payload) != entry["raw_sha256"]:
             raise ValueError("Raw payload integrity failure")
-        check_identity(obj, payload)
-        rows = ADAPTERS[obj.adapter].parse(payload, obj)
+        adapter = ADAPTERS[obj.adapter]
+        if adapter.staged:  # published bytes are the worker's pre-cutoff extract
+            rows = adapter.staged(payload, obj)
+        else:
+            check_identity(obj, payload)
+            rows = adapter.parse(payload, obj)
         if len(rows) != entry["rows"]:
             raise ValueError("Row count differs from the promoted manifest")
         yield permit, obj, entry, rows
@@ -172,35 +176,71 @@ def _seal(out: Path, report: dict) -> dict:
     return report
 
 
-def build_fundamentals(published: Path, manifest: dict, authority: Ed25519PublicKey, out: Path) -> dict:
-    """One partition per signed filing quarter; facts keep SEC filing date and acceptance time."""
+TABLE_PROVIDERS = {"us_sec", "alpaca_crypto", "faironchain"}
+TABLE_KEYS = {
+    "fundamentals/financial_statements/filings": SEC_KEY,
+    "crypto/spot_bars/daily": ["instrument_id", "timeframe", "ts"],
+    "crypto/spot_bars/hourly": ["instrument_id", "timeframe", "ts"],
+    "crypto/oracle_prices/rounds": ["feed_proxy_address", "global_round_id"],
+    "crypto/dex_swaps/events": ["pool_address", "transaction_hash", "log_index"],
+}
+
+
+def _routes(provider: str, obj, rows: pd.DataFrame):
+    """(category, partition, rows) by what the observations are; venue and provider stay in the rows."""
+    if provider == "us_sec":
+        quarter = f"{obj.window.start.year}q{(obj.window.start.month + 2) // 3}"
+        return [("fundamentals/financial_statements/filings", f"filed_quarter={quarter}", rows)]
+    if provider == "alpaca_crypto":
+        category, stamp = "crypto/spot_bars/" + ("daily" if obj.url.find("timeframe=1Day") > 0 else "hourly"), "ts"
+    elif "global_round_id" in rows:
+        category, stamp = "crypto/oracle_prices/rounds", "round_updated_at_utc"
+    else:
+        category, stamp = "crypto/dex_swaps/events", "timestamp"
+    return [(category, f"year={year}", part) for year, part in rows.groupby(rows[stamp].dt.year)]
+
+
+def build_table(published: Path, manifest: dict, authority: Ed25519PublicKey, out: Path) -> dict:
+    """Event and bar tables: one part file per signed object and partition, written object by object."""
     out.mkdir(parents=True, exist_ok=False)
-    files, filers, forms, total = {}, set(), {}, 0
+    files, instruments, total, categories = {}, set(), 0, {}
     for permit, obj, entry, rows in _verified_objects(published, manifest, authority):
         rows = rows.assign(provider=permit.provider, batch_id=permit.batch_id, object_id=obj.object_id,
-                           raw_sha256=entry["raw_sha256"]).sort_values(SEC_KEY)
-        quarter = f"{obj.window.start.year}q{(obj.window.start.month + 2) // 3}"
-        files[f"filed_quarter={quarter}/part-0.parquet"] = _write(rows, out / f"filed_quarter={quarter}" / "part-0.parquet")
-        filers.update(rows["cik"].unique().tolist())
-        for form, n in rows.drop_duplicates("adsh")["form"].value_counts().items():
-            forms[form] = forms.get(form, 0) + int(n)
+                           raw_sha256=entry["raw_sha256"])
+        if "instrument_id" in rows:
+            instruments.update(rows["instrument_id"].unique().tolist())
+        for category, partition, part in _routes(permit.provider, obj, rows):
+            relative = f"{category}/{partition}/part-{obj.object_id}.parquet"
+            files[relative] = _write(part.sort_values(TABLE_KEYS[category]), out / relative)
+            categories[category] = categories.get(category, 0) + len(part)
         total += len(rows)
-    report = {"dataset_id": manifest["batch_id"], "batch_manifest_sha256": manifest["sha256"], "kind": "sec_fsds_facts",
+    report = {"dataset_id": manifest["batch_id"], "batch_manifest_sha256": manifest["sha256"], "kind": "table",
               "eligibility": manifest["eligibility"], "complete_batch": manifest["complete"],
-              "excluded_objects": manifest["excluded"], "observations": total, "series": len(filers),
-              "filers": len(filers), "submissions_by_form": dict(sorted(forms.items())),
+              "excluded_objects": manifest["excluded"], "observations": total, "series": len(instruments),
+              "instruments": sorted(instruments), "rows_by_category": categories,
+              "keys": {c: TABLE_KEYS[c] for c in categories},
               "raw_bytes": manifest["raw_bytes"], "parquet_bytes": sum(f["bytes"] for f in files.values()),
-              "files": files, "key": SEC_KEY,
-              "limits": ["primary financial statements as reprocessed by the SEC (December 2024 refresh)",
-                         "availability is the SEC acceptance time (accepted_utc); facts are as filed, amendments are separate submissions",
-                         "fundamental facts are not returns and carry no statistical qualification"]}
+              "files": files, "limits": TABLE_LIMITS[manifest["authorization"]["permit"]["provider"]]}
     return _seal(out, report)
+
+
+TABLE_LIMITS = {
+    "us_sec": ["primary financial statements as reprocessed by the SEC (December 2024 refresh)",
+               "availability is the SEC acceptance time (accepted_utc); amendments are separate submissions",
+               "fundamental facts are not returns and carry no statistical qualification"],
+    "alpaca_crypto": ["single venue (ALPACA); never combined with other venues",
+                      "bars without trades (trades == 0) carry quote mid-prices, not transaction prices",
+                      "Alpaca market-data terms for stored historical crypto data are unconfirmed (licence CONDITIONAL)"],
+    "faironchain": ["CC BY-SA 4.0: credit Deep Mining Lab / FairOnChain; adaptations distributed must stay CC BY-SA",
+                    "oracle rounds and DEX swaps are distinct price types and are never merged with exchange prices",
+                    "extract restricted to the signed window by the confined worker; later rows were never stored"],
+}
 
 
 def build_dataset(published: Path, authority: Ed25519PublicKey, out: Path) -> dict:
     manifest = verify_published(published, authority)
-    if verify_batch(manifest["authorization"], authority).provider == "us_sec":
-        return build_fundamentals(published, manifest, authority, out)
+    if verify_batch(manifest["authorization"], authority).provider in TABLE_PROVIDERS:
+        return build_table(published, manifest, authority, out)
     data, duplicates = deduplicate(observations(published, manifest, authority))
     out.mkdir(parents=True, exist_ok=False)
     files = {}
@@ -232,6 +272,9 @@ def category(series: str) -> str:
         return "macroeconomics/employment/monthly"
     if series.startswith("PRS"):
         return "macroeconomics/productivity/quarterly"
+    if series.startswith(("FF3_", "FF5_", "MOM_")):
+        group = "market_factors" if series.split("_", 1)[1].startswith(("MKT_RF_", "RF_")) else "style_factors"
+        return f"factors/{group}/{series.rsplit('_', 1)[1].lower()}"
     raise ValueError(f"No historical category for series {series}")
 
 
@@ -266,18 +309,21 @@ def integrate(dataset_dir: Path, root: Path | None = None) -> dict:
     root = Path(root or default_root())
     dataset_dir = Path(dataset_dir)
     source = json.loads((dataset_dir / "dataset.json").read_text())
-    if source.get("kind") == "sec_fsds_facts":
-        groups = {"fundamentals/financial_statements/filings": [
-            (name.split("/")[0], name) for name in sorted(source["files"])]}
-        key = SEC_KEY
+    if source.get("kind") == "table":
+        groups = {}
+        for name in sorted(source["files"]):
+            parts = name.split("/")
+            groups.setdefault("/".join(parts[:3]), []).append(("/".join(parts[3:]), name))
+        keys = source["keys"]
     else:
         frame, _ = load_historical(dataset_dir)
         frame["category"] = frame["series"].map(category)
         frame["year"] = frame["observation_date"].dt.year
-        groups = {c: [(f"year={y}", g) for y, g in part.groupby("year")] for c, part in frame.groupby("category")}
-        key = SERIES_KEY
+        groups = {c: [(f"year={y}/part-0.parquet", g) for y, g in part.groupby("year")] for c, part in frame.groupby("category")}
+        keys = {c: SERIES_KEY for c in groups}
     report = {}
     for name, parts in groups.items():
+        key = keys[name]
         target = root / name
         target.mkdir(parents=True, exist_ok=True)
         os.chmod(target, 0o755)
@@ -292,14 +338,14 @@ def integrate(dataset_dir: Path, root: Path | None = None) -> dict:
             if isinstance(part, str):
                 part = pd.read_parquet(dataset_dir / part)
             part = part.drop(columns=["category", "year"], errors="ignore")
-            relative = f"{partition}/part-0.parquet"
+            relative = partition
             path = target / relative
             old = pd.read_parquet(path) if path.exists() else None
             merged, added = _merge(old, part, key)
             incoming += len(part)
             net_new += added
             if added:
-                staged = target / f".{partition}.staged.parquet"
+                staged = target / f".{relative.replace('/', '_')}.staged"
                 entry = _write(merged.sort_values(key), staged)
                 if path.exists():
                     os.chmod(path.parent, 0o755)
