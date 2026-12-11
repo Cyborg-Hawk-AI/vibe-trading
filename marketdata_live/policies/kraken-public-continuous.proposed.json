@@ -1,0 +1,35 @@
+{
+ "version": 1,
+ "policy_id": "kraken-public-continuous-proposed",
+ "provider": "kraken",
+ "venue": "KRAKEN",
+ "feed": "kraken-ws-v2-public",
+ "data_class": "realtime_exchange_specific",
+ "endpoint": "wss://ws.kraken.com/v2",
+ "authentication": "none_public_feed",
+ "channels": [
+  "instrument",
+  "trade",
+  "ticker",
+  "book",
+  "ohlc"
+ ],
+ "instruments": [
+  "BTC/USD",
+  "ETH/USD"
+ ],
+ "book_depth": 10,
+ "ohlc_interval_minutes": 1,
+ "classification": "B_live_observation",
+ "eligibility": "live_observation_not_holdout",
+ "license_status": "CONDITIONAL: Kraken Global Terms s.8 limit Content to use for your own benefit; written confirmation of internal proprietary research and storage rights pending",
+ "budgets": {
+  "max_session_seconds": 3600,
+  "max_messages": 2000000,
+  "max_raw_bytes": 805306368,
+  "max_reconnects": 30,
+  "stale_after_seconds": 15,
+  "retention_days": 30
+ },
+ "approved_by": "PENDING owner authorization of continuous recording"
+}

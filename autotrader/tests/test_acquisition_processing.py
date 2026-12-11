@@ -83,3 +83,18 @@ def test_treasury_batch_processes_daily_curve(tmp_path):
     ab.publish(batch.root, "batch-1", tmp_path / "pub", batch.key.public_key())
     report = ap.build_dataset(tmp_path / "pub", batch.key.public_key(), tmp_path / "ds")
     assert report["observations"] == 6 and set(report["quality"]) == {"UST_PAR_1_YR", "UST_PAR_10_YR"}
+
+
+def test_historical_reader_verifies_dataset_hashes(published, tmp_path):
+    from marketdata_live.reader import load_historical
+
+    batch, destination = published
+    ap.build_dataset(destination, batch.key.public_key(), tmp_path / "dataset")
+    frame, meta = load_historical(tmp_path / "dataset", series=["CUUR0000SA0"])
+    assert len(frame) == 130 and meta["eligibility"] == "development_diagnostic_only"
+    part = next((tmp_path / "dataset").rglob("*.parquet"))
+    os.chmod(part.parent, 0o755)
+    os.chmod(part, 0o644)
+    part.write_bytes(part.read_bytes() + b"x")
+    with pytest.raises(ValueError):
+        load_historical(tmp_path / "dataset")

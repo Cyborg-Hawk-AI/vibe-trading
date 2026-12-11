@@ -1,0 +1,20 @@
+{
+ "version": 1,
+ "policy_id": "kraken-public-pilot-2026-12",
+ "provider": "kraken",
+ "venue": "KRAKEN",
+ "feed": "kraken-ws-v2-public",
+ "data_class": "realtime_exchange_specific",
+ "endpoint": "wss://ws.kraken.com/v2",
+ "authentication": "none_public_feed",
+ "channels": ["instrument", "trade", "ticker", "book", "ohlc"],
+ "instruments": ["BTC/USD", "ETH/USD"],
+ "book_depth": 10,
+ "ohlc_interval_minutes": 1,
+ "classification": "B_live_observation",
+ "eligibility": "live_observation_not_holdout",
+ "license_status": "CONDITIONAL: Kraken Global Terms s.8 limit Content to use for your own benefit; written confirmation of internal proprietary research and storage rights pending",
+ "budgets": {"max_session_seconds": 300, "max_messages": 200000, "max_raw_bytes": 67108864, "max_reconnects": 5,
+             "stale_after_seconds": 15, "retention_days": 30},
+ "approved_by": "owner assignment 2026-12-11: bounded read-only connectivity pilot"
+}
