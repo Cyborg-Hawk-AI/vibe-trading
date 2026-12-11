@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Complete Phase 2A acquisition in one session. Run as yourself (not root) from the published worktree:
+#   export SEC_CONTACT='<your contact email>'        # the SEC refuses requests without a contact
+#   bash ops/acquisition/operator-session.sh
+# Eligible by default: Treasury, BLS, SEC, FairOnChain. Providers with unresolved licensing are deferred;
+# include them only after resolving them, e.g. INCLUDE_CONDITIONAL="alpaca-crypto french-factors".
+set -euo pipefail
+: "${SEC_CONTACT:?export SEC_CONTACT=<your contact email> first}"
+REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+KIT=${KIT:-$HOME/projects/phase2a-acquisition-kit}
+PY=${PY:-$HOME/projects/research-venv/bin/python}
+STORE_MIB=${STORE_MIB:-12288}
+ORDER=(treasury-par-1990-2023-b1 bls-macro-1990-2023-b1 sec-fsds-2009-2023-b1 faironchain-prices-2019-2023-b1)
+declare -A CONDITIONAL=([alpaca-crypto]=alpaca-crypto-2021-2023-b1 [french-factors]=french-factors-1926-2023-b1)
+for name in ${INCLUDE_CONDITIONAL:-}; do ORDER+=("${CONDITIONAL[$name]:?unknown provider $name}"); done
+
+echo "== 1. release: clean, published commit"
+git -C "$REPO" diff --quiet && git -C "$REPO" diff --cached --quiet || { echo "Worktree has uncommitted changes" >&2; exit 1; }
+C=$(git -C "$REPO" rev-parse HEAD)
+git -C "$REPO" fetch -q origin research-validation-v2
+git -C "$REPO" merge-base --is-ancestor "$C" origin/research-validation-v2 || { echo "$C is not on research-validation-v2" >&2; exit 1; }
+echo "release $C"
+
+echo "== 2. disk space"
+need_var=$(( (STORE_MIB + 1024) * 1048576 ))
+[[ -e /var/lib/vibe-acq/store.img ]] && need_var=$(( 1024 * 1048576 ))
+free_var=$(df -B1 --output=avail /var/lib | tail -1 | tr -d ' ')
+free_home=$(df -B1 --output=avail "$HOME" | tail -1 | tr -d ' ')
+(( free_var >= need_var )) || { echo "/var/lib has $free_var bytes free, needs $need_var" >&2; exit 1; }
+(( free_home >= 10 * 1073741824 )) || { echo "$HOME needs 10 GiB free for Parquet datasets" >&2; exit 1; }
+echo "free: /var/lib $((free_var >> 30)) GiB, home $((free_home >> 30)) GiB"
+
+echo "== 3. root-owned release, pinned runtime, preflight"
+BUNDLE=$KIT/release-$C.bundle
+[[ -f $BUNDLE ]] || git -C "$REPO" bundle create "$BUNDLE" HEAD "refs/heads/$(git -C "$REPO" branch --show-current)"
+sudo install -d -m 0755 /opt/vibe-acq
+sudo test -d /opt/vibe-acq/repo.git || sudo git init -q --bare /opt/vibe-acq/repo.git
+sudo git -C /opt/vibe-acq/repo.git fetch -q "$BUNDLE" "refs/heads/*:refs/heads/*"
+sudo git -C /opt/vibe-acq/repo.git cat-file -e "$C^{commit}"
+sudo git -C /opt/vibe-acq/repo.git show "$C:ops/acquisition/stage0.sh" | sudo tee /root/stage0.sh >/dev/null
+sudo bash /root/stage0.sh "$C" "$STORE_MIB"
+[[ $(sudo readlink -f /opt/vibe-acq/current) == /opt/vibe-acq/releases/$C ]] || { echo "current release is not $C" >&2; exit 1; }
+[[ -z $(sudo find /opt/vibe-acq /root/stage0.sh \( ! -user root -o -perm /022 \) ! -type l -print -quit) ]] \
+  || { echo "release tree is not exclusively root-owned and root-writable" >&2; exit 1; }
+sudo env -i PATH=/usr/bin:/bin /opt/vibe-acq/current/python/bin/python3.12 -I -c '
+import json, sys
+r = json.load(open("/var/lib/vibe-acq/receipts/latest.json"))
+assert r["status"] == "pass" and r["release"] == sys.argv[1], r
+import autotrader.acquisition_batch as b
+print("preflight pass; runtime", sys.version.split()[0], "adapters", len(b.ADAPTERS))' "$C"
+
+echo "== 4. proposals (built now: destination addresses rotate)"
+P=$KIT/proposals; rm -rf "$P"; mkdir -p "$P"
+"$PY" -I "$REPO/ops/acquisition/build_proposals.py" --repo "$REPO" --out "$P" --sec-user-agent "Vibe Trading Research $SEC_CONTACT"
+FILES=(); for b in "${ORDER[@]}"; do [[ -f $P/$b.proposal.json ]] && FILES+=("$P/$b.proposal.json"); done
+echo "eligible, in order: ${ORDER[*]}"
+
+echo "== 5. approve once per provider batch, then acquire (root, confined worker)"
+sudo bash /opt/vibe-acq/current/src/ops/acquisition/session.sh "${FILES[@]}" || true
+
+echo "== 6. process, categorise, append, report and publish metadata"
+bash "$REPO/ops/acquisition/integrate-published.sh"

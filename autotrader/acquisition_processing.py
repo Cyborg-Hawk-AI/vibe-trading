@@ -84,12 +84,25 @@ def _verified_objects(published: Path, manifest: dict, authority: Ed25519PublicK
         adapter = ADAPTERS[obj.adapter]
         if adapter.staged:  # published bytes are the worker's pre-cutoff extract
             rows = adapter.staged(payload, obj)
+            _assert_staged_window(rows, obj)
         else:
             check_identity(obj, payload)
             rows = adapter.parse(payload, obj)
         if len(rows) != entry["rows"]:
             raise ValueError("Row count differs from the promoted manifest")
         yield permit, obj, entry, rows
+
+
+def _assert_staged_window(rows: pd.DataFrame, obj) -> None:
+    """Defence in depth: a staged extract must hold nothing outside its signed window."""
+    for column in ("observation_date", "timestamp", "round_updated_at_utc", "ts"):
+        if column in rows and len(rows):
+            stamps = pd.to_datetime(rows[column], utc=True, format="ISO8601")
+            if stamps.min() < obj.window.start or stamps.max() >= obj.window.end:
+                raise ValueError(f"Staged extract {obj.object_id} leaves its signed window")
+            return
+    if len(rows):
+        raise ValueError(f"Staged extract {obj.object_id} has no recognised timestamp")
 
 
 def deduplicate(data: pd.DataFrame) -> tuple[pd.DataFrame, int]:
@@ -370,14 +383,87 @@ def integrate(dataset_dir: Path, root: Path | None = None) -> dict:
     return report
 
 
+def _returns_information(values: np.ndarray) -> dict:
+    from autotrader.stats.returns import long_run_variance
+
+    n = len(values)
+    variance = float(np.var(values)) if n else 0.0
+    lrv = {str(b): long_run_variance(values, b) for b in BANDWIDTHS if b < n} if n > 1 else {}
+    return {"n": n, "sd_pct": math.sqrt(variance) if n else None,
+            "effective_n_by_bandwidth": {b: n * variance / v for b, v in lrv.items() if v > 0},
+            "mde_mean_pct_alpha05_power80_by_bandwidth": {b: Z_ALPHA05_POWER80 * math.sqrt(v / n) for b, v in lrv.items()}}
+
+
+def tree_report(root: Path | None = None) -> dict:
+    """Cumulative coverage and diagnostic sufficiency of the shared historical tree (metadata only)."""
+    root = Path(root or default_root())
+    report = {"root_relative": "autotrader/state/data/historical", "categories": {}}
+    for meta_path in sorted(root.glob("*/*/*/dataset.json")):
+        name = str(meta_path.parent.relative_to(root))
+        meta = json.loads(meta_path.read_text())
+        entry = {"dataset_json_sha256": sha(meta_path.read_bytes()), "observations": meta["observations"],
+                 "parquet_bytes": sum(f["bytes"] for f in meta["files"].values()), "partitions": len(meta["files"]),
+                 "sources": [{k: s[k] for k in ("dataset_id", "batch_manifest_sha256", "rows_offered", "net_new")}
+                             for s in meta["sources"]]}
+        files = [meta_path.parent / f for f in sorted(meta["files"])]
+        if meta["key"] == SERIES_KEY:
+            frame = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+            entry["series"] = {s: {"observations": len(g), "first": str(g["observation_date"].min().date()),
+                                   "last": str(g["observation_date"].max().date())} for s, g in frame.groupby("series")}
+            entry["quality"] = quality(frame)
+            entry["sufficiency"] = sufficiency(frame)
+            entry["evidence_type"] = "supplementary_indicator" if not name.startswith("factors/") else "factor_returns"
+            if name.startswith("factors/"):
+                entry["factor_information"] = {s: _returns_information(g.sort_values("observation_date")["value"].to_numpy())
+                                               for s, g in frame.groupby("series")}
+        elif name.startswith("fundamentals/"):
+            frame = pd.concat([pd.read_parquet(f, columns=["adsh", "cik", "form", "filed"]) for f in files])
+            subs = frame.drop_duplicates("adsh")
+            entry.update(evidence_type="fundamentals", filers=int(subs["cik"].nunique()), submissions=len(subs),
+                         first_filed=str(subs["filed"].min()), last_filed=str(subs["filed"].max()),
+                         submissions_by_form={k: int(v) for k, v in subs["form"].value_counts().head(12).items()})
+        else:
+            stamp = {"crypto/oracle_prices/rounds": "round_updated_at_utc", "crypto/dex_swaps/events": "timestamp"}.get(name, "ts")
+            columns = ["instrument_id", stamp] + (["close", "trades"] if stamp == "ts" else [])
+            frame = pd.concat([pd.read_parquet(f, columns=columns) for f in files], ignore_index=True)
+            entry["evidence_type"] = "market_prices" if stamp == "ts" else ("oracle_prices" if "oracle" in name else "dex_swaps")
+            per = {}
+            for instrument, g in frame.groupby("instrument_id"):
+                g = g.sort_values(stamp)
+                item = {"observations": len(g), "first": str(g[stamp].min()), "last": str(g[stamp].max())}
+                if stamp == "ts":
+                    item["bars_without_trades"] = int((g["trades"] == 0).sum())
+                    if name.endswith("/daily"):
+                        returns = np.diff(np.log(g["close"].to_numpy())) * 100
+                        item["daily_log_return_information"] = _returns_information(returns[np.isfinite(returns)])
+                per[instrument] = item
+            entry["instruments"] = per
+        report["categories"][name] = entry
+    totals = {}
+    for name, entry in report["categories"].items():
+        totals[entry.get("evidence_type", "other")] = totals.get(entry.get("evidence_type", "other"), 0) + entry["observations"]
+    report["observations_by_evidence_type"] = totals
+    report["limits"] = ["counts are stored observations, not independent evidence; overlapping sources are deduplicated by key",
+                        "indicators, fundamentals, oracle answers and DEX swaps are not tradable returns of the target universe",
+                        "effective n and minimum detectable effects are diagnostic and confer no qualification",
+                        "no equity or ETF price history has been acquired; the 83-instrument equity cohort remains unfilled"]
+    return report
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--published", type=Path, required=True)
-    parser.add_argument("--authority-key", type=Path, required=True)
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--published", type=Path)
+    parser.add_argument("--authority-key", type=Path)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--report", type=Path, help="write the cumulative tree report (JSON) and exit")
     parser.add_argument("--integrate", action="store_true", help="also route into the shared historical tree")
     parser.add_argument("--root", type=Path, help="historical tree (default $VIBE_HISTORICAL_ROOT or state/data/historical)")
     args = parser.parse_args(argv)
+    if args.report:
+        args.report.write_text(json.dumps(tree_report(args.root), indent=1, sort_keys=True, default=str) + "\n")
+        return
+    if not (args.published and args.authority_key and args.out):
+        parser.error("--published, --authority-key and --out are required")
     key = Ed25519PublicKey.from_public_bytes(_read_regular(args.authority_key, 32))
     report = build_dataset(args.published, key, args.out)
     print(json.dumps({k: report[k] for k in ("dataset_id", "observations", "series", "raw_bytes", "parquet_bytes",

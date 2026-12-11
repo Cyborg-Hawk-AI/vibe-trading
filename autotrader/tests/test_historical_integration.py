@@ -290,3 +290,36 @@ def test_onchain_extracts_route_oracle_and_dex_separately_without_post_cutoff_ro
     assert set(rounds["instrument_id"]) == {"ORACLE:ETH/USD@CHAINLINK:0xproxy"}
     assert len(swaps) == 1 and swaps["instrument_id"].iloc[0] == "DEX_SWAP:UNI/USDC@UNISWAP_V3:0xpool"
     assert swaps["price_field"].iloc[0] == "price_usdc_per_uni" and swaps["price"].iloc[0] == 42.18
+
+
+def test_tree_report_summarises_every_category_without_observations(tmp_path):
+    payload = zipped("F-F_Research_Data_Factors_daily.CSV", FRENCH_CSV)
+    french = staged_batch(tmp_path / "f", [french_object()], "french_library", "factors", "mba.tuck.dartmouth.edu",
+                          {"ff3-daily": payload})
+    (tmp_path / "f").mkdir()
+    ap.build_dataset(published(french, tmp_path, "pf"), french.key.public_key(), tmp_path / "df")
+    sec = sec_batch(tmp_path / "s", fsds())
+    (tmp_path / "s").mkdir()
+    ap.build_dataset(published(sec, tmp_path, "ps"), sec.key.public_key(), tmp_path / "ds")
+    alpaca = staged_batch(tmp_path / "a", [alpaca_object()], "alpaca_crypto", "crypto", "data.alpaca.markets",
+                          {"alpaca-btc-1day": alpaca_payload()}, window=("2021-01-01", "2024-01-01"))
+    (tmp_path / "a").mkdir()
+    ap.build_dataset(published(alpaca, tmp_path, "pa"), alpaca.key.public_key(), tmp_path / "da")
+    root = tmp_path / "historical"
+    for d in ("df", "ds", "da"):
+        ap.integrate(tmp_path / d, root)
+    report = ap.tree_report(root)
+    cats = report["categories"]
+    assert set(cats) == {"factors/market_factors/daily", "factors/style_factors/daily",
+                         "fundamentals/financial_statements/filings", "crypto/spot_bars/daily"}
+    assert cats["fundamentals/financial_statements/filings"]["filers"] == 2
+    assert cats["crypto/spot_bars/daily"]["instruments"]["CRYPTO_SPOT:BTC/USD@ALPACA"]["observations"] == 2
+    assert report["observations_by_evidence_type"]["market_prices"] == 2
+
+
+def test_staged_extract_outside_window_is_refused_at_processing():
+    obj = ab.BatchObject.model_validate(foc_object("chainlink_eth_usd"))
+    rows = ab._foc_rows(ORACLE.encode(), obj)
+    rows.loc[0, "round_updated_at_utc"] = rows["round_updated_at_utc"].max() + __import__("pandas").Timedelta(days=4000)
+    with pytest.raises(ValueError, match="leaves"):
+        ap._assert_staged_window(rows, obj)
