@@ -1,0 +1,835 @@
+"""Independently signed batch acquisition of bounded historical development data.
+
+One Ed25519 signature authorises an explicit list of exact objects. For every
+object the worker enforces the signed endpoint, request body, window, version
+identity and byte/row caps per request. It reserves and charges each attempt
+before dispatch, stores raw bytes content-addressed and immutable, resumes
+without re-downloading, and promotes one manifest that carries the signed
+authorization for downstream re-verification.
+
+Scope limits: windows end on or before DEVELOPMENT_CUTOFF and never touch the
+protected window. Eligibility is development diagnostics only. The worker's
+network confinement is an OS responsibility (see ops/acquisition).
+"""
+from __future__ import annotations
+
+import argparse
+import ipaddress
+import json
+import os
+import re
+import sqlite3
+import stat
+import sys
+import time
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from typing import Callable, Literal
+from urllib.parse import urlsplit
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from autotrader.acquisition_policy import Scope, encoded, explicit_timestamp, guard, parse_json, sha
+
+DEVELOPMENT_CUTOFF = datetime(2024, 1, 1, tzinfo=UTC)
+HEX = r"^[a-f0-9]{64}$"
+FROZEN = ConfigDict(frozen=True, extra="forbid")
+USER_AGENT = "vibe-research-acquisition/1"
+
+
+def _year_window(first: int, last: int) -> tuple[datetime, datetime]:
+    return datetime(first, 1, 1, tzinfo=UTC), datetime(last + 1, 1, 1, tzinfo=UTC)
+
+
+# ---------------------------------------------------------------- adapters
+
+@dataclass(frozen=True)
+class Adapter:
+    provider: str
+    check: Callable
+    parse: Callable
+    requires_identity: bool
+
+
+def _treasury_rows(payload, obj):
+    from autotrader.treasury_archive import validate_csv
+
+    rows = validate_csv(payload, obj.window.start, obj.window.end, obj.max_rows)
+    out = []
+    for row in rows:
+        raw = row["Date"]
+        day = date.fromisoformat(raw) if "-" in raw else datetime.strptime(raw, "%m/%d/%Y").date()
+        for tenor, value in row.items():
+            if tenor != "Date" and value not in {"", "N/A"}:
+                out.append({"series": f"UST_PAR_{tenor.replace(' ', '_').upper()}", "observation_date": day,
+                            "period": day.isoformat(), "value": float(Decimal(value))})
+    return out
+
+
+def _treasury_common(obj):
+    from autotrader.treasury_archive import FIELD
+
+    if (obj.method != "GET" or obj.body is not None or obj.instruments != ("US_TREASURY_PAR_CURVE",)
+            or obj.fields != (FIELD,) or obj.identity.etag is None or obj.identity.size is None):
+        raise ValueError("Treasury objects are fixed GETs with an ETag and size")
+
+
+def _check_treasury_archive(obj):
+    from autotrader.treasury_archive import exact_object
+
+    _treasury_common(obj)
+    exact_object(obj.url, obj.window.start, obj.window.end)
+
+
+TREASURY_YEAR = re.compile(
+    r"https://home\.treasury\.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates\.csv/"
+    r"(\d{4})/all\?type=daily_treasury_yield_curve&field_tdr_date_value=\1&page&_format=csv")
+
+
+def _check_treasury_year(obj):
+    _treasury_common(obj)
+    match = TREASURY_YEAR.fullmatch(obj.url)
+    if not match or (obj.window.start, obj.window.end) != _year_window(int(match[1]), int(match[1])):
+        raise ValueError("Treasury year object must cover exactly its calendar year")
+
+
+BLS_URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
+BLS_PERIOD = re.compile(r"M(0[1-9]|1[0-3])|Q0[1-5]|S0[1-3]|A01")
+
+
+def _check_bls(obj):
+    body = obj.body or {}
+    if (obj.method != "POST" or obj.url != BLS_URL or set(body) != {"seriesid", "startyear", "endyear"}
+            or body["seriesid"] != list(obj.instruments) or not 1 <= len(obj.instruments) <= 25
+            or len(set(obj.instruments)) != len(obj.instruments)
+            or any(not re.fullmatch(r"[A-Z0-9]{4,30}", s) for s in obj.instruments)
+            or obj.fields != ("value",) or not all(re.fullmatch(r"\d{4}", body[k]) for k in ("startyear", "endyear"))):
+        raise ValueError("BLS v1 objects are exact series/year POSTs")
+    first, last = int(body["startyear"]), int(body["endyear"])
+    if not 0 <= last - first <= 9 or (obj.window.start, obj.window.end) != _year_window(first, last):
+        raise ValueError("BLS v1 window must equal the requested years (at most 10)")
+
+
+def _bls_period_start(year: int, period: str) -> date:
+    kind, n = period[0], int(period[1:])
+    month = {"M": min(n, 12), "Q": 3 * min(n, 4) - 2, "S": 1 if n == 1 else 7, "A": 1}[kind]
+    return date(year, month, 1)
+
+
+def _bls_rows(payload, obj):
+    document = parse_json(payload)
+    if document.get("status") != "REQUEST_SUCCEEDED":
+        raise ValueError("BLS request did not succeed")
+    series = document["Results"]["series"]
+    if sorted(s["seriesID"] for s in series) != sorted(obj.instruments):
+        raise ValueError("BLS response series differ from the signed request")
+    first, last = int(obj.body["startyear"]), int(obj.body["endyear"])
+    out, seen = [], set()
+    for entry in series:
+        for item in entry["data"]:
+            year, period = int(item["year"]), item["period"]
+            if not first <= year <= last or not BLS_PERIOD.fullmatch(period):
+                raise ValueError("BLS observation outside the signed scope")
+            key = (entry["seriesID"], year, period)
+            if key in seen:
+                raise ValueError("Duplicate BLS observation")
+            seen.add(key)
+            if item["value"].strip() == "-":
+                continue
+            try:
+                value = Decimal(item["value"])
+            except InvalidOperation as exc:
+                raise ValueError("Malformed BLS value") from exc
+            if not value.is_finite():
+                raise ValueError("Nonfinite BLS value")
+            out.append({"series": entry["seriesID"], "observation_date": _bls_period_start(year, period),
+                        "period": f"{year}-{period}", "value": float(value)})
+    if len(out) > obj.max_rows:
+        raise ValueError("BLS response exceeds the row cap")
+    return out
+
+
+ADAPTERS = {
+    "treasury-archive-csv-v1": Adapter("us_treasury", _check_treasury_archive, _treasury_rows, True),
+    "treasury-year-csv-v1": Adapter("us_treasury", _check_treasury_year, _treasury_rows, True),
+    "bls-v1-json": Adapter("us_bls", _check_bls, _bls_rows, False),
+}
+
+
+# ---------------------------------------------------------------- signed contract
+
+class Identity(BaseModel):
+    model_config = FROZEN
+    etag: str | None = Field(default=None, pattern=r'^"[!#-~]+"$')
+    sha256: str | None = Field(default=None, pattern=HEX)
+    size: int | None = Field(default=None, gt=0, strict=True)
+
+
+class BatchObject(BaseModel):
+    model_config = FROZEN
+    object_id: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,120}$")
+    adapter: Literal["treasury-archive-csv-v1", "treasury-year-csv-v1", "bls-v1-json"]
+    method: Literal["GET", "POST"]
+    url: str
+    body: dict | None = None
+    window: Scope
+    instruments: tuple[str, ...] = Field(min_length=1)
+    fields: tuple[str, ...] = Field(min_length=1)
+    identity: Identity
+    max_bytes: int = Field(gt=0, le=64 * 1024 * 1024, strict=True)
+    max_rows: int = Field(gt=0, le=10_000_000, strict=True)
+
+
+class License(BaseModel):
+    model_config = FROZEN
+    license_id: str = Field(min_length=1)
+    evidence_sha256: str = Field(pattern=HEX)
+    permitted_use: Literal["internal_commercial_research"]
+    attribution: str = Field(min_length=1)
+
+
+class Budgets(BaseModel):
+    model_config = FROZEN
+    max_requests: int = Field(gt=0, strict=True)
+    max_rows: int = Field(gt=0, strict=True)
+    max_bytes: int = Field(gt=0, strict=True)
+    max_storage_bytes: int = Field(gt=0, strict=True)
+
+
+class Retry(BaseModel):
+    model_config = FROZEN
+    max_attempts_per_object: int = Field(ge=1, le=3, strict=True)
+    min_request_interval_ms: int = Field(ge=500, strict=True)
+    failures_charged: Literal[True]
+
+
+class BatchPermit(BaseModel):
+    model_config = FROZEN
+    version: Literal[1]
+    batch_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,80}$")
+    provider: Literal["us_treasury", "us_bls"]
+    asset_class: Literal["rates", "macro"]
+    license: License
+    purpose: Literal["historical_retrospective_diagnostic"]
+    eligibility: Literal["development_diagnostic_only"]
+    window: Scope
+    destinations: dict[str, tuple[str, ...]]
+    caller: str = Field(min_length=1)
+    registration_sha256: str = Field(pattern=HEX)
+    expires: AwareDatetime
+    budgets: Budgets
+    retry: Retry
+    objects: tuple[BatchObject, ...] = Field(min_length=1, max_length=10_000)
+
+    _expiry = field_validator("expires", mode="before")(explicit_timestamp)
+
+    @model_validator(mode="after")
+    def bounded(self):
+        if self.expires.utcoffset() != timedelta(0) or self.window.end > DEVELOPMENT_CUTOFF:
+            raise ValueError("Batch must end by the development cutoff and use a UTC expiry")
+        guard(self.window)
+        for host, addresses in self.destinations.items():
+            if not re.fullmatch(r"[a-z0-9.-]{1,253}", host) or not 1 <= len(addresses) <= 8:
+                raise ValueError("Invalid destination host")
+            for address in addresses:
+                ip = ipaddress.IPv4Address(address)
+                if not ip.is_global or ip.is_multicast:
+                    raise ValueError("Destinations must be public IPv4 addresses")
+        if len({o.object_id for o in self.objects}) != len(self.objects):
+            raise ValueError("Duplicate object identifiers")
+        if (len(self.objects) > self.budgets.max_requests
+                or sum(o.max_bytes for o in self.objects) > self.budgets.max_bytes
+                or sum(o.max_rows for o in self.objects) > self.budgets.max_rows):
+            raise ValueError("Budgets cannot cover one attempt per object")
+        for obj in self.objects:
+            adapter = ADAPTERS[obj.adapter]
+            parts = urlsplit(obj.url)
+            if (adapter.provider != self.provider or parts.scheme != "https" or parts.hostname not in self.destinations
+                    or parts.port not in (None, 443) or parts.username or parts.fragment
+                    or not self.window.start <= obj.window.start < obj.window.end <= self.window.end):
+                raise ValueError(f"Object {obj.object_id} is outside the batch contract")
+            adapter.check(obj)
+            if adapter.requires_identity and obj.identity.sha256 is None:
+                raise ValueError(f"Object {obj.object_id} needs an independently verified SHA-256")
+            if obj.identity.size is not None and obj.identity.size > obj.max_bytes:
+                raise ValueError("Object identity exceeds its byte cap")
+        return self
+
+
+def verify_batch(document: dict, authority: Ed25519PublicKey) -> BatchPermit:
+    if not isinstance(document, dict) or set(document) != {"permit", "signature"}:
+        raise ValueError("Unknown signed batch envelope")
+    authority.verify(bytes.fromhex(document["signature"]), encoded(document["permit"]))
+    return BatchPermit.model_validate(document["permit"])
+
+
+def authorize(authority, document, caller, registration) -> BatchPermit:
+    from autotrader.research_registration import verify_registration
+
+    permit = verify_batch(document, authority)
+    window = verify_registration(registration).window
+    if (caller != permit.caller or registration["sha256"] != permit.registration_sha256
+            or registration["registration"]["dataset_identity"] != permit.batch_id
+            or not window.start <= permit.window.start < permit.window.end <= window.end
+            or datetime.now(UTC) >= permit.expires):
+        raise PermissionError("Caller, registration, window or expiry outside the batch")
+    return permit
+
+
+# ---------------------------------------------------------------- transport
+
+class PinnedHTTPS:
+    """Exact-request HTTPS to independently approved IPv4 destinations.
+
+    No DNS, proxies, redirects or retries. TLS verifies the signed hostname.
+    The response is read under a hard byte cap and checked against the
+    signed identity before it is returned.
+    """
+
+    def __init__(self, destinations: dict[str, tuple[str, ...]], timeout: float = 30):
+        self.destinations = destinations
+        self.timeout = timeout
+
+    def __call__(self, obj: BatchObject) -> bytes:
+        import http.client
+        import socket
+        import ssl
+
+        parts = urlsplit(obj.url)
+        host, addresses = parts.hostname, self.destinations[parts.hostname]
+        timeout = self.timeout
+
+        class Pinned(http.client.HTTPSConnection):
+            def connect(self):
+                last = None
+                for address in addresses:
+                    try:
+                        raw = socket.create_connection((address, 443), timeout=timeout)
+                    except OSError as exc:
+                        last = exc
+                        continue
+                    try:
+                        self.sock = self._context.wrap_socket(raw, server_hostname=host)
+                        return
+                    except BaseException:
+                        raw.close()
+                        raise
+                raise ConnectionError("No approved destination accepted the connection") from last
+
+        headers = {"Accept-Encoding": "identity", "Connection": "close", "User-Agent": USER_AGENT}
+        body = None
+        if obj.method == "POST":
+            body = encoded(obj.body)
+            headers["Content-Type"] = "application/json"
+        if obj.identity.etag:
+            headers["If-Match"] = obj.identity.etag
+        target = parts.path + ("?" + parts.query if parts.query else "")
+        connection = Pinned(host, timeout=timeout, context=ssl.create_default_context())
+        try:
+            connection.request(obj.method, target, body=body, headers=headers)
+            response = connection.getresponse()
+            if (response.status != 200 or response.getheader("Content-Encoding", "identity") != "identity"
+                    or response.getheader("Content-Range") is not None):
+                raise ValueError(f"Unexpected response status {response.status} or encoding")
+            if obj.identity.etag is not None and response.getheader("ETag") != obj.identity.etag:
+                raise ValueError("Response version differs from the signed ETag")
+            lengths = [v for k, v in response.getheaders() if k.lower() == "content-length"]
+            if len(lengths) > 1 or (lengths and int(lengths[0]) > obj.max_bytes):
+                raise ValueError("Response length exceeds the signed cap")
+            if obj.identity.size is not None and lengths != [str(obj.identity.size)]:
+                raise ValueError("Response length differs from the signed size")
+            payload = response.read(obj.max_bytes + 1)
+        finally:
+            connection.close()
+        return payload
+
+
+def check_identity(obj: BatchObject, payload: bytes):
+    if type(payload) is not bytes or len(payload) > obj.max_bytes:
+        raise ValueError("Payload exceeds the signed byte cap")
+    if obj.identity.size is not None and len(payload) != obj.identity.size:
+        raise ValueError("Payload size differs from the signed identity")
+    if obj.identity.sha256 is not None and sha(payload) != obj.identity.sha256:
+        raise ValueError("Payload digest differs from the signed identity")
+
+
+# ---------------------------------------------------------------- worker store
+
+def _contained(root: Path, path: Path) -> Path:
+    """Refuse symlinked components and paths that resolve outside root."""
+    root = Path(os.path.realpath(root))
+    path = Path(path)
+    if os.path.realpath(path) != str(path.absolute()) or not path.absolute().is_relative_to(root):
+        raise PermissionError(f"{path} is not a plain path inside {root}")
+    return path
+
+
+def _read_regular(path: Path, limit: int | None = None) -> bytes:
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as handle:
+        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+            raise ValueError(f"{path} is not a regular file")
+        data = handle.read() if limit is None else handle.read(limit + 1)
+    if limit is not None and len(data) > limit:
+        raise ValueError(f"{path} exceeds {limit} bytes")
+    return data
+
+
+class BatchStore:
+    """SQLite accounting plus a content-addressed immutable raw store."""
+
+    def __init__(self, root: Path, authority: Ed25519PublicKey, transport=None, clock=time):
+        self.root, self.authority, self.transport, self.clock = Path(root), authority, transport, clock
+        (self.root / "raw").mkdir(parents=True, exist_ok=True)
+        with closing(self.connect()) as conn, conn:
+            conn.executescript("""
+                CREATE TABLE IF NOT EXISTS batches (id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, promoted TEXT);
+                CREATE TABLE IF NOT EXISTS attempts (
+                    id INTEGER PRIMARY KEY, batch_id TEXT NOT NULL, object_id TEXT NOT NULL,
+                    started TEXT NOT NULL, finished TEXT, status TEXT NOT NULL,
+                    reserved_bytes INTEGER NOT NULL, reserved_rows INTEGER NOT NULL,
+                    received_bytes INTEGER, rows INTEGER, raw_sha256 TEXT, error TEXT);
+                CREATE TABLE IF NOT EXISTS events (
+                    id INTEGER PRIMARY KEY, batch_id TEXT NOT NULL, object_id TEXT, status TEXT NOT NULL,
+                    recorded_at TEXT NOT NULL);
+            """)
+
+    def connect(self):
+        conn = sqlite3.connect(self.root / "ledger.sqlite", isolation_level=None)
+        conn.execute("PRAGMA synchronous=FULL")
+        return conn
+
+    @staticmethod
+    def event(conn, batch_id, object_id, status):
+        conn.execute("INSERT INTO events(batch_id,object_id,status,recorded_at) VALUES (?,?,?,?)",
+                     (batch_id, object_id, status, datetime.now(UTC).isoformat()))
+
+    def raw_path(self, digest: str) -> Path:
+        return self.root / "raw" / digest[:2] / digest
+
+    def _store_raw(self, payload: bytes) -> bool:
+        digest = sha(payload)
+        target = self.raw_path(digest)
+        if target.exists():
+            if sha(_read_regular(target)) != digest:
+                raise ValueError("Stored raw object is corrupt")
+            return False
+        target.parent.mkdir(exist_ok=True)
+        temporary = target.with_name(f".{digest}.{os.getpid()}.tmp")
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o444)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.rename(temporary, target)
+        return True
+
+    def _bind(self, conn, permit: BatchPermit):
+        fingerprint = sha(encoded(permit.model_dump(mode="json")))
+        conn.execute("INSERT OR IGNORE INTO batches(id,fingerprint) VALUES (?,?)", (permit.batch_id, fingerprint))
+        observed, promoted = conn.execute("SELECT fingerprint,promoted FROM batches WHERE id=?",
+                                          (permit.batch_id,)).fetchone()
+        if observed != fingerprint:
+            raise PermissionError("Batch identity reused with a different contract")
+        return promoted
+
+    def _reserve(self, permit: BatchPermit, obj: BatchObject):
+        """Return ('skip'|'done'|'exhausted', None), ('wait', seconds) or ('go', attempt id)."""
+        with closing(self.connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                if self._bind(conn, permit):
+                    raise PermissionError("Batch was already promoted")
+                if conn.execute("SELECT 1 FROM attempts WHERE batch_id=? AND status='pending'",
+                                (permit.batch_id,)).fetchone():
+                    raise PermissionError("Resolve the in-flight attempt before dispatch")
+                done = conn.execute("SELECT raw_sha256 FROM attempts WHERE batch_id=? AND object_id=? "
+                                    "AND status='complete'", (permit.batch_id, obj.object_id)).fetchone()
+                if done:
+                    if sha(_read_regular(self.raw_path(done[0]))) != done[0]:
+                        raise ValueError("Stored raw object is corrupt")
+                    conn.execute("COMMIT")
+                    return "done", None
+                tried = conn.execute("SELECT count(*) FROM attempts WHERE batch_id=? AND object_id=?",
+                                     (permit.batch_id, obj.object_id)).fetchone()[0]
+                if tried >= permit.retry.max_attempts_per_object:
+                    conn.execute("COMMIT")
+                    return "skip", None
+                count, reserved_bytes, reserved_rows, last = conn.execute(
+                    "SELECT count(*),coalesce(sum(reserved_bytes),0),coalesce(sum(reserved_rows),0),max(started) "
+                    "FROM attempts WHERE batch_id=?", (permit.batch_id,)).fetchone()
+                now = datetime.now(UTC)
+                if (now >= permit.expires or count >= permit.budgets.max_requests
+                        or reserved_bytes + obj.max_bytes > permit.budgets.max_bytes
+                        or reserved_rows + obj.max_rows > permit.budgets.max_rows):
+                    self.event(conn, permit.batch_id, obj.object_id, "budget_exhausted")
+                    conn.execute("COMMIT")
+                    return "exhausted", None
+                if last is not None:
+                    wait = (datetime.fromisoformat(last) + timedelta(
+                        milliseconds=permit.retry.min_request_interval_ms) - now).total_seconds()
+                    if wait > 0:
+                        conn.execute("ROLLBACK")
+                        return "wait", wait
+                attempt = conn.execute(
+                    "INSERT INTO attempts(batch_id,object_id,started,status,reserved_bytes,reserved_rows) "
+                    "VALUES (?,?,?,'pending',?,?)",
+                    (permit.batch_id, obj.object_id, now.isoformat(), obj.max_bytes, obj.max_rows)).lastrowid
+                self.event(conn, permit.batch_id, obj.object_id, "pending")
+                conn.execute("COMMIT")
+                return "go", attempt
+            except BaseException:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
+
+    def _stored_bytes(self, conn, batch_id):
+        digests = {d for (d,) in conn.execute("SELECT DISTINCT raw_sha256 FROM attempts WHERE batch_id=? "
+                                               "AND status='complete'", (batch_id,))}
+        return sum(self.raw_path(d).stat().st_size for d in digests), digests
+
+    def _finish(self, permit, obj, attempt, payload=None, rows=None, error=None):
+        with closing(self.connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            now = datetime.now(UTC).isoformat()
+            if error is None:
+                stored, digests = self._stored_bytes(conn, permit.batch_id)
+                if sha(payload) not in digests and stored + len(payload) > permit.budgets.max_storage_bytes:
+                    error = "storage budget exhausted"
+                else:
+                    self._store_raw(payload)
+                    changed = conn.execute(
+                        "UPDATE attempts SET status='complete', finished=?, received_bytes=?, rows=?, raw_sha256=? "
+                        "WHERE id=? AND status='pending'", (now, len(payload), rows, sha(payload), attempt))
+                    if changed.rowcount != 1:
+                        conn.execute("ROLLBACK")
+                        raise RuntimeError("Attempt was recovered during delivery")
+                    self.event(conn, permit.batch_id, obj.object_id, "complete")
+            if error is not None:
+                conn.execute("UPDATE attempts SET status='failed', finished=?, received_bytes=?, error=? "
+                             "WHERE id=? AND status='pending'",
+                             (now, len(payload) if isinstance(payload, bytes) else None, error[:300], attempt))
+                self.event(conn, permit.batch_id, obj.object_id, "failed")
+            conn.execute("COMMIT")
+        return error
+
+    def run(self, document, caller, registration) -> dict:
+        permit = authorize(self.authority, document, caller, registration)
+        summary = {"batch_id": permit.batch_id, "complete": 0, "already_complete": 0, "failed_attempts": 0,
+                   "skipped": [], "stopped": None}
+        pending = list(permit.objects)
+        while pending:
+            obj = pending[0]
+            state, value = self._reserve(permit, obj)
+            if state == "wait":
+                self.clock.sleep(value)
+                continue
+            if state == "exhausted":
+                summary["stopped"] = "budget_or_expiry"
+                break
+            if state == "done":
+                summary["already_complete"] += 1
+                pending.pop(0)
+                continue
+            if state == "skip":
+                summary["skipped"].append(obj.object_id)
+                pending.pop(0)
+                continue
+            payload = None
+            try:
+                if datetime.now(UTC) >= permit.expires:
+                    raise PermissionError("Batch expired before transport")
+                payload = self.transport(obj)
+                check_identity(obj, payload)
+                rows = ADAPTERS[obj.adapter].parse(payload, obj)
+                if len(rows) > obj.max_rows:
+                    raise ValueError("Row cap exceeded")
+                error = self._finish(permit, obj, value, payload, len(rows))
+            except Exception as exc:  # charged failure, recorded with its class
+                error = self._finish(permit, obj, value, payload, error=f"{type(exc).__name__}: {exc}")
+            if error is None:
+                summary["complete"] += 1
+                pending.pop(0)
+            else:
+                summary["failed_attempts"] += 1
+                if error == "storage budget exhausted":
+                    summary["stopped"] = "storage_budget"
+                    break
+        return summary
+
+    def recover(self, batch_id: str, *, worker_stopped: Literal[True]):
+        if worker_stopped is not True:
+            raise ValueError("Recovery requires a confirmed stopped worker")
+        with closing(self.connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("UPDATE attempts SET status='interrupted' WHERE batch_id=? AND status='pending'", (batch_id,))
+            self.event(conn, batch_id, None, "recovery")
+            conn.execute("COMMIT")
+
+    def promote(self, document, caller, registration, *, allow_partial: bool = False) -> dict:
+        permit = authorize(self.authority, document, caller, registration)
+        with closing(self.connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                existing = self._bind(conn, permit)
+                if existing:
+                    conn.execute("ROLLBACK")
+                    manifest = json.loads(existing)
+                    self.verify(manifest)
+                    return manifest
+                if conn.execute("SELECT 1 FROM attempts WHERE batch_id=? AND status='pending'",
+                                (permit.batch_id,)).fetchone():
+                    raise PermissionError("Pending attempts prevent promotion")
+                attempts = conn.execute("SELECT object_id,status,raw_sha256,received_bytes,rows,error FROM attempts "
+                                        "WHERE batch_id=? ORDER BY id", (permit.batch_id,)).fetchall()
+                objects, missing = [], []
+                for obj in permit.objects:
+                    mine = [a for a in attempts if a[0] == obj.object_id]
+                    done = [a for a in mine if a[1] == "complete"]
+                    if not done:
+                        missing.append({"object_id": obj.object_id, "attempts": len(mine),
+                                        "errors": [a[5] for a in mine if a[5]]})
+                        continue
+                    _, _, digest, size, rows, _ = done[0]
+                    objects.append({"object_id": obj.object_id, "adapter": obj.adapter,
+                                    "window": obj.window.model_dump(mode="json"), "instruments": list(obj.instruments),
+                                    "raw_sha256": digest, "bytes": size, "rows": rows, "attempts": len(mine)})
+                if missing and not allow_partial:
+                    raise ValueError(f"{len(missing)} objects incomplete; promote with allow_partial to record them")
+                if not objects:
+                    raise ValueError("Nothing to promote")
+                manifest = {"schema": 1, "batch_id": permit.batch_id, "authorization": document,
+                            "registration": registration, "complete": not missing, "objects": objects,
+                            "excluded": missing, "attempts_total": len(attempts),
+                            "failed_attempts": sum(a[1] == "failed" for a in attempts),
+                            "observations": sum(o["rows"] for o in objects),
+                            "raw_bytes": sum(o["bytes"] for o in objects),
+                            "eligibility": "development_diagnostic_only", "availability_verified": False,
+                            "calendar_coverage_verified": False, "promoted_at": datetime.now(UTC).isoformat()}
+                for entry in objects:
+                    if sha(_read_regular(self.raw_path(entry["raw_sha256"]))) != entry["raw_sha256"]:
+                        raise ValueError("Raw payload integrity failure")
+                manifest["sha256"] = sha(encoded(manifest))
+                conn.execute("UPDATE batches SET promoted=? WHERE id=?", (encoded(manifest).decode(), permit.batch_id))
+                self.event(conn, permit.batch_id, None, "promoted")
+                conn.execute("COMMIT")
+                return manifest
+            except BaseException:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
+
+    def verify(self, manifest: dict):
+        with closing(self.connect()) as conn:
+            stored = conn.execute("SELECT promoted FROM batches WHERE id=?", (manifest["batch_id"],)).fetchone()
+        if not stored or stored[0] != encoded(manifest).decode():
+            raise ValueError("Manifest disagrees with committed promotion")
+        body = dict(manifest)
+        if body.pop("sha256") != sha(encoded(body)):
+            raise ValueError("Manifest digest mismatch")
+        for entry in manifest["objects"]:
+            if sha(_read_regular(self.raw_path(entry["raw_sha256"]))) != entry["raw_sha256"]:
+                raise ValueError("Raw payload integrity failure")
+
+
+def publish(store_root: Path, batch_id: str, destination: Path, authority: Ed25519PublicKey):
+    """Copy a promoted batch into a new read-only directory with SHA256SUMS (operator, no network)."""
+    store_root = Path(os.path.realpath(store_root))
+    ledger = _contained(store_root, store_root / "ledger.sqlite")
+    if not stat.S_ISREG(os.lstat(ledger).st_mode):
+        raise PermissionError("Ledger is not a regular file")
+    uri = f"file:{ledger}?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as conn:
+        row = conn.execute("SELECT promoted FROM batches WHERE id=?", (batch_id,)).fetchone()
+        if not row or not row[0]:
+            raise ValueError("Batch is not promoted")
+        manifest = json.loads(row[0])
+        snapshot = sqlite3.connect(destination.parent / f".{batch_id}.ledger.tmp")
+        conn.backup(snapshot)
+        snapshot.close()
+    verify_batch(manifest["authorization"], authority)
+    body = dict(manifest)
+    if body.pop("sha256") != sha(encoded(body)):
+        raise ValueError("Manifest digest mismatch")
+    destination.mkdir(mode=0o755)
+    (destination / "raw").mkdir(mode=0o755)
+    sums = {}
+    for entry in manifest["objects"]:
+        digest = entry["raw_sha256"]
+        payload = _read_regular(_contained(store_root, store_root / "raw" / digest[:2] / digest))
+        if sha(payload) != digest:
+            raise ValueError("Raw payload integrity failure")
+        name = f"raw/{digest}"
+        if name not in sums:
+            (destination / name).write_bytes(payload)
+            sums[name] = digest
+    (destination / "manifest.json").write_bytes(encoded(manifest))
+    os.rename(destination.parent / f".{batch_id}.ledger.tmp", destination / "ledger.sqlite")
+    for name in ("manifest.json", "ledger.sqlite"):
+        sums[name] = sha((destination / name).read_bytes())
+    (destination / "SHA256SUMS").write_text("".join(f"{d}  {n}\n" for n, d in sorted(sums.items())))
+    for path in destination.rglob("*"):
+        if path.is_file():
+            path.chmod(0o444)
+    return manifest
+
+
+# ---------------------------------------------------------------- approver helpers
+
+def resolve(proposal: dict, transport, *, caller: str, expires: str, sleep=time.sleep) -> dict:
+    """Fill independently observed SHA-256 identities for fixed objects, then validate fully.
+
+    Runs under the confined worker identity. Each fixed object is fetched once
+    under its proposed ETag and size, parsed by its adapter, hashed and discarded.
+    """
+    if set(proposal) != {"permit", "registration"}:
+        raise ValueError("Proposal must contain exactly permit and registration")
+    body = dict(proposal["permit"], caller=caller, expires=expires)
+    interval = body["retry"]["min_request_interval_ms"] / 1000
+    objects, fetched = [], 0
+    for raw in body["objects"]:
+        entry = dict(raw, identity=dict(raw.get("identity") or {}))
+        if ADAPTERS[entry["adapter"]].requires_identity and not entry["identity"].get("sha256"):
+            obj = BatchObject.model_validate(entry)
+            if fetched:
+                sleep(interval)
+            payload = transport(obj)
+            fetched += 1
+            check_identity(obj, payload)
+            ADAPTERS[obj.adapter].parse(payload, obj)
+            entry["identity"]["sha256"] = sha(payload)
+        objects.append(entry)
+    permit = BatchPermit.model_validate(dict(body, objects=objects))
+    return {"permit": permit.model_dump(mode="json"), "registration": proposal["registration"]}
+
+
+def review(proposal: dict) -> str:
+    permit = BatchPermit.model_validate(proposal["permit"])
+    from autotrader.research_registration import verify_registration
+
+    verify_registration(proposal["registration"])
+    if proposal["registration"]["sha256"] != permit.registration_sha256:
+        raise ValueError("Registration digest differs from the permit")
+    lines = [f"batch {permit.batch_id}: provider {permit.provider}, asset class {permit.asset_class}",
+             f"license {permit.license.license_id} ({permit.license.permitted_use}), evidence {permit.license.evidence_sha256}",
+             f"window {permit.window.start.isoformat()} .. {permit.window.end.isoformat()} (exclusive), "
+             f"eligibility {permit.eligibility}, expires {permit.expires.isoformat()}, caller {permit.caller}",
+             f"destinations {dict(permit.destinations)}",
+             f"budgets {permit.budgets.model_dump()}  retry {permit.retry.model_dump()}",
+             f"objects {len(permit.objects)}:"]
+    for obj in permit.objects:
+        identity = obj.identity.model_dump(exclude_none=True)
+        lines.append(f"  {obj.object_id}  {obj.method} {obj.url}"
+                     + (f" body={json.dumps(obj.body, sort_keys=True)}" if obj.body else "")
+                     + f"\n      window {obj.window.start.date()}..{obj.window.end.date()}  instruments {len(obj.instruments)}"
+                     + f"  max_bytes {obj.max_bytes}  identity {identity or 'provider-bounded request, no fixed version'}")
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- operator / worker entry point
+
+WORKER_POLICY = Path("/etc/vibe-acq/worker.json")
+
+
+def worker_policy(path: Path = WORKER_POLICY) -> dict:
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as source:
+        info = os.fstat(source.fileno())
+        if info.st_uid != 0 or info.st_mode & 0o022 or not stat.S_ISREG(info.st_mode) or info.st_size > 4096:
+            raise PermissionError("Expected a small root-owned, non-writable worker policy")
+        policy = parse_json(source.read(4097))
+    if (set(policy) != {"uid", "caller", "authority_public_hex", "store"} or type(policy["uid"]) is not int
+            or policy["uid"] <= 0 or os.getuid() != policy["uid"] or os.geteuid() != policy["uid"]):
+        raise PermissionError("Run only under the independently provisioned acquisition identity")
+    return policy
+
+
+def read_input(path: Path, limit: int = 64 * 1024 * 1024) -> bytes:
+    if str(path) == "-":
+        data = sys.stdin.buffer.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError("Input exceeds the size limit")
+        return data
+    return _read_regular(path, limit)
+
+
+def load_plan(path: Path):
+    plan = parse_json(read_input(path))
+    if set(plan) != {"authorization", "registration"}:
+        raise ValueError("Plan must contain exactly authorization and registration")
+    return plan["authorization"], plan["registration"]
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name in ("validate", "run", "recover", "promote", "publish"):
+        command = sub.add_parser(name)
+        command.add_argument("--plan", type=Path, required=name != "recover")
+        if name in {"validate", "publish"}:
+            command.add_argument("--authority-key", type=Path, required=True)
+        if name == "validate":
+            command.add_argument("--caller", required=True)
+        if name == "recover":
+            command.add_argument("--batch-id", required=True)
+            command.add_argument("--worker-stopped", action="store_true", required=True)
+        if name == "promote":
+            command.add_argument("--allow-partial", action="store_true")
+        if name == "publish":
+            command.add_argument("--store", type=Path, required=True)
+            command.add_argument("--destination", type=Path, required=True)
+    for name in ("resolve", "review", "canonical"):
+        command = sub.add_parser(name)
+        command.add_argument("--proposal", type=Path, required=True)
+        if name == "resolve":
+            command.add_argument("--caller", required=True)
+            command.add_argument("--expires", required=True)
+    args = parser.parse_args(argv)
+    if args.command in {"resolve", "review", "canonical"}:
+        proposal = parse_json(read_input(args.proposal))
+        if args.command == "review":
+            print(review(proposal))
+        elif args.command == "canonical":
+            BatchPermit.model_validate(proposal["permit"])
+            sys.stdout.buffer.write(encoded(proposal["permit"]))
+        else:
+            hosts = {h: tuple(ips) for h, ips in proposal["permit"]["destinations"].items()}
+            print(json.dumps(resolve(proposal, PinnedHTTPS(hosts), caller=args.caller, expires=args.expires)))
+        return
+    if args.command in {"validate", "publish"}:
+        key = Ed25519PublicKey.from_public_bytes(_read_regular(args.authority_key, 32))
+        authorization, registration = load_plan(args.plan)
+        if args.command == "publish":
+            permit = verify_batch(authorization, key)
+            manifest = publish(args.store, permit.batch_id, args.destination, key)
+            print(json.dumps({"published": str(args.destination), "manifest_sha256": manifest["sha256"],
+                              "objects": len(manifest["objects"]), "observations": manifest["observations"]}))
+            return
+        permit = authorize(key, authorization, args.caller, registration)
+        print(json.dumps({"status": "validated_offline", "batch_id": permit.batch_id, "objects": len(permit.objects),
+                          "destinations": sorted({ip for ips in permit.destinations.values() for ip in ips}),
+                          "budgets": permit.budgets.model_dump(), "expires": permit.expires.isoformat()}))
+        return
+    policy = worker_policy()
+    authority = Ed25519PublicKey.from_public_bytes(bytes.fromhex(policy["authority_public_hex"]))
+    if args.command == "recover":
+        BatchStore(Path(policy["store"]), authority).recover(args.batch_id, worker_stopped=True)
+        return
+    authorization, registration = load_plan(args.plan)
+    permit = verify_batch(authorization, authority)
+    store = BatchStore(Path(policy["store"]), authority, PinnedHTTPS(permit.destinations))
+    if args.command == "run":
+        print(json.dumps(store.run(authorization, policy["caller"], registration), sort_keys=True))
+    else:
+        manifest = store.promote(authorization, policy["caller"], registration, allow_partial=args.allow_partial)
+        print(json.dumps({"batch_id": manifest["batch_id"], "sha256": manifest["sha256"],
+                          "complete": manifest["complete"], "objects": len(manifest["objects"]),
+                          "observations": manifest["observations"], "raw_bytes": manifest["raw_bytes"]}))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

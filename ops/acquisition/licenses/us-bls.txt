@@ -1,0 +1,12 @@
+Provider: U.S. Bureau of Labor Statistics, Public Data API v1 (unregistered).
+Endpoint: POST https://api.bls.gov/publicAPI/v1/timeseries/data/ with seriesid, startyear, endyear.
+Rights: https://www.bls.gov/opub/copyright-information.htm states that BLS publications are in the public
+domain except previously copyrighted photographs and illustrations, free to use without specific permission;
+BLS asks to be cited as the source. https://www.bls.gov/developers/termsOfService.htm: cite the access date,
+do not modify or misrepresent content while citing BLS, no BLS logo use, respect limits.
+Limits (https://www.bls.gov/developers/api_faqs.htm): v1 allows 25 queries per day, 25 series per query,
+10 years per query, 50 requests per 10 seconds.
+Permitted use recorded: internal_commercial_research, automated retrieval within limits, indefinite retention.
+Attribution: Source: U.S. Bureau of Labor Statistics, retrieved <date> via the Public Data API.
+Limits: current revised values only. No vintages or release timestamps, so results are retrospective diagnostics.
+Responses are provider-bounded by series and years and carry no fixed version identity.
