@@ -45,6 +45,15 @@ class Scope(BaseModel):
         return self
 
 
+class SourceObject(BaseModel):
+    """Independently verified identity of the exact provider-side object."""
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    etag: str = Field(pattern=r'^"[!#-~]+"$')
+    sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    size: int = Field(gt=0, le=4 * 1024 * 1024, strict=True)
+    scope_evidence_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
 class Permit(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     version: Literal[1]
@@ -58,6 +67,7 @@ class Permit(BaseModel):
     vendor_symbol: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,80}$")
     fields: tuple[Literal["open", "high", "low", "close", "volume", "published_nominal_par_curve_percent"], ...] = Field(min_length=1)
     window: Scope
+    source_object: SourceObject | None = None
     available_before: AwareDatetime | None
     expires: AwareDatetime
     caller: str = Field(min_length=1)
@@ -83,7 +93,7 @@ class Permit(BaseModel):
         if self.provider == "synthetic":
             if (self.adapter_version != "bounded-json-v1" or self.endpoint != "https://phase2a-fixture.invalid/v1/bars"
                     or self.venue != "SYNTHETIC" or self.product not in {"spot", "equity"}
-                    or self.purpose != "synthetic_development" or self.available_before is None
+                    or self.source_object is not None or self.purpose != "synthetic_development" or self.available_before is None
                     or self.available_before.utcoffset() != timedelta(0)
                     or not self.window.end <= self.available_before <= self.expires
                     or "published_nominal_par_curve_percent" in self.fields):
@@ -95,7 +105,8 @@ class Permit(BaseModel):
             if (self.adapter_version != "treasury-fixed-csv-v1" or self.venue != "US_TREASURY"
                     or self.instrument != "US_TREASURY_PAR_CURVE" or self.vendor_symbol != self.instrument
                     or self.product != "nominal_par_curve" or self.fields != (FIELD,)
-                    or self.purpose != "historical_retrospective_diagnostic" or self.available_before is not None):
+                    or self.purpose != "historical_retrospective_diagnostic" or self.available_before is not None
+                    or self.source_object is None or self.source_object.size > self.max_bytes):
                 raise ValueError("Invalid retrospective Treasury archive contract")
             exact_object(self.endpoint, self.window.start, self.window.end)
             guard(self.window)
@@ -187,7 +198,7 @@ class Acquisition:
 
     @staticmethod
     def bind(conn, permit):
-        fingerprint = sha(encoded(permit.model_dump(mode="json")))
+        fingerprint = sha(encoded(permit.model_dump(mode="json", exclude={"source_object"} if permit.source_object is None else None)))
         conn.execute("INSERT OR IGNORE INTO permits(id,fingerprint) VALUES (?,?)",
                      (permit.authorization_id, fingerprint))
         observed, promoted = conn.execute("SELECT fingerprint,promoted FROM permits WHERE id=?",
@@ -195,6 +206,10 @@ class Acquisition:
         if observed != fingerprint:
             raise PermissionError("Authorization identity reused with a different permit")
         return promoted
+
+    @staticmethod
+    def pending(conn, permit_id):
+        return conn.execute("SELECT 1 FROM requests WHERE permit_id=? AND status='pending'", (permit_id,)).fetchone()
 
     def fetch(self, document, caller, registration, *, window: Scope, max_rows: int, max_bytes: int) -> str:
         """Build the exact outbound request and reserve bounded capacity before transport."""
@@ -227,6 +242,8 @@ class Acquisition:
                 conn.execute("BEGIN IMMEDIATE")
                 if self.bind(conn, permit):
                     raise PermissionError("Dataset was already promoted")
+                if self.pending(conn, permit_id):
+                    raise PermissionError("Resolve the existing in-flight request before dispatch")
                 cached = conn.execute(
                     "SELECT payload,payload_sha256 FROM requests WHERE permit_id=? AND scope=? AND status='complete'",
                     (permit_id, key)).fetchone()
@@ -262,8 +279,9 @@ class Acquisition:
             validate_rows(payload, permit, window, max_rows)
         except Exception:
             with closing(self.connect()) as conn, conn:
-                conn.execute("UPDATE requests SET status='failed' WHERE id=?", (attempt,))
-                self.event(conn, permit_id, "failed")
+                changed = conn.execute("UPDATE requests SET status='failed' WHERE id=? AND status='pending'", (attempt,))
+                if changed.rowcount:
+                    self.event(conn, permit_id, "failed")
             raise
         with closing(self.connect()) as conn, conn:
             changed = conn.execute("UPDATE requests SET payload=?, payload_sha256=?, status='complete' WHERE id=? AND status='pending'",
@@ -287,7 +305,9 @@ class Acquisition:
             conn.execute("BEGIN IMMEDIATE")
             manifest = self.bind(conn, permit)
             if manifest:
-                return json.loads(manifest)
+                published = json.loads(manifest)
+                self.verify(published)
+                return published
             rows = conn.execute("SELECT scope,payload,status,payload_sha256 FROM requests WHERE permit_id=?",
                                 (permit.authorization_id,)).fetchall()
             if any(status == "pending" for _, _, status, _ in rows):
@@ -341,6 +361,8 @@ def validate_rows(payload, permit, window, max_rows):
     if permit.provider == "us_treasury":
         from autotrader.treasury_archive import validate_csv
 
+        if len(payload) != permit.source_object.size or sha(payload) != permit.source_object.sha256:
+            raise ValueError("Treasury bytes disagree with the independently approved object")
         return validate_csv(payload, window.start, window.end, max_rows)
     rows = parse_json(payload)
     if not isinstance(rows, list) or not 0 < len(rows) <= max_rows:

@@ -63,22 +63,24 @@ class TreasuryHTTPS:
     research runtime must lack access to this worker and its signing policy.
     """
 
-    def __init__(self, approved_ip: str):
+    def __init__(self, approved_ip: str, source_object):
         from ipaddress import IPv4Address
 
         address = IPv4Address(approved_ip)
         if not address.is_global or address.is_multicast:
             raise ValueError("The approved Treasury destination must be a public IPv4 address")
         self.approved_ip = str(address)
+        self.source_object = source_object
 
     def __call__(self, endpoint, params, *, max_bytes, allow_redirects, retries):
+        import hashlib
         import http.client
         import socket
         import ssl
         from urllib.parse import urlsplit
 
         if (endpoint not in ARCHIVES or params != {} or allow_redirects is not False or retries != 0
-                or type(max_bytes) is not int or not 0 < max_bytes <= 4 * 1024 * 1024):
+                or type(max_bytes) is not int or not self.source_object.size <= max_bytes <= 4 * 1024 * 1024):
             raise PermissionError("Request is outside the fixed Treasury transport contract")
 
         approved_ip = self.approved_ip
@@ -95,18 +97,21 @@ class TreasuryHTTPS:
         connection = PinnedHTTPS(HOST, timeout=15, context=ssl.create_default_context())
         try:
             connection.request("GET", urlsplit(endpoint).path,
-                               headers={"Accept": "text/csv", "Accept-Encoding": "identity", "Connection": "close"})
+                               headers={"Accept": "text/csv", "Accept-Encoding": "identity",
+                                        "If-Match": self.source_object.etag, "Connection": "close"})
             response = connection.getresponse()
-            if response.status != 200 or response.getheader("Content-Encoding", "identity") != "identity":
-                raise ValueError("Unexpected Treasury response status or encoding")
-            length = response.getheader("Content-Length")
-            if length is not None and (not length.isdecimal() or int(length) > max_bytes):
-                raise ValueError("Treasury object exceeds the authorized byte cap")
-            payload = response.read(max_bytes)
-            if length is not None and len(payload) != int(length):
-                raise ValueError("Incomplete Treasury object")
-            if length is None and len(payload) == max_bytes:
-                raise ValueError("Unframed Treasury object reached the byte cap")
+            if (response.status != 200 or response.getheader("Content-Encoding", "identity") != "identity"
+                    or response.getheader("ETag") != self.source_object.etag
+                    or response.getheader("Content-Range") is not None
+                    or response.getheader("Transfer-Encoding") is not None):
+                raise ValueError("Unexpected Treasury response status, version or encoding")
+            lengths = [v for k, v in response.getheaders() if k.lower() == "content-length"]
+            size = self.source_object.size
+            if lengths != [str(size)]:
+                raise ValueError("Treasury response length disagrees with the approved object")
+            payload = response.read(size)
+            if len(payload) != size or hashlib.sha256(payload).hexdigest() != self.source_object.sha256:
+                raise ValueError("Treasury response body disagrees with the approved object")
             return response.status, endpoint, payload
         finally:
             connection.close()

@@ -57,7 +57,7 @@ def main():
     if (permit.provider != "us_treasury" or permit.max_requests != 1
             or permit.max_rows > 4096 or permit.max_bytes > 4 * 1024 * 1024):
         raise PermissionError("Only a single fixed Treasury object within pilot budget is supported")
-    store = Acquisition(Path(policy["database"]), authority, TreasuryHTTPS(policy["approved_ipv4"]))
+    store = Acquisition(Path(policy["database"]), authority, TreasuryHTTPS(policy["approved_ipv4"], permit.source_object))
     store.fetch(authorization, caller, registration, window=permit.window,
                 max_rows=permit.max_rows, max_bytes=permit.max_bytes)
     manifest = store.promote(authorization, caller, registration)

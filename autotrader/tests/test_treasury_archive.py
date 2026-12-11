@@ -4,13 +4,19 @@ from unittest.mock import MagicMock
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import pytest
 
-from autotrader.acquisition_policy import Acquisition, Scope, encoded
+from autotrader.acquisition_policy import Acquisition, Scope, SourceObject, encoded, sha
 from autotrader.research_registration import register_plan
 from autotrader.treasury_archive import ARCHIVES, FIELD, HOST, TreasuryHTTPS
 
 ENDPOINT = next(iter(ARCHIVES))
 START = "1990-01-01T00:00:00Z"
 END = "2001-01-01T00:00:00Z"
+BODY = b"Date,1 Yr,10 Yr\n01/02/1990,7.81,7.94\n"
+
+
+def object_for(body):
+    return SourceObject(etag='"approved-v1"', sha256=sha(body), size=len(body), scope_evidence_sha256="b"*64)
+
 
 
 @pytest.fixture
@@ -26,11 +32,11 @@ def pilot(tmp_path):
     permit = dict(version=1, authorization_id="treasury", provider="us_treasury", adapter_version="treasury-fixed-csv-v1",
                   endpoint=ENDPOINT, venue="US_TREASURY", product="nominal_par_curve",
                   instrument="US_TREASURY_PAR_CURVE", vendor_symbol="US_TREASURY_PAR_CURVE", fields=[FIELD],
-                  window=scope, available_before=None, expires=(datetime.now(UTC)+timedelta(days=1)).isoformat(),
+                  window=scope, available_before=None, source_object=object_for(BODY).model_dump(), expires=(datetime.now(UTC)+timedelta(days=1)).isoformat(),
                   caller="test", purpose="historical_retrospective_diagnostic", license_sha256="a"*64,
                   registration_sha256=registration["sha256"], max_requests=1, max_rows=3000, max_bytes=500000,
                   min_request_interval_ms=1)
-    mock = MagicMock(return_value=(200, ENDPOINT, b"Date,1 Yr,10 Yr\n01/02/1990,7.81,7.94\n"))
+    mock = MagicMock(return_value=(200, ENDPOINT, BODY))
     store = Acquisition(tmp_path/"treasury.db", key.public_key(), mock)
 
     def signed(**changes):
@@ -62,6 +68,7 @@ def test_archive_is_bounded_before_outbound_and_promoted_only_as_diagnostic(pilo
     {"endpoint":f"https://{HOST}/system/files/276/yield-curve-rates-1990-2024.csv"},
     {"endpoint":ENDPOINT+"?end=2000"},
     {"available_before":END},
+    {"source_object":None},
 ])
 def test_range_filename_and_availability_refuse_before_io(pilot, scope):
     with pytest.raises((PermissionError, ValueError)):
@@ -79,9 +86,9 @@ def test_bad_object_is_never_promoted(pilot, body):
     store, signed, registration, mock = pilot
     mock.return_value = (200, ENDPOINT, body)
     with pytest.raises(ValueError):
-        acquire(pilot)
+        acquire(pilot, source_object=object_for(body).model_dump())
     with pytest.raises(ValueError, match="tile"):
-        store.promote(signed(), "test", registration)
+        store.promote(signed(source_object=object_for(body).model_dump()), "test", registration)
 
 
 def test_transport_rejects_redirect_and_does_not_follow(monkeypatch):
@@ -93,7 +100,7 @@ def test_transport_rejects_redirect_and_does_not_follow(monkeypatch):
     request = MagicMock()
     monkeypatch.setattr(http.client.HTTPSConnection, "request", request)
     monkeypatch.setattr(http.client.HTTPSConnection, "getresponse", connect)
-    transport = TreasuryHTTPS("8.8.8.8")  # Fake connection only.
+    transport = TreasuryHTTPS("8.8.8.8", object_for(BODY))  # Fake connection only.
     with pytest.raises(ValueError, match="status"):
         transport(ENDPOINT, {}, max_bytes=1000, allow_redirects=False, retries=0)
     request.assert_called_once()
@@ -110,18 +117,50 @@ def test_worker_refuses_missing_external_policy_before_initializing_transport(mo
         acquisition_cli.main()
 
 
-@pytest.mark.parametrize("length, read_result", [("1001", b""), ("100", b"abc"), (None, b"a"*1000)])
-def test_transport_refuses_oversize_or_partial_object(monkeypatch, length, read_result):
+@pytest.mark.parametrize("scenario", ["wrong_etag", "bad_length", "short_body", "hash_change", "chunked"])
+def test_transport_refuses_unapproved_version_without_promotion(monkeypatch, scenario):
     import http.client
 
+    artifact = object_for(BODY)
+    etag = '"different"' if scenario == "wrong_etag" else artifact.etag
+    size = artifact.size + 1 if scenario == "bad_length" else artifact.size
+    body = BODY[:-1] if scenario == "short_body" else BODY
+    if scenario == "hash_change":
+        body = BODY.replace(b"7.81", b"7.82")
+    headers = {"ETag":etag, "Content-Length":str(size)}
+    if scenario == "chunked":
+        headers["Transfer-Encoding"] = "chunked"
     response = MagicMock(status=200)
-    response.getheader.side_effect = lambda name, default=None: length if name == "Content-Length" else default
-    response.read.return_value = read_result
-    monkeypatch.setattr(http.client.HTTPSConnection, "request", MagicMock())
+    response.getheader.side_effect = headers.get
+    response.getheaders.return_value = list(headers.items())
+    response.read.return_value = body
+    request = MagicMock()
+    monkeypatch.setattr(http.client.HTTPSConnection, "request", request)
     monkeypatch.setattr(http.client.HTTPSConnection, "getresponse", lambda *_: response)
-    with pytest.raises(ValueError, match="byte cap|Incomplete"):
-        TreasuryHTTPS("8.8.8.8")(ENDPOINT, {}, max_bytes=1000, allow_redirects=False, retries=0)
-    if length == "1001":
+    with pytest.raises(ValueError, match="approved object|version or encoding"):
+        TreasuryHTTPS("8.8.8.8", artifact)(ENDPOINT, {}, max_bytes=1000, allow_redirects=False, retries=0)
+    assert request.call_args.kwargs["headers"]["If-Match"] == artifact.etag
+    if scenario in ("wrong_etag", "bad_length", "chunked"):
         response.read.assert_not_called()
     else:
-        response.read.assert_called_once_with(1000)
+        response.read.assert_called_once_with(artifact.size)
+
+
+def test_even_valid_replacement_rows_cannot_be_promoted(pilot):
+    _, _, _, mock = pilot
+    mock.return_value = (200, ENDPOINT, BODY.replace(b"7.81", b"7.82"))
+    with pytest.raises(ValueError, match="independently approved object"):
+        acquire(pilot)
+
+
+def test_pending_reservation_excludes_overlap(pilot):
+    store, _, _, mock = pilot
+    def nested(*args, **kwargs):
+        with pytest.raises(PermissionError, match="in-flight"):
+            acquire(pilot)
+        return 200, ENDPOINT, BODY
+    mock.side_effect = nested
+    acquire(pilot)
+    assert mock.call_count == 1
+    with store.connect() as conn:
+        assert conn.execute("SELECT count(*) FROM requests").fetchone()[0] == 1
