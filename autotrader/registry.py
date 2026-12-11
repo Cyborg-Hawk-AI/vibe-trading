@@ -233,6 +233,8 @@ class Registry:
             self.journal.append_locked(experiment_id, "experiment_started", {
                 "sleeve": sleeve, "partition": partition, "metadata_sha256": digest(metadata),
             })
+            if registration is not None:
+                self.journal.registration_budget_locked(experiment_id, 0)
         return experiment_id
 
     def record_experiment_inputs(self, experiment_id: str, dataset: dict) -> None:

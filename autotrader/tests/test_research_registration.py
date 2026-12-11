@@ -21,7 +21,7 @@ def test_registered_family_consumes_budget_across_runs(tmp_path, records):
     with pytest.raises(PermissionError, match="budget"):
         db.journal.prepare_generation(second, 0, proposals, 1)
     changed = register_plan(dict(registration["registration"], benchmark="post-result substitute"))
-    third = db.start_experiment("equities", "train", dict(metadata, phase2_registration=changed))
     with pytest.raises(PermissionError, match="cannot change"):
-        db.journal.prepare_generation(third, 0, proposals, 1)
+        db.start_experiment("equities", "train", dict(metadata, phase2_registration=changed))
+    assert db._conn.execute("SELECT count(*) FROM research_experiments").fetchone()[0] == 2
     db.close()
