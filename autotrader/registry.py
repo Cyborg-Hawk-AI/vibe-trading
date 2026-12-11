@@ -219,6 +219,11 @@ class Registry:
     # -- queries ------------------------------------------------------------
 
     def start_experiment(self, sleeve: str, partition: str, metadata: dict) -> str:
+        from autotrader.research_registration import managed_registration
+
+        registration = managed_registration(metadata)
+        if registration is not None and partition != "train":
+            raise PermissionError("Phase 2 registration is development-only")
         experiment_id = uuid.uuid4().hex
         with self.journal.transaction():
             self._conn.execute(

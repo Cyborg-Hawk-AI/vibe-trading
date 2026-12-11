@@ -1,10 +1,6 @@
-"""Data prefetch and offline snapshot store.
+"""Managed acquisition boundary and offline snapshot store.
 
-One network pass fetches OHLCV for the whole universe through vibe-trading's
-loader registry (``fetch_data_map`` with ``source="auto"`` walks the
-per-market fallback chains). Frames are persisted as parquet under
-``autotrader/state/data/<snapshot>/`` so every subsequent simulation sweep is
-fully offline, reproducible, and immune to provider rate limits.
+Preapproved snapshots are stored under ``autotrader/state/data/<snapshot>/``.
 
 Point-in-time integrity: bars are settled historical OHLCV keyed by trade
 date; the simulator only ever hands a strategy the slice up to the current
@@ -14,7 +10,6 @@ window end, and the engine itself shifts signals one bar (next-bar-open).
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 from pathlib import Path
 from typing import Dict
@@ -56,61 +51,9 @@ def prefetch(
     source: str = "auto",
     min_bars: int = 60,
 ) -> dict[str, int]:
-    """Fetch OHLCV for ``codes`` and persist parquet frames.
-
-    Returns a summary ``{"fetched": n, "skipped_short": n, "failed": n}``.
-    Already-persisted symbols are not refetched.
-    """
+    """Refuse the legacy network prefetch entry point."""
     require_unprotected_range(start_date, end_date)
-    from backtest.runner import fetch_data_map
-
-    snap = snapshot_dir(snapshot)
-    missing = [c for c in codes if not _frame_path(snap, c).exists()]
-    summary = {
-        "fetched": 0,
-        "skipped_short": 0,
-        "failed": 0,
-        "already_present": len(codes) - len(missing),
-    }
-    # Fetch in small batches so one bad symbol can't sink a whole market group
-    # and progress is durable across interruptions.
-    batch_size = 8
-    for i in range(0, len(missing), batch_size):
-        batch = missing[i : i + batch_size]
-        try:
-            result = fetch_data_map(
-                {
-                    "codes": batch,
-                    "start_date": start_date,
-                    "end_date": end_date,
-                    "interval": interval,
-                    "source": source,
-                },
-                strict_dates=True,
-            )
-            data_map = result.data_map
-        except Exception as exc:  # noqa: BLE001 — provider failures must not kill prefetch
-            logger.warning("prefetch batch %s failed: %s", batch, exc)
-            summary["failed"] += len(batch)
-            continue
-        for code in batch:
-            frame = data_map.get(code)
-            if frame is None or len(frame) < min_bars:
-                n = 0 if frame is None else len(frame)
-                logger.warning("prefetch: %s returned %d bars (<%d); skipping", code, n, min_bars)
-                summary["skipped_short" if frame is not None else "failed"] += 1
-                continue
-            frame = _normalize_daily_index(frame, interval)
-            frame.to_parquet(_frame_path(snap, code))
-            summary["fetched"] += 1
-    manifest = {
-        "start_date": start_date,
-        "end_date": end_date,
-        "interval": interval,
-        "symbols": sorted(p.stem for p in snap.glob("*.parquet")),
-    }
-    (snap / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    return summary
+    raise PermissionError("Managed prefetch requires an approved bounded provider and acquisition permit")
 
 
 def _normalize_daily_index(frame: pd.DataFrame, interval: str) -> pd.DataFrame:

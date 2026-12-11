@@ -217,10 +217,39 @@ class ResearchJournal:
         self.experiment_metadata_locked(experiment_id)
         return row[0]
 
+    def registration_budget_locked(self, experiment_id, additional):
+        from autotrader.research_registration import managed_registration
+
+        metadata = self.experiment_metadata_locked(experiment_id)
+        registration = managed_registration(metadata)
+        if registration is None:
+            return None
+        envelope = metadata["phase2_registration"]
+        used = 0
+        starts = self._conn.execute(
+            "SELECT experiment_id FROM research_journal WHERE kind='experiment_started'"
+        ).fetchall()
+        for (other_id,) in starts:
+            other = self.experiment_metadata_locked(other_id)
+            registered = managed_registration(other)
+            if registered is None or registered.multiplicity_family != registration.multiplicity_family:
+                continue
+            if other["phase2_registration"] != envelope:
+                raise PermissionError("Phase 2 family registration cannot change")
+            used += self._conn.execute(
+                "SELECT count(*) FROM research_journal WHERE experiment_id=? AND kind='intent'", (other_id,)
+            ).fetchone()[0]
+        if used + additional > registration.max_evaluations:
+            raise PermissionError("Registered evaluation budget exhausted")
+        return envelope["sha256"]
+
     def prepare_generation(self, experiment_id, generation, proposals, limit) -> list[str]:
         """Record every offered proposal and the intent for each selected evaluation."""
         with self.transaction():
             sleeve = self.running_sleeve_locked(experiment_id)
+            if type(limit) is not int or limit < 0:
+                raise ValueError("Invalid evaluation count")
+            self.registration_budget_locked(experiment_id, min(limit, len(proposals)))
             if self._conn.execute(
                 "SELECT 1 FROM research_journal WHERE experiment_id = ? AND kind = 'generation_prepared' "
                 "AND json_extract(payload_json, '$.generation') = ?",
@@ -260,6 +289,7 @@ class ResearchJournal:
         with self.transaction():
             experiment_id, _, kinds = self.attempt_locked(attempt_id)
             self.running_sleeve_locked(experiment_id)
+            self.registration_budget_locked(experiment_id, 0)
             if kinds != {"intent"}:
                 raise ValueError("Attempt is not awaiting dispatch")
             self.append_locked(experiment_id, "dispatch_requested", {}, attempt_id)
@@ -303,6 +333,8 @@ class ResearchJournal:
         with self.transaction():
             sleeve = self.running_sleeve_locked(experiment_id)
             previous_experiment, payload, _ = self.attempt_locked(earlier_attempt)
+            if self.registration_budget_locked(experiment_id, 1) != self.registration_budget_locked(previous_experiment, 0):
+                raise PermissionError("Retry changes the Phase 2 registration")
             row = self._conn.execute(
                 "SELECT payload_json FROM research_journal WHERE attempt_id = ? AND kind = 'outcome'",
                 (earlier_attempt,),

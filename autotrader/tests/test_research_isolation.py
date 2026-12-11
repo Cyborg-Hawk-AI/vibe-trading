@@ -240,23 +240,19 @@ def test_research_prefetch_requests_only_training_dates(monkeypatch):
     assert all(args[1:] == ("2024-07-01", "2025-09-01") for args, _ in requests)
 
 
-def test_ingestion_discards_provider_rows_past_exclusive_end(data_map, monkeypatch):
+def test_ingestion_refuses_legacy_provider_before_returned_rows(data_map, monkeypatch):
     from backtest import runner
 
-    def provider_bars(codes, config, interval):
-        assert config["end_date"] == "2025-08-31"  # Provider dates are inclusive.
-        return data_map
+    def provider_bars(*args):
+        pytest.fail("Managed acquisition reached the legacy provider")
 
     monkeypatch.setattr(runner, "_fetch_auto", provider_bars)
-    result = runner.fetch_data_map(
-        {"source": "auto", "codes": list(data_map), "start_date": "2024-07-01",
-         "end_date": "2025-09-01", "interval": "1D"},
-        strict_dates=True,
-    )
-    assert set(result.codes) == set(data_map)
-    for frame in result.data_map.values():
-        assert frame.index.min() >= pd.Timestamp("2024-07-01")
-        assert frame.index.max() < pd.Timestamp("2025-09-01")
+    with pytest.raises(PermissionError, match="approved bounded provider"):
+        runner.fetch_data_map(
+            {"source": "auto", "codes": list(data_map), "start_date": "2024-07-01",
+             "end_date": "2025-09-01", "interval": "1D"},
+            strict_dates=True,
+        )
 
 
 def test_checkin_payload_excludes_validation_and_legacy_rows():

@@ -1152,24 +1152,16 @@ def fetch_data_map(
         Data and effective routing metadata. The input config is not mutated.
     """
     config = copy.deepcopy(config)
-    bounds = None
     if strict_dates:
-        from datetime import date, timedelta
-
         from backtest.research_access import require_unprotected_range
 
-        bounds = (config["start_date"], config["end_date"])
-        require_unprotected_range(*bounds)
-        # The provider loaders accept inclusive calendar dates.
-        config["end_date"] = (date.fromisoformat(bounds[1]) - timedelta(days=1)).isoformat()
-        config["_research_bounded_fetch"] = True
+        require_unprotected_range(config["start_date"], config["end_date"])
+        raise PermissionError("Managed research requires an approved bounded provider and acquisition permit")
 
     source = str(config.get("source") or "tushare")
     codes = list(config.get("codes") or [])
     interval = str(config.get("interval") or "1D")
 
-    if strict_dates and source == "local":
-        raise PermissionError("Strict research fetch requires a bounded provider or vetted snapshot")
     if source == "auto":
         data_map = _fetch_auto(codes, config, interval)
         loader: Any = _AutoLoader(data_map)
@@ -1197,8 +1189,6 @@ def fetch_data_map(
             for fallback_source in FALLBACK_CHAINS.get(market, []):
                 if fallback_source == source or fallback_source not in LOADER_REGISTRY:
                     continue
-                if strict_dates and fallback_source == "local":
-                    continue
                 fallback_loader = LOADER_REGISTRY[fallback_source]()
                 if not fallback_loader.is_available():
                     continue
@@ -1216,28 +1206,7 @@ def fetch_data_map(
                     loader = fallback_loader
                     break
 
-    if bounds is not None:
-        data_map = _restrict_data_map(data_map, *bounds)
-
-        if not data_map:
-            raise ValueError(
-                "No market data within the requested research partition."
-            )
     data_map = _sanitize_data_map(data_map)
-    if strict_dates:
-        data_map = {
-            code: frame
-            for code, frame in data_map.items()
-            if not frame.empty
-        }
-
-        if not data_map:
-            raise ValueError(
-                "No valid market data remains after sanitization."
-            )
-        codes = [code for code in codes if code in data_map]
-        loader = _AutoLoader(data_map)
-
     effective_sources = (
         sorted(_group_codes_by_source(codes)) if source == "auto" else [source]
     )
