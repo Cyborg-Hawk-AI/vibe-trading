@@ -13,6 +13,29 @@ These interfaces are stable from schema version 1. Producers are `autotrader.acq
 
 Live data never flows into a frozen experiment on its own. A new snapshot must be created and registered instead. Anything a development agent has seen is never treated as untouched holdout evidence.
 
+## Shared historical tree (classes A and E)
+All signed historical batches are routed by what the data is, never by vendor. Provider, batch, licence and limits are recorded in each category's `dataset.json` under `sources`.
+
+    <root>/                                     default autotrader/state/data/historical (git-ignored); override with VIBE_HISTORICAL_ROOT
+      fixed_income/treasury_yields/daily/        year=YYYY/part-0.parquet      UST_PAR_* par yields, percent
+      macroeconomics/inflation/monthly/          year=YYYY/part-0.parquet      CPI (CU*), PPI (WPU*), import prices (EIU*)
+      macroeconomics/employment/monthly/         year=YYYY/part-0.parquet      CPS (LN*), CES payrolls and earnings, JOLTS
+      macroeconomics/productivity/quarterly/     year=YYYY/part-0.parquet      PRS*
+      fundamentals/financial_statements/filings/ filed_quarter=YYYYqN/part-0.parquet   SEC primary-statement facts
+
+More categories follow the same pattern (`<asset_class>/<category>/<frequency>/`). Planned paths, not yet populated:
+- `equities/daily`, `etfs/daily`, `etfs/intraday_5m`
+- `crypto/daily`, `crypto/trades_quotes`
+- `fundamentals/corporate_actions`
+- `factors/style/daily`
+
+`python -m autotrader.acquisition_processing ... --integrate` appends a verified batch into this tree:
+- Only touched partitions are rewritten.
+- Exact repeats collapse, and conflicting values are refused rather than overwritten.
+- Each source batch is recorded once, with `rows_offered` and `net_new`.
+
+The tree is a working copy. An experiment must cite a frozen class C snapshot of the files it reads, by their SHA-256 hashes, and never the live tree.
+
 ## Instrument identity
 - **Live crypto:** `CRYPTO_SPOT:<BASE>/<QUOTE>@<VENUE>`, for example `CRYPTO_SPOT:BTC/USD@KRAKEN`. The venue is always part of the identity. Prices from different venues or feeds are never merged. Derivatives will use a separate `CRYPTO_PERP:` or `CRYPTO_FUT:` namespace and separate datasets.
 - **Treasury:** `UST_PAR_<TENOR>`, for example `UST_PAR_10_YR` (daily par yield in percent).
@@ -44,10 +67,20 @@ Prices and quantities are decimal strings exactly as published, never floats.
 - **Session-level counts:** `trade_gaps`, `trade_ids_missing`, `book_checksum_ok/fail`, `event_stale_feed`, `event_outage`, `reconnects`, plus `freshness_seconds_at_end` per stream.
 - **Historical quality:** missing and off-grid counts per series. The calendar grid used is weekday or monthly, not an exchange calendar.
 
+**SEC facts** (`fundamentals/financial_statements/filings`): `adsh, cik, name, sic, form, fy, fp, fiscal_period_end, filed, accepted_utc, prevrpt, tag, version, ddate, qtrs, uom, segments, coreg, value, provider, batch_id, object_id, raw_sha256`.
+- The key is `(adsh, tag, version, ddate, qtrs, uom, segments, coreg)`.
+- A fact is available from `accepted_utc` (the SEC acceptance time converted from US Eastern), not from `ddate` or `fiscal_period_end`.
+- Amended filings are separate submissions (`prevrpt` marks superseded reports).
+- An empty `value` stays missing.
+- Each filer is identified by its CIK, and filers that later stopped filing are included. Ticker mapping is not part of this dataset.
+
 ## Registration and reproducible access
 ```python
 from marketdata_live.reader import load_historical, load_live
-frame, meta = load_historical("<datasets>/treasury-par-1990-2023-b1", series=["UST_PAR_10_YR"])
+frame, meta = load_historical("<root>/fixed_income/treasury_yields/daily", series=["UST_PAR_10_YR"])
+cpi, meta = load_historical("<root>/macroeconomics/inflation/monthly", series=["CUUR0000SA0"])
+facts, meta = load_historical("<root>/fundamentals/financial_statements/filings",
+                              partitions=["filed_quarter=2023q4"], filters=[("form", "==", "10-K")])
 trades, meta = load_live("/var/lib/vibe-md/kraken/<session>", "trade")
 ```
 - **Historical datasets:** register by `meta["batch_manifest_sha256"]` together with the `dataset.json` SHA-256.
@@ -60,3 +93,10 @@ Phase 2 registrations (`autotrader.research_registration`) must name the dataset
 - Bars must be derived reproducibly from trades or the finest stored resolution, never mixed across venues.
 - No strategy thresholds, selection rules or alpha claims are part of these interfaces.
 - Synthetic model development can continue independently against the same schemas.
+
+## Access for Yaz (outside GitHub)
+Git carries code and documentation only. Observations stay in the historical tree on the acquisition host. No paid storage is used.
+- **One-time copy or refresh** (read-only, over SSH, with any account the owner grants):
+  `rsync -a --delete <owner-host>:<root>/ ~/vibe-historical/`, then `export VIBE_HISTORICAL_ROOT=~/vibe-historical`.
+- **Integrity:** every read through `marketdata_live.reader` re-verifies SHA-256 entries against `dataset.json`, so a damaged or partial copy is refused.
+- **Reproduction without a copy:** Yaz's own approver can sign the committed proposals (`ops/acquisition/build_proposals.py`), run the same batches and integrate them into a local tree. The tree is keyed by content, so results are identical.

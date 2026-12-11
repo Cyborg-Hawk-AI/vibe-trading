@@ -153,10 +153,80 @@ def _bls_rows(payload, obj):
     return out
 
 
+SEC_FSDS = re.compile(r"https://www\.sec\.gov/files/dera/data/financial-statement-data-sets/(\d{4})q([1-4])\.zip")
+SEC_SUB = ("adsh", "cik", "name", "sic", "form", "period", "fy", "fp", "filed", "accepted", "prevrpt")
+SEC_NUM = ("adsh", "tag", "version", "ddate", "qtrs", "uom", "coreg", "value")
+SEC_KEY = ["adsh", "tag", "version", "ddate", "qtrs", "uom", "segments", "coreg"]
+SEC_MAX_UNCOMPRESSED = 4 << 30
+
+
+def _quarter_window(year: int, quarter: int) -> tuple[datetime, datetime]:
+    start = datetime(year, 3 * quarter - 2, 1, tzinfo=UTC)
+    return start, (datetime(year + 1, 1, 1, tzinfo=UTC) if quarter == 4 else datetime(year, 3 * quarter + 1, 1, tzinfo=UTC))
+
+
+def _check_sec_fsds(obj):
+    match = SEC_FSDS.fullmatch(obj.url)
+    if (not match or obj.method != "GET" or obj.body is not None or obj.instruments != ("SEC_FSDS_ALL_FILERS",)
+            or obj.fields != ("sub", "num") or obj.identity.size is None
+            or not obj.user_agent or "@" not in obj.user_agent
+            or (obj.window.start, obj.window.end) != _quarter_window(int(match[1]), int(match[2]))):
+        raise ValueError("SEC financial statement objects are exact quarterly GETs with a declared contact")
+
+
+def _sec_fsds_rows(payload, obj):
+    """Primary-statement facts with SEC filing date and acceptance time, restricted to the signed quarter."""
+    import csv
+    import io
+    import zipfile
+
+    import pandas as pd
+
+    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+        if not {"sub.txt", "num.txt"} <= set(archive.namelist()):
+            raise ValueError("SEC archive lacks sub.txt or num.txt")
+        if sum(i.file_size for i in archive.infolist()) > SEC_MAX_UNCOMPRESSED:
+            raise ValueError("SEC archive expands beyond its cap")
+
+        def table(name, required):
+            frame = pd.read_csv(archive.open(name), sep="\t", dtype=str, keep_default_na=False, na_values=[],
+                                quoting=csv.QUOTE_NONE, encoding="utf-8", encoding_errors="replace")
+            if missing := set(required) - set(frame.columns):
+                raise ValueError(f"SEC {name} lacks {sorted(missing)}")
+            return frame
+
+        sub = table("sub.txt", SEC_SUB)
+        num = table("num.txt", SEC_NUM)
+    if sub["adsh"].duplicated().any() or not num["adsh"].isin(sub["adsh"]).all():
+        raise ValueError("SEC submissions are not a unique cover for the numeric facts")
+    filed = pd.to_datetime(sub["filed"], format="%Y%m%d").dt.tz_localize("UTC")
+    accepted = (pd.to_datetime(sub["accepted"].str.slice(0, 19), format="%Y-%m-%d %H:%M:%S", errors="coerce")
+                .dt.tz_localize("America/New_York", ambiguous="NaT", nonexistent="NaT").dt.tz_convert("UTC"))
+    if ((filed < obj.window.start) | (filed >= obj.window.end)).any() or (accepted >= DEVELOPMENT_CUTOFF).any():
+        raise ValueError("SEC submission filed outside the signed quarter")
+    sub = pd.DataFrame({"adsh": sub["adsh"], "cik": sub["cik"].astype("int64"), "name": sub["name"],
+                        "sic": sub["sic"].replace("", None), "form": sub["form"], "fy": sub["fy"].replace("", None),
+                        "fp": sub["fp"].replace("", None),
+                        "fiscal_period_end": pd.to_datetime(sub["period"], format="%Y%m%d", errors="coerce").dt.date,
+                        "filed": filed.dt.date, "accepted_utc": accepted, "prevrpt": sub["prevrpt"] == "1"})
+    out = pd.DataFrame({"adsh": num["adsh"], "tag": num["tag"], "version": num["version"],
+                        "ddate": pd.to_datetime(num["ddate"], format="%Y%m%d").dt.date,
+                        "qtrs": num["qtrs"].astype("int32"), "uom": num["uom"],
+                        "segments": num["segments"] if "segments" in num else "", "coreg": num["coreg"],
+                        "value": pd.to_numeric(num["value"].replace("", None), errors="raise").astype("float64")})
+    if out.duplicated(SEC_KEY).any():
+        raise ValueError("Duplicate SEC fact keys")
+    out = out.merge(sub, on="adsh", how="left", validate="many_to_one")
+    if len(out) > obj.max_rows:
+        raise ValueError("SEC archive exceeds the row cap")
+    return out
+
+
 ADAPTERS = {
     "treasury-archive-csv-v1": Adapter("us_treasury", _check_treasury_archive, _treasury_rows, True),
     "treasury-year-csv-v1": Adapter("us_treasury", _check_treasury_year, _treasury_rows, True),
     "bls-v1-json": Adapter("us_bls", _check_bls, _bls_rows, False),
+    "sec-fsds-zip-v1": Adapter("us_sec", _check_sec_fsds, _sec_fsds_rows, True),
 }
 
 
@@ -172,7 +242,7 @@ class Identity(BaseModel):
 class BatchObject(BaseModel):
     model_config = FROZEN
     object_id: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,120}$")
-    adapter: Literal["treasury-archive-csv-v1", "treasury-year-csv-v1", "bls-v1-json"]
+    adapter: Literal["treasury-archive-csv-v1", "treasury-year-csv-v1", "bls-v1-json", "sec-fsds-zip-v1"]
     method: Literal["GET", "POST"]
     url: str
     body: dict | None = None
@@ -180,7 +250,8 @@ class BatchObject(BaseModel):
     instruments: tuple[str, ...] = Field(min_length=1)
     fields: tuple[str, ...] = Field(min_length=1)
     identity: Identity
-    max_bytes: int = Field(gt=0, le=64 * 1024 * 1024, strict=True)
+    max_bytes: int = Field(gt=0, le=256 * 1024 * 1024, strict=True)
+    user_agent: str | None = Field(default=None, pattern=r"^[ -~]{8,200}$")
     max_rows: int = Field(gt=0, le=10_000_000, strict=True)
 
 
@@ -211,8 +282,8 @@ class BatchPermit(BaseModel):
     model_config = FROZEN
     version: Literal[1]
     batch_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,80}$")
-    provider: Literal["us_treasury", "us_bls"]
-    asset_class: Literal["rates", "macro"]
+    provider: Literal["us_treasury", "us_bls", "us_sec"]
+    asset_class: Literal["rates", "macro", "fundamentals"]
     license: License
     purpose: Literal["historical_retrospective_diagnostic"]
     eligibility: Literal["development_diagnostic_only"]
@@ -320,7 +391,7 @@ class PinnedHTTPS:
                         raise
                 raise ConnectionError("No approved destination accepted the connection") from last
 
-        headers = {"Accept-Encoding": "identity", "Connection": "close", "User-Agent": USER_AGENT}
+        headers = {"Accept-Encoding": "identity", "Connection": "close", "User-Agent": obj.user_agent or USER_AGENT}
         body = None
         if obj.method == "POST":
             body = encoded(obj.body)

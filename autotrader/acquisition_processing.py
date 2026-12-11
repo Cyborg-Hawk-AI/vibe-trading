@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-from autotrader.acquisition_batch import ADAPTERS, _read_regular, check_identity, verify_batch
+from autotrader.acquisition_batch import ADAPTERS, SEC_KEY, _read_regular, check_identity, verify_batch
 from autotrader.acquisition_policy import encoded, parse_json, sha
 
 Z_ALPHA05_POWER80 = 1.959963984540054 + 0.8416212335729143
@@ -61,9 +61,21 @@ def verify_published(published: Path, authority: Ed25519PublicKey) -> dict:
 
 
 def observations(published: Path, manifest: dict, authority: Ed25519PublicKey) -> pd.DataFrame:
+    frames = []
+    for permit, obj, entry, rows in _verified_objects(published, manifest, authority):
+        frame = pd.DataFrame(rows, columns=["series", "observation_date", "period", "value"])
+        frame["object_id"], frame["raw_sha256"] = obj.object_id, entry["raw_sha256"]
+        frames.append(frame)
+    data = pd.concat(frames, ignore_index=True)
+    data.insert(0, "provider", permit.provider)
+    data.insert(1, "batch_id", permit.batch_id)
+    data["observation_date"] = pd.to_datetime(data["observation_date"])
+    return data
+
+
+def _verified_objects(published: Path, manifest: dict, authority: Ed25519PublicKey):
     permit = verify_batch(manifest["authorization"], authority)
     objects = {o.object_id: o for o in permit.objects}
-    frames = []
     for entry in manifest["objects"]:
         obj = objects[entry["object_id"]]
         payload = _read_regular(published / "raw" / entry["raw_sha256"])
@@ -73,14 +85,7 @@ def observations(published: Path, manifest: dict, authority: Ed25519PublicKey) -
         rows = ADAPTERS[obj.adapter].parse(payload, obj)
         if len(rows) != entry["rows"]:
             raise ValueError("Row count differs from the promoted manifest")
-        frame = pd.DataFrame(rows, columns=["series", "observation_date", "period", "value"])
-        frame["object_id"], frame["raw_sha256"] = obj.object_id, entry["raw_sha256"]
-        frames.append(frame)
-    data = pd.concat(frames, ignore_index=True)
-    data.insert(0, "provider", permit.provider)
-    data.insert(1, "batch_id", permit.batch_id)
-    data["observation_date"] = pd.to_datetime(data["observation_date"])
-    return data
+        yield permit, obj, entry, rows
 
 
 def deduplicate(data: pd.DataFrame) -> tuple[pd.DataFrame, int]:
@@ -150,21 +155,57 @@ def sufficiency(data: pd.DataFrame) -> dict:
     return out
 
 
-def build_dataset(published: Path, authority: Ed25519PublicKey, out: Path) -> dict:
+def _write(frame: pd.DataFrame, path: Path) -> dict:
     import pyarrow as pa
     import pyarrow.parquet as pq
 
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pq.write_table(pa.Table.from_pandas(frame.reset_index(drop=True), preserve_index=False), path,
+                   compression="zstd", write_statistics=True)
+    return {"sha256": sha(path.read_bytes()), "rows": len(frame), "bytes": path.stat().st_size}
+
+
+def _seal(out: Path, report: dict) -> dict:
+    (out / "dataset.json").write_text(json.dumps(report, indent=1, sort_keys=True, default=str) + "\n")
+    for path in out.rglob("*"):
+        os.chmod(path, 0o444 if path.is_file() else 0o555)
+    return report
+
+
+def build_fundamentals(published: Path, manifest: dict, authority: Ed25519PublicKey, out: Path) -> dict:
+    """One partition per signed filing quarter; facts keep SEC filing date and acceptance time."""
+    out.mkdir(parents=True, exist_ok=False)
+    files, filers, forms, total = {}, set(), {}, 0
+    for permit, obj, entry, rows in _verified_objects(published, manifest, authority):
+        rows = rows.assign(provider=permit.provider, batch_id=permit.batch_id, object_id=obj.object_id,
+                           raw_sha256=entry["raw_sha256"]).sort_values(SEC_KEY)
+        quarter = f"{obj.window.start.year}q{(obj.window.start.month + 2) // 3}"
+        files[f"filed_quarter={quarter}/part-0.parquet"] = _write(rows, out / f"filed_quarter={quarter}" / "part-0.parquet")
+        filers.update(rows["cik"].unique().tolist())
+        for form, n in rows.drop_duplicates("adsh")["form"].value_counts().items():
+            forms[form] = forms.get(form, 0) + int(n)
+        total += len(rows)
+    report = {"dataset_id": manifest["batch_id"], "batch_manifest_sha256": manifest["sha256"], "kind": "sec_fsds_facts",
+              "eligibility": manifest["eligibility"], "complete_batch": manifest["complete"],
+              "excluded_objects": manifest["excluded"], "observations": total, "series": len(filers),
+              "filers": len(filers), "submissions_by_form": dict(sorted(forms.items())),
+              "raw_bytes": manifest["raw_bytes"], "parquet_bytes": sum(f["bytes"] for f in files.values()),
+              "files": files, "key": SEC_KEY,
+              "limits": ["primary financial statements as reprocessed by the SEC (December 2024 refresh)",
+                         "availability is the SEC acceptance time (accepted_utc); facts are as filed, amendments are separate submissions",
+                         "fundamental facts are not returns and carry no statistical qualification"]}
+    return _seal(out, report)
+
+
+def build_dataset(published: Path, authority: Ed25519PublicKey, out: Path) -> dict:
     manifest = verify_published(published, authority)
+    if verify_batch(manifest["authorization"], authority).provider == "us_sec":
+        return build_fundamentals(published, manifest, authority, out)
     data, duplicates = deduplicate(observations(published, manifest, authority))
     out.mkdir(parents=True, exist_ok=False)
     files = {}
     for year, group in data.groupby(data["observation_date"].dt.year):
-        path = out / f"year={year}" / "part-0.parquet"
-        path.parent.mkdir()
-        table = pa.Table.from_pandas(group.reset_index(drop=True), preserve_index=False)
-        pq.write_table(table, path, compression="zstd", write_statistics=True)
-        files[str(path.relative_to(out))] = {"sha256": sha(path.read_bytes()), "rows": len(group),
-                                             "bytes": path.stat().st_size}
+        files[f"year={year}/part-0.parquet"] = _write(group, out / f"year={year}" / "part-0.parquet")
     report = {"dataset_id": manifest["batch_id"], "batch_manifest_sha256": manifest["sha256"],
               "eligibility": manifest["eligibility"], "complete_batch": manifest["complete"],
               "excluded_objects": manifest["excluded"], "observations": len(data), "exact_duplicates_removed": duplicates,
@@ -174,9 +215,112 @@ def build_dataset(published: Path, authority: Ed25519PublicKey, out: Path) -> di
               "limits": ["availability and vintage times are not verified; retrospective diagnostics only",
                          "Treasury/BLS series are rates and macro data, not tradable returns",
                          "effective n depends on the stated dependence bandwidths; it is not independent information"]}
-    (out / "dataset.json").write_text(json.dumps(report, indent=1, sort_keys=True, default=str) + "\n")
-    for path in out.rglob("*"):
-        os.chmod(path, 0o444 if path.is_file() else 0o555)
+    return _seal(out, report)
+
+
+# ---------------------------------------------------------------- historical tree for Phase 2B-2I
+# Organized by what the data is, not by who supplied it. Provider, batch and licence live in metadata.
+SERIES_KEY = ["series", "period"]
+
+
+def category(series: str) -> str:
+    if series.startswith("UST_PAR_"):
+        return "fixed_income/treasury_yields/daily"
+    if series.startswith(("CU", "WPU", "EIU")):
+        return "macroeconomics/inflation/monthly"
+    if series.startswith(("LN", "CES", "JTS")):
+        return "macroeconomics/employment/monthly"
+    if series.startswith("PRS"):
+        return "macroeconomics/productivity/quarterly"
+    raise ValueError(f"No historical category for series {series}")
+
+
+def default_root() -> Path:
+    from autotrader.data import snapshot_dir
+
+    return Path(os.environ.get("VIBE_HISTORICAL_ROOT") or snapshot_dir("historical"))
+
+
+def _merge(old: pd.DataFrame | None, new: pd.DataFrame, key: list[str]) -> tuple[pd.DataFrame, int]:
+    """Append new observations; exact repeats collapse, conflicting values are refused."""
+    if old is None:
+        return new, len(new)
+    both = pd.concat([old, new], ignore_index=True)
+    values = both.drop_duplicates(key + ["value"])
+    clash = values[values.duplicated(key, keep=False) & ~values["value"].isna()]
+    if len(clash):
+        raise ValueError(f"Conflicting observations for {clash[key].head(3).to_dict('records')}")
+    merged = both.drop_duplicates(key, keep="first")
+    return merged, len(merged) - len(old)
+
+
+def integrate(dataset_dir: Path, root: Path | None = None) -> dict:
+    """Route a verified batch dataset into the shared historical tree, partition by partition.
+
+    Only touched partitions are rewritten; every category manifest records its contributing
+    batches, licences and net new rows. Readers verify hashes, so an interrupted run is refused
+    and a rerun converges (merging is idempotent).
+    """
+    from marketdata_live.reader import load_historical
+
+    root = Path(root or default_root())
+    dataset_dir = Path(dataset_dir)
+    source = json.loads((dataset_dir / "dataset.json").read_text())
+    if source.get("kind") == "sec_fsds_facts":
+        groups = {"fundamentals/financial_statements/filings": [
+            (name.split("/")[0], name) for name in sorted(source["files"])]}
+        key = SEC_KEY
+    else:
+        frame, _ = load_historical(dataset_dir)
+        frame["category"] = frame["series"].map(category)
+        frame["year"] = frame["observation_date"].dt.year
+        groups = {c: [(f"year={y}", g) for y, g in part.groupby("year")] for c, part in frame.groupby("category")}
+        key = SERIES_KEY
+    report = {}
+    for name, parts in groups.items():
+        target = root / name
+        target.mkdir(parents=True, exist_ok=True)
+        os.chmod(target, 0o755)
+        meta_path = target / "dataset.json"
+        meta = json.loads(meta_path.read_text()) if meta_path.exists() else {
+            "dataset_id": name, "key": key, "files": {}, "sources": [], "eligibility": source["eligibility"]}
+        if any(s["batch_manifest_sha256"] == source["batch_manifest_sha256"] for s in meta["sources"]):
+            report[name] = {"net_new": 0, "status": "already integrated"}
+            continue
+        incoming, net_new = 0, 0
+        for partition, part in parts:
+            if isinstance(part, str):
+                part = pd.read_parquet(dataset_dir / part)
+            part = part.drop(columns=["category", "year"], errors="ignore")
+            relative = f"{partition}/part-0.parquet"
+            path = target / relative
+            old = pd.read_parquet(path) if path.exists() else None
+            merged, added = _merge(old, part, key)
+            incoming += len(part)
+            net_new += added
+            if added:
+                staged = target / f".{partition}.staged.parquet"
+                entry = _write(merged.sort_values(key), staged)
+                if path.exists():
+                    os.chmod(path.parent, 0o755)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(staged, path)
+                os.chmod(path, 0o444)
+                meta["files"][relative] = entry
+        meta["sources"].append({"dataset_id": source["dataset_id"], "batch_manifest_sha256": source["batch_manifest_sha256"],
+                                "dataset_sha256": sha((dataset_dir / "dataset.json").read_bytes()),
+                                "rows_offered": incoming, "net_new": net_new, "limits": source.get("limits", [])})
+        meta["observations"] = sum(f["rows"] for f in meta["files"].values())
+        meta["partitions"] = sorted(meta["files"])
+        meta["batch_manifest_sha256"] = [s["batch_manifest_sha256"] for s in meta["sources"]]
+        staged = target / ".dataset.json.staged"
+        staged.write_text(json.dumps(meta, indent=1, sort_keys=True, default=str) + "\n")
+        os.replace(staged, meta_path)
+        report[name] = {"rows_offered": incoming, "net_new": net_new, "observations": meta["observations"]}
+    for name in groups:  # every touched category must verify and read back in full
+        frame, _ = load_historical(root / name)
+        if len(frame) != json.loads((root / name / "dataset.json").read_text())["observations"]:
+            raise ValueError(f"{name} does not read back completely")
     return report
 
 
@@ -185,11 +329,15 @@ def main(argv=None):
     parser.add_argument("--published", type=Path, required=True)
     parser.add_argument("--authority-key", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--integrate", action="store_true", help="also route into the shared historical tree")
+    parser.add_argument("--root", type=Path, help="historical tree (default $VIBE_HISTORICAL_ROOT or state/data/historical)")
     args = parser.parse_args(argv)
     key = Ed25519PublicKey.from_public_bytes(_read_regular(args.authority_key, 32))
     report = build_dataset(args.published, key, args.out)
     print(json.dumps({k: report[k] for k in ("dataset_id", "observations", "series", "raw_bytes", "parquet_bytes",
-                                              "exact_duplicates_removed", "complete_batch")}, sort_keys=True))
+                                              "exact_duplicates_removed", "complete_batch") if k in report}, sort_keys=True))
+    if args.integrate:
+        print(json.dumps(integrate(args.out, args.root), sort_keys=True))
 
 
 if __name__ == "__main__":

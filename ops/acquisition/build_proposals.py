@@ -13,6 +13,7 @@ from pathlib import Path
 ap = argparse.ArgumentParser()
 ap.add_argument("--repo", type=Path, required=True)
 ap.add_argument("--out", type=Path, required=True)
+ap.add_argument("--sec-user-agent", help='SEC requires "Organisation contact@domain"; omit to skip the SEC batch')
 args = ap.parse_args()
 sys.path.insert(0, str(args.repo))
 
@@ -41,12 +42,11 @@ def ipv4(host):
     return tuple(sorted({a[4][0] for a in socket.getaddrinfo(host, 443, socket.AF_INET, socket.SOCK_STREAM)}))[:8]
 
 
-def head(url):
-    request = urllib.request.Request(url, method="HEAD", headers={"Accept-Encoding": "identity",
-                                                                  "User-Agent": "vibe-research-acquisition/1"})
+def head(url, user_agent="vibe-research-acquisition/1", strong_etag=True):
+    request = urllib.request.Request(url, method="HEAD", headers={"Accept-Encoding": "identity", "User-Agent": user_agent})
     with urllib.request.urlopen(request, timeout=30) as response:
         etag, size = response.headers["ETag"], int(response.headers["Content-Length"])
-    if not etag or etag.startswith("W/"):
+    if strong_etag and (not etag or etag.startswith("W/")):
         raise SystemExit(f"No strong ETag for {url}")
     return etag, size
 
@@ -101,8 +101,27 @@ def bls():
                     {"api.bls.gov": ipv4("api.bls.gov")}, objects, 1000)
 
 
+def sec():
+    import time
+
+    objects = []
+    for year in range(2009, 2024):
+        for quarter in range(1, 5):
+            url = f"https://www.sec.gov/files/dera/data/financial-statement-data-sets/{year}q{quarter}.zip"
+            _, size = head(url, args.sec_user_agent, strong_etag=False)
+            time.sleep(0.5)
+            end = f"{year + 1}-01-01" if quarter == 4 else f"{year}-{3 * quarter + 1:02d}-01"
+            objects.append({"object_id": f"fsds-{year}q{quarter}", "adapter": "sec-fsds-zip-v1", "method": "GET",
+                            "url": url, "body": None, "user_agent": args.sec_user_agent,
+                            "window": {"start": f"{year}-{3 * quarter - 2:02d}-01T00:00:00Z", "end": end + "T00:00:00Z"},
+                            "instruments": ["SEC_FSDS_ALL_FILERS"], "fields": ["sub", "num"],
+                            "identity": {"size": size}, "max_bytes": size, "max_rows": 8_000_000})
+    return proposal("sec-fsds-2009-2023-b1", "us_sec", "fundamentals", LICENSES / "us-sec.txt",
+                    {"www.sec.gov": ipv4("www.sec.gov")}, objects, 1000)
+
+
 args.out.mkdir(parents=True, exist_ok=True)
-for build in (treasury, bls):
+for build in (treasury, bls) + ((sec,) if args.sec_user_agent else ()):
     doc = build()
     path = args.out / f"{doc['permit']['batch_id']}.proposal.json"
     path.write_bytes(encoded(doc))
