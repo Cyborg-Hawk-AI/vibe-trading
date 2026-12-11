@@ -19,6 +19,7 @@ def _configure(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, sources: list[di
     monkeypatch.setattr(local_loader, "_CONFIG_PATH", config_path)
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_local_loader_fetches_csv_with_local_prefix(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -97,6 +98,7 @@ def _intraday_source(csv_path: Path) -> dict:
     }
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_local_loader_resamples_intraday_to_coarser_interval(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -123,6 +125,7 @@ def test_local_loader_resamples_intraday_to_coarser_interval(
     assert second["volume"] == 140 + 150 + 160 + 170
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_local_loader_warns_and_keeps_source_when_upsampling(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -170,6 +173,7 @@ def test_local_loader_warns_and_keeps_source_when_upsampling(
     assert any("upsample" in rec.message.lower() for rec in caplog.records)
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_local_loader_fetches_duckdb_without_path(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -205,6 +209,7 @@ def test_local_loader_fetches_duckdb_without_path(
     assert list(frames["MYINDEX"]["close"]) == [10.5, 12.5]
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_local_loader_handles_timezone_aware_timestamps(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -252,6 +257,7 @@ def test_local_loader_handles_timezone_aware_timestamps(
     assert list(frames["AAPL.US"]["close"]) == [10.5, 12.5]
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_local_loader_normalizes_dst_offsets_to_naive_utc(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -4,7 +4,9 @@ import json
 import math
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 
+import pandas as pd
 import pytest
 
 from backtest import validation
@@ -50,8 +52,12 @@ def test_main_writes_strict_json_for_non_finite_results(tmp_path: Path, monkeypa
     artifacts.mkdir()
     (tmp_path / "config.json").write_text('{"initial_cash": 1000}', encoding="utf-8")
 
-    monkeypatch.setattr(validation, "_load_equity", lambda _run_dir: object())
-    monkeypatch.setattr(validation, "_load_trades", lambda _run_dir: [])
+    equity = pd.Series([100.0 + index % 3 + index / 10 for index in range(18)],
+                       index=pd.date_range("2025-02-01", periods=18))
+    trades = [SimpleNamespace(symbol="SYNTH", pnl=pnl, entry_time=equity.index[0], exit_time=equity.index[3])
+              for pnl in (-1., 2., 3.)]
+    monkeypatch.setattr(validation, "_load_equity", lambda _run_dir: equity)
+    monkeypatch.setattr(validation, "_load_trades", lambda _run_dir: trades)
     monkeypatch.setattr(
         validation,
         "monte_carlo_test",
@@ -79,6 +85,9 @@ def test_main_writes_strict_json_for_non_finite_results(tmp_path: Path, monkeypa
 
     loaded = json.loads(raw)
     assert loaded == result
-    assert loaded["monte_carlo"]["actual_sharpe"] is None
-    assert loaded["bootstrap"]["ci"] == [None, None, 1.0]
-    assert loaded["walk_forward"]["windows"][0]["sharpe"] is None
+    assert set(loaded) == {"monte_carlo", "bootstrap", "walk_forward"}
+    for method, report in loaded.items():
+        # Invalid inference methods are quarantined before their kernels run.
+        assert report["status"] == ("incomplete" if method == "walk_forward" else "quarantined")
+        assert report["metrics"] is None
+        assert report["error"]

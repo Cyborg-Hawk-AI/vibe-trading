@@ -15,7 +15,6 @@ import json
 import logging
 import multiprocessing as mp
 import time
-from pathlib import Path
 
 from autotrader.bootstrap import state_dir
 from autotrader.config import PipelineConfig
@@ -48,14 +47,6 @@ def main() -> int:
     cfg.evolution.generations = args.generations
     cfg.llm.disabled = True  # burst is pure compute; LLM stays on the Mac
     apply_gene_bounds({"timeframe": DAYTRADE_TIMEFRAME_BOUNDS})
-    overrides = {
-        "data": {"intervals": ["15m", "5m"]},
-        "evolution": {
-            "population_size": args.population,
-            "generations": args.generations,
-        },
-    }
-
     registry = Registry(state_dir() / "daytrade_registry.db")
     summary: dict = {
         "started": time.time(),
@@ -69,7 +60,7 @@ def main() -> int:
             t0 = time.time()
             try:
                 s = evolve_sleeve(
-                    sleeve, cfg, overrides, registry,
+                    sleeve, cfg, registry,
                     snapshot="daytrade", workers=args.workers,
                 )
                 best = s.get("best_ever") or {}

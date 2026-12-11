@@ -1,0 +1,26 @@
+[Unit]
+Description=Vibe read-only Kraken public market-data recorder (one bounded hourly session)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/vibe-md/policy.json
+
+[Service]
+Type=oneshot
+User=vibe-md
+Group=vibe-md
+ExecStartPre=-/usr/bin/find /var/lib/vibe-md/kraken -mindepth 1 -maxdepth 1 -type d -mtime +30 -exec rm -rf {} +
+ExecStart=/usr/bin/env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 /opt/vibe-md/current/python/bin/python3.12 -I -m marketdata_live.recorder --policy /etc/vibe-md/policy.json --out /var/lib/vibe-md --seconds 3540 --compact
+TimeoutStartSec=3600
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/vibe-md
+InaccessiblePaths=-/mnt -/run/WSL -/var/lib/vibe-acq -/etc/vibe-acq -/root
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=512M
+CPUQuota=50%

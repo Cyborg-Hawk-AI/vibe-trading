@@ -1,0 +1,2892 @@
+{
+  "cells": [
+    {
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "iid",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar2",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    },
+    {
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000
+    }
+  ],
+  "implementation_commit": "832985f2f2f1d6c14257dfba6a0f916bcdab5f1e",
+  "protocol_sha256": "e31f3135cd669b89fd3602ffadace284b2a4caef7ccc9b6ca961fd7324955220",
+  "runtime": {
+    "machine": "x86_64",
+    "numpy": "2.2.6",
+    "python": "3.12.14",
+    "scipy": "1.18.1"
+  }
+}

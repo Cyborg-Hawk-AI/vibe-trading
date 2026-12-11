@@ -1,14 +1,4 @@
-"""Daily replay tracker: what would the current champions have made today?
-
-Replays each sleeve's registry leader on the most recent session in the
-5m/15m tape library, books it against the $1,000 paper account (allocation
-from the latest quantum capital-allocation run, else equal thirds), and
-appends the result to ``state/daily_replay.jsonl``. A running markdown
-report tracks the equity curve against the daily-income target.
-
-This is the honest scoreboard: hypothetical fills on real tape, fixed book
-(no compounding fiction), per-day rows, cumulative P&L, and a clear read on
-how far the current evidence is from the target.
+"""Standalone replay of training leaders on their latest training session.
 
     python -m autotrader.scripts.daily_replay
 """
@@ -29,8 +19,8 @@ logger = logging.getLogger("autotrader.daily_replay")
 BOOK_USD = 1000.0
 DAILY_TARGET_USD = 300.0
 SLEEVES = ("equities", "crypto", "equities_penny")
-LOG_NAME = "daily_replay.jsonl"
-REPORT_NAME = "daily_replay.md"
+LOG_NAME = "training_replay.jsonl"
+REPORT_NAME = "training_replay.md"
 
 
 def _latest_allocation() -> dict[str, float]:
@@ -60,15 +50,18 @@ def _latest_allocation() -> dict[str, float]:
 
 def _replay_sleeve(sleeve: str, cfg: PipelineConfig) -> dict[str, Any] | None:
     """Replay the sleeve leader on the tape library; return last-session stats."""
-    from autotrader.optimize_loop import _load_interval_snapshots, sleeve_codes
+    from autotrader.optimize_loop import (
+        _load_interval_snapshots, sleeve_codes,
+    )
     from autotrader.registry import Registry
+    from autotrader.scored_cohort import build_scored_cohort
     from autotrader.simulator import (
-        bars_per_trading_day, genome_interval, simulate_genome,
+        simulate_genome,
     )
 
     registry = Registry(state_dir() / "daytrade_registry.db")
     try:
-        board = registry.leaderboard(sleeve, limit=1)
+        board = registry.research_leaderboard(sleeve, limit=1)
     finally:
         registry.close()
     if not board:
@@ -81,15 +74,17 @@ def _replay_sleeve(sleeve: str, cfg: PipelineConfig) -> dict[str, Any] | None:
     codes = sleeve_codes(sleeve, cfg)
     if not codes:
         return None
-    data_maps = _load_interval_snapshots("daytrade", codes, cfg)
-    if not data_maps:
-        return None
-    interval = genome_interval(genome, tuple(data_maps))
-    data_map = data_maps[interval]
-    if interval == "5m":
-        tail = 45 * bars_per_trading_day(interval, sleeve)
-        data_map = {c: df.tail(tail) for c, df in data_map.items()}
-    result = simulate_genome(genome, data_map, cfg, sleeve, interval=interval)
+    try:
+        data_maps, _ = _load_interval_snapshots("daytrade", codes, cfg, sleeve=sleeve)
+    except ValueError as exc:
+        return {"sleeve": sleeve, "gid": champ["gid"], "ok": False, "error": str(exc)}
+    interval = champ["interval"]
+    cohort = build_scored_cohort(interval, codes, cfg)
+    if champ.get("scored_cohort", {}).get("sha256") != cohort.sha256 or interval not in data_maps:
+        return {"sleeve": sleeve, "gid": champ["gid"], "ok": False, "error": "No comparable scored cohort"}
+    result = simulate_genome(
+        genome, data_maps[interval], cfg, sleeve, partition="train", interval=interval, cohort=cohort,
+    )
     if not result.ok or not result.windows:
         return {"sleeve": sleeve, "gid": champ["gid"], "ok": False,
                 "error": result.error or "no windows"}
@@ -101,6 +96,7 @@ def _replay_sleeve(sleeve: str, cfg: PipelineConfig) -> dict[str, Any] | None:
         "gid": champ["gid"],
         "ok": True,
         "interval": interval,
+        "session": last.start,
         "sessions": n_sessions,
         "green_sessions": green,
         "last_session_ret": float(last.ret),
@@ -155,30 +151,23 @@ def _render(log_path: Path) -> None:
         except json.JSONDecodeError:
             continue
     recent = entries[-10:]
-    cumulative = sum(e.get("day_pnl_usd", 0.0) for e in entries)
-    hits = sum(1 for e in entries if e.get("target_hit"))
     lines = [
-        "# Daily replay — champion on latest tape",
+        "# Training session replays",
         "",
-        f"Book: ${BOOK_USD:,.0f} (fixed, no compounding fiction) | "
-        f"Target: ${DAILY_TARGET_USD:,.0f}/day",
+        "Each row is an in-sample replay. Different sleeves can have different last sessions.",
         "",
-        f"**Cumulative hypothetical P&L: ${cumulative:+.2f}** over "
-        f"{len(entries)} replay(s) | days at/above target: {hits}",
-        "",
-        "| date | sleeve | session ret | P&L | sessions green |",
-        "|---|---|---|---|---|",
+        "| run date | training session | sleeve | session return | hypothetical P&L | sessions green |",
+        "|---|---|---|---|---|---|",
     ]
     for e in recent:
         for r in e.get("rows", []):
             if not r.get("ok"):
-                lines.append(f"| {e['date']} | {r['sleeve']} | — | — | {r.get('error', '')[:30]} |")
+                lines.append(f"| {e['date']} | — | {r['sleeve']} | — | — | {r.get('error', '')[:30]} |")
                 continue
             lines.append(
-                f"| {e['date']} | {r['sleeve']} | {r['last_session_ret']:+.2%} "
+                f"| {e['date']} | {r['session']} | {r['sleeve']} | {r['last_session_ret']:+.2%} "
                 f"| ${r['pnl_usd']:+.2f} | {r['green_sessions']}/{r['sessions']} |"
             )
-        lines.append(f"| **{e['date']} total** | | | **${e['day_pnl_usd']:+.2f}** | |")
     (state_dir() / REPORT_NAME).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

@@ -124,11 +124,10 @@ def status() -> None:
     for name, pid_path in (("daemon", DAEMON_PID), ("watchdog", WATCHDOG_PID)):
         pid = _alive(pid_path)
         print(f"{name}: {'RUNNING pid ' + str(pid) if pid else 'NOT RUNNING'}")
-    ds = STATE / "daytrade_state.json"
+    ds = STATE / "daytrade_research_state.json"
     if ds.exists():
         s = json.loads(ds.read_text())
-        print(f"cycle={s.get('cycle')} ladder_rung={s.get('ladder_rung')} "
-              f"champion={(s.get('champion') or {}).get('gid')} "
+        print(f"cycle={s.get('cycle')} "
               f"simulated_trades={s.get('simulated_trades_total')}")
     if DAEMON_LOG.exists():
         age = time.time() - DAEMON_LOG.stat().st_mtime

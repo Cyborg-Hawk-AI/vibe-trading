@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
+
 from typing import Any
 
 from src.trading.profiles import list_profiles, profile_by_id
@@ -260,13 +262,15 @@ def place_order(
     gate and IBKR stays read-only.
     """
     profile = profile_by_id(profile_id)
-    if profile.transport != "broker_sdk":
-        return _unsupported(profile, "orders.place")
-    if profile.readonly:
+    if profile.transport != "broker_sdk" or profile.readonly:
         return _unsupported(profile, "orders.place")
 
+    research_locked = broker_write_blocked()
+    local_paper = profile.connector in {"dhan", "shoonya"} and profile.environment == "paper"
+    if research_locked and (not local_paper or overrides.get("profile") not in (None, "paper")):
+        return _with_profile(profile, {"status": "blocked", "error": BROKER_WRITES_DISABLED})
     module = _sdk_module(profile.connector)
-    config = module.build_config(profile.config, overrides)
+    config = None if research_locked else module.build_config(profile.config, overrides)
     place_kwargs = {
         "symbol": symbol,
         "side": side,
@@ -320,12 +324,15 @@ def cancel_order(
     action must be logged (Red Lines).
     """
     profile = profile_by_id(profile_id)
-    if profile.transport != "broker_sdk":
+    if profile.transport != "broker_sdk" or profile.readonly:
         return _unsupported(profile, "orders.cancel")
-    if profile.readonly:
-        return _unsupported(profile, "orders.cancel")
+
+    research_locked = broker_write_blocked()
+    local_paper = profile.connector in {"dhan", "shoonya"} and profile.environment == "paper"
+    if research_locked and (not local_paper or overrides.get("profile") not in (None, "paper")):
+        return _with_profile(profile, {"status": "blocked", "error": BROKER_WRITES_DISABLED})
     module = _sdk_module(profile.connector)
-    config = module.build_config(profile.config, overrides)
+    config = None if research_locked else module.build_config(profile.config, overrides)
     result = module.cancel_order(config, order_id, symbol=symbol)
     if profile.environment == "live":
         _audit_live_cancel(profile, order_id, symbol, result, session_id)

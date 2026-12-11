@@ -19,6 +19,8 @@ profile by mistake.
 
 from __future__ import annotations
 
+from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
+
 import json
 import re
 from dataclasses import asdict, dataclass
@@ -367,6 +369,9 @@ def place_order(
         on success, otherwise ``{"status": "error", "error": str}``. Never
         raises: all failure modes are reported in the envelope.
     """
+    if broker_write_blocked():
+        return {"status": "blocked", "error": BROKER_WRITES_DISABLED}
+
     # ---- input validation (fail closed before touching the SDK) ----
     side_key = str(side or "").strip().lower()
     action = _ACTION_MAP.get(side_key)
@@ -504,6 +509,9 @@ def cancel_order(config: TigerConfig, order_id: Any, *, symbol: str | None = Non
         ``{"status": "ok", "order_id": str, "profile", ...}`` on success,
         otherwise ``{"status": "error", "error": str}``.
     """
+    if broker_write_blocked():
+        return {"status": "blocked", "error": BROKER_WRITES_DISABLED}
+
     if order_id is None or str(order_id).strip() == "":
         return {"status": "error", "error": "order_id is required"}
 

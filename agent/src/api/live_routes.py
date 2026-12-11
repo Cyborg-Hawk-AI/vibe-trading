@@ -20,6 +20,8 @@ event through the EXISTING session EventBus, so the frontend's already-wired
 
 from __future__ import annotations
 
+from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
+
 import asyncio
 import logging
 import sys as _sys
@@ -961,6 +963,8 @@ def register_live_routes(
     @app.post("/live/runner/start", dependencies=[Depends(require_auth)])
     async def start_runner_endpoint(payload: LiveRunnerControlRequest):
         """Start the persistent live runner for a broker (SPEC §7.5)."""
+        if broker_write_blocked():
+            raise HTTPException(status_code=409, detail=BROKER_WRITES_DISABLED)
         from src.live.halt import halt_flag_set
         from src.trading.service import broker_supports_live_runner
 

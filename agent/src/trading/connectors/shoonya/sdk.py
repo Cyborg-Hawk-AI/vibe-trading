@@ -416,7 +416,7 @@ def place_order(
         exchange: NSE, NFO, BSE, BFO, MCX, CDS.
         product_type: I (intraday), C (delivery/CNC), M (margin).
     """
-    cfg = config or load_config()
+    cfg = config or ShoonyaConfig()
 
     # ---- HARD GUARD: structurally paper-only (must run before anything) ----
     if not cfg.is_paper:
@@ -472,7 +472,7 @@ def cancel_order(
     *,
     symbol: str | None = None,
 ) -> dict[str, Any]:
-    cfg = config or load_config()
+    cfg = config or ShoonyaConfig()
 
     # ---- HARD GUARD: structurally paper-only (must run before anything) ----
     if not cfg.is_paper:

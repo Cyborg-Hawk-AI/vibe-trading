@@ -57,11 +57,36 @@ VALID_SOURCES: set[str] = {
 }
 
 
+def _protected_fetch(fetch):
+    """Apply the research protected-data boundary to a loader's ``fetch``, independent of caller flags."""
+    if getattr(fetch, "__protected_boundary__", False):
+        return fetch
+    import functools
+    import inspect
+
+    from backtest import research_access
+
+    signature = inspect.signature(fetch)
+
+    @functools.wraps(fetch)
+    def guarded(self, *args, **kwargs):
+        bound = signature.bind_partial(self, *args, **kwargs)
+        research_access.require_unprotected_request(bound.arguments.get("start_date"), bound.arguments.get("end_date"))
+        return research_access.require_unprotected_frames(fetch(self, *args, **kwargs))
+
+    guarded.__protected_boundary__ = True
+    return guarded
+
+
 def register(cls: Type[Any]) -> Type[Any]:
     """Class decorator: register a loader into the global registry.
 
-    The class must have a ``name`` class attribute.
+    The class must have a ``name`` class attribute. Every registered loader's
+    ``fetch`` enforces the protected-data boundary; ``strict_dates`` adds
+    further restrictions but is not required for this one.
     """
+    if callable(getattr(cls, "fetch", None)):
+        cls.fetch = _protected_fetch(cls.fetch)
     LOADER_REGISTRY[cls.name] = cls
     return cls
 

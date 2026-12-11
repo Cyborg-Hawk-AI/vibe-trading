@@ -959,6 +959,7 @@ def test_existing_robinhood_oauth_fields_remain_compatible(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_longbridge_verify_never_needs_mandate_and_runner_unavailable(
     tmp_path: Path, monkeypatch
 ) -> None:

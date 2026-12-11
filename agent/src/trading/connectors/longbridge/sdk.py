@@ -17,6 +17,8 @@ environment.
 
 from __future__ import annotations
 
+from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
+
 import json
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -487,6 +489,9 @@ def place_order(
         on success, otherwise ``{"status": "error", "error": str}``. Never
         raises: every failure mode is reported in the envelope.
     """
+    if broker_write_blocked():
+        return {"status": "blocked", "error": BROKER_WRITES_DISABLED}
+
     # ---- HARD GUARD: structurally paper-only (must run before anything) ----
     if config.environment != "paper":
         return {"status": "error", "error": _PAPER_ONLY_ERROR}
@@ -594,6 +599,9 @@ def cancel_order(config: LongbridgeConfig, order_id: Any, *, symbol: str | None 
         ``{"status": "ok", "order_id": str, "profile", ...}`` on success,
         otherwise ``{"status": "error", "error": str}``.
     """
+    if broker_write_blocked():
+        return {"status": "blocked", "error": BROKER_WRITES_DISABLED}
+
     # ---- HARD GUARD: structurally paper-only (must run before anything) ----
     if config.environment != "paper":
         return {"status": "error", "error": _PAPER_ONLY_ERROR}

@@ -30,6 +30,7 @@ def _ok(body: str) -> dict:
     return {"ok": True, "decision": "immediate", "status": 200, "body": body, "error": None}
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_place_order_routes_through_tap_when_enabled(monkeypatch) -> None:
     captured: dict = {}
 
@@ -79,6 +80,7 @@ def test_place_order_routes_through_tap_when_enabled(monkeypatch) -> None:
     assert sent["client_order_id"].startswith("tap-")
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_denied_order_is_blocked(monkeypatch) -> None:
     monkeypatch.setattr(al.tap_forward, "tap_enabled", lambda: True)
     monkeypatch.setattr(
@@ -98,6 +100,7 @@ def test_denied_order_is_blocked(monkeypatch) -> None:
     assert "order_id" not in result
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_client_order_id_is_deterministic_for_idempotency(monkeypatch) -> None:
     """Same order content -> same client_order_id (so an approval-race retry is
     deduplicated by the broker); a changed field -> a different id (so a genuine
@@ -123,6 +126,7 @@ def test_client_order_id_is_deterministic_for_idempotency(monkeypatch) -> None:
     assert all(i.startswith("tap-") for i in ids)
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_tap_credential_name_is_overridable(monkeypatch) -> None:
     captured: dict = {}
     monkeypatch.setattr(al.tap_forward, "tap_enabled", lambda: True)
@@ -325,6 +329,7 @@ def test_reads_do_not_route_through_tap_when_disabled(monkeypatch) -> None:
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_cancel_order_routes_through_tap(monkeypatch) -> None:
     captured: dict = {}
 
@@ -345,6 +350,7 @@ def test_cancel_order_routes_through_tap(monkeypatch) -> None:
     assert result["symbol"] == "AAPL"
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_denied_cancel_is_blocked(monkeypatch) -> None:
     monkeypatch.setattr(al.tap_forward, "tap_enabled", lambda: True)
     monkeypatch.setattr(
@@ -411,6 +417,7 @@ def test_live_mandate_halt_blocks_before_any_tap_call(monkeypatch) -> None:
     assert calls == []
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_live_mandate_allow_routes_order_through_tap(monkeypatch) -> None:
     order_posts: list[str] = []
 

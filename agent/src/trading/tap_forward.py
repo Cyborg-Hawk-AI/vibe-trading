@@ -23,6 +23,8 @@ Stdlib only — no new dependencies.
 
 from __future__ import annotations
 
+from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
+
 import json
 import os
 import time
@@ -125,6 +127,12 @@ def forward(
     ``ok`` is True only when TAP forwarded the request upstream AND the upstream
     returned a 2xx. Fail-closed otherwise.
     """
+    if broker_write_blocked():
+        headers = {name.lower() for source in (credential_headers, extra_headers) if source for name in source}
+        routing_headers = {"x-tap-key", "x-tap-target", "x-tap-method"}
+        if method.upper() not in {"GET", "HEAD"} or headers & routing_headers:
+            return _result(False, decision="blocked", error=BROKER_WRITES_DISABLED)
+
     base, key = _resolve_config()
     if not (base and key):
         return _result(False, error="TAP not configured")

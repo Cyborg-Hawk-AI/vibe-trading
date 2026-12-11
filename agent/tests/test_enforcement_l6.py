@@ -209,6 +209,7 @@ def _guard(adapter):
     return order_guard.LiveOrderGuardTool(adapter, _spec(), broker="robinhood", session_id="s1")
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_quantity_only_uses_broker_quote_and_enforces_notional(live_runtime: Path) -> None:
     _write_mandate(live_runtime, max_order_notional_usd=750.0)
     adapter = _BrokerQuoteAdapter(price=100.0)  # 10 * 100 = 1000 > 750
@@ -223,6 +224,7 @@ def test_quantity_only_uses_broker_quote_and_enforces_notional(live_runtime: Pat
     assert adapter.order_calls == []
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_quantity_only_in_mandate_forwards(live_runtime: Path) -> None:
     _write_mandate(live_runtime, max_order_notional_usd=2000.0)
     adapter = _BrokerQuoteAdapter(price=100.0)  # 10 * 100 = 1000 <= 2000
@@ -234,6 +236,7 @@ def test_quantity_only_in_mandate_forwards(live_runtime: Path) -> None:
     assert len(adapter.order_calls) == 1
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_quantity_falls_back_to_data_loader(live_runtime: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """When the broker quote tool errors, the gate derives price from the data
     loaders (stubbed — no network)."""
@@ -249,6 +252,7 @@ def test_quantity_falls_back_to_data_loader(live_runtime: Path, monkeypatch: pyt
     assert adapter.order_calls == []
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_quantity_no_quote_anywhere_denies_fail_closed(live_runtime: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Quantity order + broker quote errors + loader returns nothing → DENY,
     never waved through."""

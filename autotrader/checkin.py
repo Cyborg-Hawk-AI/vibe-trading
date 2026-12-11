@@ -1,109 +1,42 @@
-"""After-run check-in: report results to Kimi-K3/Bedrock and collect amendments.
+"""Optional LLM feedback from the current training experiment.
 
-After every evolution cycle the system sends the LLM a structured account of
-what happened (fitness trajectory, failure taxonomy, leaderboard delta,
-attribution highlights) and asks for two things:
-
-  1. a human-readable memo (what worked, what failed, why), and
-  2. a bounded JSON amendment proposal for the next cycle.
-
-Amendments are validated by ``validate_amendments`` before anything is
-applied: the LLM may tune search knobs (mutation sigma, population size,
-LLM-proposal count, gene bounds within hard limits, universe sizes) but can
-NEVER touch friction floors, risk caps, capital, or the acceptance gate.
-Rejected fields are logged and dropped, never applied.
-
-Every check-in is persisted to ``autotrader/state/checkins/`` so the daemon
-(and the user) can audit the full conversation history.
+Check-ins persist the training evidence, memo, and bounded search proposals
+for audit. Research daemons apply accepted search knobs to subsequent cycles.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import math
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
 from autotrader.bootstrap import state_dir
 from autotrader.config import PipelineConfig
-from autotrader.knowledge import prompt_suffix
-from autotrader.llm import chat, extract_json_block
+from autotrader.llm import chat, extract_json_block, redact_evidence
 from autotrader.strategy_space import HARD_GENE_SPACE
 
 logger = logging.getLogger(__name__)
 
 CHECKIN_SYSTEM_PROMPT = (
-    "You are the research director of an autonomous trading-strategy search "
-    "system. You receive the results of one evolution cycle: per-strategy "
-    "out-of-sample statistics, a failure-mode histogram from losing "
-    "trades, the current leaderboard, and attribution notes on winning "
-    "symbols. The payload's `objective` field states the EXACT gate the "
-    "search is graded on — that is the only bar that matters; never grade "
-    "or advise against any other benchmark. Your job:\n"
-    "1. MEMO: in <=8 sentences, explain what the search learned this cycle, "
-    "what the dominant failure modes imply, and which strategy directions "
-    "look most promising for the stated objective. If the payload shows "
-    "zero gate-passers across many cycles, say so plainly and attack the "
-    "binding constraint (the gate criterion furthest from being met).\n"
-    "2. AMENDMENTS: propose bounded adjustments for the next cycle as a JSON "
-    "object with any of these keys: mutation_sigma (0.05-0.6), "
-    "population_size (8-128), llm_proposals_per_gen (0-4), "
-    "equity_universe_size (10-120), crypto_universe_size (4-30), "
-    "penny_universe_size (5-40), gene_bounds (map of gene name to [low, "
-    "high] within the hard bounds you were given), focus_failures (list of "
-    "failure modes to bias against), notes (string), and optionally "
-    "hypotheses (list of at most 10 feature-predicate objects like "
-    "{\"gap\": [0.05, 0.10], \"catalyst\": 1, \"tod_min\": [0, 90]} — "
-    "each will be tested on the labeled setup library under a Bonferroni "
-    "correction; only survivors become lessons).\n"
-    "Reply with the memo first, then the JSON object in a fenced code block. "
-    "Be a rigorous skeptic: call out overfitting risk when train/OOS gaps "
-    "are large, and never claim performance the data does not show."
+    "Review only the training results in this experiment. Discuss observed failure modes "
+    "and the risk of fitting noise. Suggest exploratory adjustments using JSON keys "
+    "mutation_sigma, population_size, llm_proposals_per_gen, equity_universe_size, "
+    "crypto_universe_size, penny_universe_size, gene_bounds, focus_failures, or notes. "
+    "Treat the results as in-sample evidence."
 )
 
 
 def objective_text(cfg: PipelineConfig, state: dict[str, Any] | None = None) -> str:
-    """Plain-language statement of the gate the current search is graded on.
-
-    Intraday profiles (5m/15m intervals) are graded on the daytrade session
-    gate; daily-bar profiles on the rolling 2-week window gate. Included in
-    every check-in payload so the LLM is never graded against a stale
-    objective.
-    """
-    intervals = {str(i) for i in (getattr(cfg.data, "intervals", ()) or ())}
-    if intervals and intervals <= {"5m", "15m"}:
-        g = cfg.daytrade_gate
-        text = (
-            "DAYTRADE SESSION GATE — a strategy passes only if, on HELD-OUT "
-            f"sessions (last {g.oos_fraction:.0%} of sessions), it is net "
-            f"positive on >= {g.min_green_rate:.0%} of them, mean session net "
-            f"return >= {g.min_mean_daily_ret:.2%}, intraday session "
-            f"drawdown <= {g.session_max_drawdown:.0%}, account drawdown <= "
-            f"{g.max_drawdown:.0%}, and >= {g.min_trades_per_session:.0f} "
-            "trades per session. In the result rows, oos_pass_rate = "
-            "fraction of held-out sessions net positive and "
-            "oos_mean_window_ret = mean per-session net return."
-        )
-        if state:
-            rung = int(state.get("ladder_rung", 0))
-            text += (
-                f" Ladder rung {rung}/{len(g.ladder) - 1}; the champion has "
-                f"held this rung for {int(state.get('cycles_at_rung', 0))} of "
-                f"{g.cycles_per_rung} cycles needed to escalate to a harder "
-                "target. Drawdown caps never loosen."
-            )
-        return text
-    g = cfg.gate
     return (
-        "DAILY WINDOW GATE — a strategy passes only if it makes >= "
-        f"{g.target_window_return:.0%} net in >= {g.min_window_pass_rate:.0%} "
-        f"of rolling {g.window_trading_days}-day held-out windows with "
-        f"account max drawdown <= {g.max_drawdown:.0%}. The legacy "
-        f"{g.stretch_target_return:.0%}/{g.stretch_min_pass_rate:.0%} bar is "
-        "an informational stretch diagnostic only and must not block "
-        "promotion."
+        "Rank training strategies by window/session pass rate, net window/session "
+        f"return and post-warmup Sharpe over {cfg.data.partition_bounds('train')}. "
+        "Treat this score as a search heuristic."
     )
+
 
 # Hard limits the LLM cannot exceed regardless of what it proposes.
 _AMENDMENT_LIMITS: dict[str, tuple[float, float]] = {
@@ -135,21 +68,15 @@ def build_cycle_payload(
     attribution: list[dict[str, Any]] | None = None,
     objective: str | None = None,
 ) -> dict[str, Any]:
-    """Compact, JSON-serializable account of one cycle for the LLM."""
+    """Compact, JSON-serializable account of one training cycle for the LLM."""
+    results = [r for r in results if r.get("partition") == "train" and r.get("ok")]
+
     def _slim(r: dict[str, Any]) -> dict[str, Any]:
         return {
             "gid": r.get("gid"),
-            "ok": r.get("ok"),
             "train_pass_rate": r.get("train_pass_rate"),
-            "oos_pass_rate": r.get("oos_pass_rate"),
-            "oos_mean_window_ret": r.get("oos_mean_window_ret"),
-            "total_return": r.get("total_return"),
-            "max_drawdown": r.get("max_drawdown"),
-            "sharpe": r.get("sharpe"),
-            "trade_count": r.get("trade_count"),
-            "gate_passed": r.get("gate_passed"),
-            "stretch_25_pass_rate": r.get("stretch_25_pass_rate"),
-            "stretch_25_passed": r.get("stretch_25_passed"),
+            "train_mean_window_ret": r.get("train_mean_window_ret"),
+            "train_sharpe": r.get("train_sharpe"),
         }
 
     return {
@@ -159,13 +86,9 @@ def build_cycle_payload(
         "results": [_slim(r) for r in results],
         "failure_counts": failure_counts,
         "leaderboard_top5": [
-            {k: row.get(k) for k in (
-                "gid", "oos_pass_rate", "train_pass_rate",
-                "oos_mean_window_ret", "sharpe", "gate_passed",
-            )}
-            for row in leaderboard[:5]
+            _slim(r) for r in results[:5]
         ],
-        "attribution": (attribution or [])[:5],
+        "attribution": attribution or [],
         "gene_space_hard_bounds": {
             name: [low, high] for name, (low, high, _k) in HARD_GENE_SPACE.items()
         },
@@ -194,8 +117,10 @@ def validate_amendments(raw: Any) -> dict[str, Any]:
                     continue
                 hard_low, hard_high, _kind = HARD_GENE_SPACE[gene]
                 try:
-                    low = max(float(rng[0]), hard_low)
-                    high = min(float(rng[1]), hard_high)
+                    low, high = map(float, rng)
+                    if not math.isfinite(low) or not math.isfinite(high):
+                        continue
+                    low, high = max(low, hard_low), min(high, hard_high)
                 except (TypeError, ValueError):
                     continue
                 if low < high:
@@ -212,6 +137,8 @@ def validate_amendments(raw: Any) -> dict[str, Any]:
                 v = float(value)
             except (TypeError, ValueError):
                 logger.info("amendment rejected (non-numeric): %s=%r", key, value)
+                continue
+            if not math.isfinite(v):
                 continue
             v = min(max(v, lo), hi)
             accepted[key] = int(round(v)) if key in _INT_FIELDS else v
@@ -240,32 +167,24 @@ def checkin_cycle(
     }
     reply = chat(
         cfg.llm,
-        CHECKIN_SYSTEM_PROMPT + prompt_suffix(),
+        CHECKIN_SYSTEM_PROMPT,
         json.dumps(payload, default=str),
         max_tokens=1600,
     )
     if reply:
         record["memo"] = reply
         validated = validate_amendments(extract_json_block(reply))
-        # Hypotheses are tested, not applied as config amendments.
-        hyps = validated.pop("hypotheses", None)
+        validated.pop("hypotheses", None)
         record["amendments"] = validated
-        record["hypotheses"] = hyps or []
         record["provider_used"] = "llm"
-        if hyps:
-            try:
-                from autotrader.hypotheses import evaluate_hypotheses
-
-                record["hypothesis_results"] = evaluate_hypotheses(hyps)
-            except Exception:  # noqa: BLE001
-                logger.exception("hypothesis evaluation failed")
     else:
         record["memo"] = "(no LLM provider reachable; cycle ran deterministically)"
         record["hypotheses"] = []
 
     path = checkins_dir() / (
-        f"{payload.get('sleeve','all')}_cycle{payload.get('cycle',0):04d}_{int(record['ts'])}.json"
+        f"{payload.get('sleeve','all')}_cycle{payload.get('cycle',0):04d}_{uuid.uuid4().hex}.json"
     )
+    record = redact_evidence(record, cfg.llm.api_key)
     path.write_text(json.dumps(record, indent=2, default=str), encoding="utf-8")
     logger.info(
         "[checkin] %s cycle %s -> memo %d chars, %d amendments accepted",

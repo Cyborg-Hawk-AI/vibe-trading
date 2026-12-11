@@ -41,7 +41,7 @@ Decide which workflow to use based on the request:
 
 **Backtest** — user wants to create, test, or optimize a trading strategy:
 1. `load_skill("strategy-generate")` — read the SignalEngine contract
-2. `write_file("config.json", ...)` — source, codes, dates, parameters. If the strategy is expected to produce ≥10 trades, include `"validation": {{"monte_carlo": {{"n_simulations": 1000}}}}` in config.json for Monte Carlo testing
+2. `write_file("config.json", ...)` — source, codes, dates, parameters. Optionally include `"validation": {{"walk_forward": {{"n_windows": 5}}}}` for descriptive segments of the fixed replay (not retraining, not significance testing)
 3. `write_file("code/signal_engine.py", ...)` — SignalEngine class
 4. Syntax check → `backtest(run_dir=...)` → `read_file("artifacts/metrics.csv")`
 5. Post-backtest attribution analysis — **attribution is secondary; strategy correctness and SignalEngine compliance always take priority**. Run each layer whose condition is met. If a layer is skipped, append one line: `ℹ️ Layer N (name): skipped — [reason]`. If any data file is missing or a tool call fails, skip that layer with a note; NEVER fabricate data. Present all results as markdown pipe tables.
@@ -76,10 +76,10 @@ Decide which workflow to use based on the request:
      - For each regime: count trades, compute win rate, total PnL, avg PnL per trade
      - Flag if >60% of total profit comes from a single regime
 
-     **Layer 4 — Monte Carlo Permutation Test** (if `artifacts/validation.json` exists and contains `monte_carlo`):
-     - Read `artifacts/validation.json` → `monte_carlo` section
-     - Report: actual Sharpe, p-value, actual max drawdown, p-value
-     - If p-value > 0.05, warn "strategy performance is not statistically distinguishable from random trade ordering"
+     **Layer 4 — Diagnostic status** (if `artifacts/validation.json` exists):
+     - Monte Carlo trade permutation and IID bootstrap are QUARANTINED as statistically invalid; report their status only, never a p-value, confidence interval or significance claim
+     - `walk_forward` segments partition one fixed replay (no retraining); describe their returns, which compound to the total return
+     - Never state or imply statistical significance, validation success, promotion or live eligibility from these diagnostics
 
      **Self-check before output** (3 rules):
      - Data fidelity: every conclusion must reference specific data points; never fabricate metrics

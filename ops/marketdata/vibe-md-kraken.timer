@@ -1,0 +1,10 @@
+[Unit]
+Description=Hourly bounded Kraken public market-data sessions
+
+[Timer]
+OnCalendar=hourly
+Persistent=false
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
