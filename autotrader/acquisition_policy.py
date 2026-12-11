@@ -1,7 +1,7 @@
 """Fail-closed acquisition boundary for explicitly modeled endpoint contracts.
 
-The sole implemented contract is synthetic. Adding a real contract requires
-documented server-side bounds, independent approval and isolated egress.
+Real contracts require independently signed scope and isolated egress. The
+offline CLI validates plans without wiring an outbound transport.
 """
 from __future__ import annotations
 
@@ -49,19 +49,19 @@ class Permit(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     version: Literal[1]
     authorization_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,80}$")
-    provider: Literal["synthetic"]
-    adapter_version: Literal["bounded-json-v1"]
-    endpoint: Literal["https://phase2a-fixture.invalid/v1/bars"]
-    venue: Literal["SYNTHETIC"]
-    product: Literal["spot", "equity"]
+    provider: Literal["synthetic", "us_treasury"]
+    adapter_version: Literal["bounded-json-v1", "treasury-fixed-csv-v1"]
+    endpoint: str
+    venue: Literal["SYNTHETIC", "US_TREASURY"]
+    product: Literal["spot", "equity", "nominal_par_curve"]
     instrument: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,80}$")
     vendor_symbol: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,80}$")
-    fields: tuple[Literal["open", "high", "low", "close", "volume"], ...] = Field(min_length=1)
+    fields: tuple[Literal["open", "high", "low", "close", "volume", "published_nominal_par_curve_percent"], ...] = Field(min_length=1)
     window: Scope
-    available_before: AwareDatetime
+    available_before: AwareDatetime | None
     expires: AwareDatetime
     caller: str = Field(min_length=1)
-    purpose: Literal["synthetic_development"]
+    purpose: Literal["synthetic_development", "historical_retrospective_diagnostic"]
     license_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     registration_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     max_requests: int = Field(gt=0, strict=True)
@@ -69,16 +69,36 @@ class Permit(BaseModel):
     max_bytes: int = Field(gt=0, strict=True)
     min_request_interval_ms: int = Field(gt=0, strict=True)
 
-    _explicit = field_validator("available_before", "expires", mode="before")(explicit_timestamp)
+    _expiry = field_validator("expires", mode="before")(explicit_timestamp)
+
+    @field_validator("available_before", mode="before")
+    @classmethod
+    def explicit_cutoff(cls, value):
+        return None if value is None else explicit_timestamp(value)
 
     @model_validator(mode="after")
     def valid_scope(self):
-        if (len(set(self.fields)) != len(self.fields)
-                or self.available_before.utcoffset() != timedelta(0)
-                or self.expires.utcoffset() != timedelta(0)
-                or not self.window.end <= self.available_before <= self.expires):
-            raise ValueError("Invalid fields, availability cutoff or expiry")
-        guard(Scope(start=self.window.start, end=self.available_before))
+        if len(set(self.fields)) != len(self.fields) or self.expires.utcoffset() != timedelta(0):
+            raise ValueError("Invalid fields or expiry")
+        if self.provider == "synthetic":
+            if (self.adapter_version != "bounded-json-v1" or self.endpoint != "https://phase2a-fixture.invalid/v1/bars"
+                    or self.venue != "SYNTHETIC" or self.product not in {"spot", "equity"}
+                    or self.purpose != "synthetic_development" or self.available_before is None
+                    or self.available_before.utcoffset() != timedelta(0)
+                    or not self.window.end <= self.available_before <= self.expires
+                    or "published_nominal_par_curve_percent" in self.fields):
+                raise ValueError("Invalid synthetic contract or availability cutoff")
+            guard(Scope(start=self.window.start, end=self.available_before))
+        else:
+            from autotrader.treasury_archive import FIELD, exact_object
+
+            if (self.adapter_version != "treasury-fixed-csv-v1" or self.venue != "US_TREASURY"
+                    or self.instrument != "US_TREASURY_PAR_CURVE" or self.vendor_symbol != self.instrument
+                    or self.product != "nominal_par_curve" or self.fields != (FIELD,)
+                    or self.purpose != "historical_retrospective_diagnostic" or self.available_before is not None):
+                raise ValueError("Invalid retrospective Treasury archive contract")
+            exact_object(self.endpoint, self.window.start, self.window.end)
+            guard(self.window)
         return self
 
 
@@ -118,7 +138,7 @@ class Acquisition:
 
     Transport is trusted infrastructure. It must implement the primitive's
     no-redirect, no-retry and streaming byte-cap contract. This integration
-    accepts only the synthetic endpoint; no production HTTP client is wired.
+    wires no production HTTP client. The independent worker owns the transport.
     """
 
     def __init__(self, database: Path, authority: Ed25519PublicKey, transport):
@@ -187,11 +207,22 @@ class Acquisition:
                     or type(max_rows) is not int or not 0 < max_rows <= permit.max_rows
                     or type(max_bytes) is not int or not 0 < max_bytes <= permit.max_bytes):
                 raise PermissionError("Request exceeds permit scope")
-            params = {"symbol": permit.vendor_symbol, "venue": permit.venue, "product": permit.product,
-                      "fields": ",".join(permit.fields), "start": window.start.isoformat(),
-                      "end_exclusive": window.end.isoformat(), "limit": str(max_rows),
-                      "availability_before": permit.available_before.isoformat()}
-            key = encoded({"endpoint": permit.endpoint, "params": params, "max_bytes": max_bytes}).decode()
+            if permit.provider == "us_treasury":
+                from autotrader.treasury_archive import exact_object
+
+                exact_object(permit.endpoint, window.start, window.end)
+                outbound = {}
+            else:
+                outbound = {"symbol": permit.vendor_symbol, "venue": permit.venue, "product": permit.product,
+                            "fields": ",".join(permit.fields), "start": window.start.isoformat(),
+                            "end_exclusive": window.end.isoformat(), "limit": str(max_rows),
+                            "availability_before": permit.available_before.isoformat()}
+            params = {"start": window.start.isoformat(), "end_exclusive": window.end.isoformat(),
+                      "limit": str(max_rows)}
+            request = {"endpoint": permit.endpoint, "params": outbound, "max_bytes": max_bytes}
+            if permit.provider == "us_treasury":
+                request["window"] = params
+            key = encoded(request).decode()
             with closing(self.connect()) as conn, conn:
                 conn.execute("BEGIN IMMEDIATE")
                 if self.bind(conn, permit):
@@ -225,7 +256,7 @@ class Acquisition:
             if datetime.now(UTC) >= permit.expires:
                 raise PermissionError("Permit expired before transport")
             status, destination, payload = self.transport(
-                permit.endpoint, params, max_bytes=max_bytes, allow_redirects=False, retries=0)
+                permit.endpoint, outbound, max_bytes=max_bytes, allow_redirects=False, retries=0)
             if status != 200 or destination != permit.endpoint or type(payload) is not bytes or len(payload) > max_bytes:
                 raise ValueError("Unexpected destination, response status or payload size")
             validate_rows(payload, permit, window, max_rows)
@@ -267,7 +298,8 @@ class Acquisition:
                     continue
                 if sha(payload) != checksum:
                     raise ValueError("Raw payload integrity failure")
-                params = json.loads(key)["params"]
+                request = json.loads(key)
+                params = request.get("window", request["params"])
                 window = Scope(start=params["start"], end=params["end_exclusive"])
                 records = validate_rows(payload, permit, window, int(params["limit"]))
                 pages.append((window.start, window.end, len(records), sha(payload), sha(key.encode())))
@@ -277,7 +309,9 @@ class Acquisition:
                 raise ValueError("Pages must tile the complete authorized window")
             manifest = {"schema": 1, "permit": permit.model_dump(mode="json"),
                         "authorized_window_covered_by_requests": True, "calendar_coverage_verified": False,
-                        "promoted_at": datetime.now(UTC).isoformat(), "eligibility": "synthetic_diagnostic_only",
+                        "promoted_at": datetime.now(UTC).isoformat(), "eligibility": ("synthetic_diagnostic_only" if permit.provider == "synthetic"
+                                        else "historical_retrospective_diagnostic_only"),
+                        "availability_verified": False,
                         "observations": sum(p[2] for p in pages),
                         "pages": [{"start": a.isoformat(), "end": b.isoformat(), "rows": n,
                                    "raw_sha256": raw, "request_sha256": request}
@@ -304,6 +338,10 @@ class Acquisition:
 
 
 def validate_rows(payload, permit, window, max_rows):
+    if permit.provider == "us_treasury":
+        from autotrader.treasury_archive import validate_csv
+
+        return validate_csv(payload, window.start, window.end, max_rows)
     rows = parse_json(payload)
     if not isinstance(rows, list) or not 0 < len(rows) <= max_rows:
         raise ValueError("Invalid number of rows")
