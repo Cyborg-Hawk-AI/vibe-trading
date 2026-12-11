@@ -720,7 +720,9 @@ class BatchStore:
         return True
 
     def _bind(self, conn, permit: BatchPermit):
-        fingerprint = sha(encoded(permit.model_dump(mode="json")))
+        # The contract is everything but the expiry: a renewed signature resumes the same ledger, attempts and
+        # budgets; any change to objects, budgets, retry rules, window or destinations is a different batch.
+        fingerprint = sha(encoded(permit.model_dump(mode="json", exclude={"expires"})))
         conn.execute("INSERT OR IGNORE INTO batches(id,fingerprint) VALUES (?,?)", (permit.batch_id, fingerprint))
         observed, promoted = conn.execute("SELECT fingerprint,promoted FROM batches WHERE id=?",
                                           (permit.batch_id,)).fetchone()

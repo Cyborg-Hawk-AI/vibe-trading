@@ -303,3 +303,16 @@ def test_resolve_refuses_objects_that_do_not_match_or_leave_scope(tmp_path, payl
     with pytest.raises(ValueError):
         ab.resolve({"permit": unresolved, "registration": batch.registration}, batch.transport,
                    caller="worker", expires=batch.body["expires"], sleep=lambda s: None)
+
+
+def test_renewed_signature_resumes_ledger_but_contract_changes_are_refused(two):
+    two.responses = {"yield-curve-rates-2001-2010.csv": [ConnectionError("down"), ConnectionError("down")]}
+    first = two.run()
+    assert first["complete"] == 1 and first["failed_attempts"] == 2
+    renewed = dict(two.body, expires=(datetime.now(UTC) + timedelta(days=5)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    resumed = two.store().run(two.sign(renewed), "worker", two.registration)
+    assert resumed["already_complete"] == 1 and resumed["skipped"] == ["yield-curve-rates-2001-2010.csv"]
+    assert two.calls.count("yield-curve-rates-1990-2000.csv") == 1  # no re-download, retry budget not reset
+    widened = dict(renewed, retry=dict(two.body["retry"], max_attempts_per_object=3))
+    with pytest.raises(PermissionError, match="different contract"):
+        two.store().run(two.sign(widened), "worker", two.registration)

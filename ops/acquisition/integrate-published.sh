@@ -39,8 +39,11 @@ Metadata only: category manifests, counts, coverage dates and diagnostic suffici
 integrated historical tree. Observations stay outside Git.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
-  git fetch -q origin research-validation-v2
+fi
+# Push whenever local commits are not yet on the remote, so a failed push is retried even if the report is unchanged.
+git fetch -q origin research-validation-v2
+if [[ $(git rev-list --count origin/research-validation-v2..HEAD) -gt 0 ]]; then
   git merge-base --is-ancestor origin/research-validation-v2 HEAD || { echo "remote moved; rebase needed before push" >&2; exit 1; }
   git push origin HEAD:refs/heads/research-validation-v2
-  echo "pushed $(git rev-parse HEAD); remote $(git ls-remote origin refs/heads/research-validation-v2 | cut -c1-40)"
 fi
+echo "local $(git rev-parse HEAD); remote $(git ls-remote origin refs/heads/research-validation-v2 | cut -c1-40)"

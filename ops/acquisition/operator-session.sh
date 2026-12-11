@@ -24,10 +24,16 @@ echo "release $C"
 echo "== 2. disk space"
 need_var=$(( (STORE_MIB + 1024) * 1048576 ))
 [[ -e /var/lib/vibe-acq/store.img ]] && need_var=$(( 1024 * 1048576 ))
+need_home=$(( 10 * 1073741824 ))
 free_var=$(df -B1 --output=avail /var/lib | tail -1 | tr -d ' ')
 free_home=$(df -B1 --output=avail "$HOME" | tail -1 | tr -d ' ')
-(( free_var >= need_var )) || { echo "/var/lib has $free_var bytes free, needs $need_var" >&2; exit 1; }
-(( free_home >= 10 * 1073741824 )) || { echo "$HOME needs 10 GiB free for Parquet datasets" >&2; exit 1; }
+if [[ $(stat -c %d /var/lib) == $(stat -c %d "$HOME") ]]; then
+  # One filesystem: the store image and the Parquet datasets compete for the same free space.
+  (( free_var >= need_var + need_home )) || { echo "Shared filesystem has $free_var bytes free, needs $((need_var + need_home))" >&2; exit 1; }
+else
+  (( free_var >= need_var )) || { echo "/var/lib has $free_var bytes free, needs $need_var" >&2; exit 1; }
+  (( free_home >= need_home )) || { echo "$HOME has $free_home bytes free, needs $need_home" >&2; exit 1; }
+fi
 echo "free: /var/lib $((free_var >> 30)) GiB, home $((free_home >> 30)) GiB"
 
 echo "== 3. root-owned release, pinned runtime, preflight"

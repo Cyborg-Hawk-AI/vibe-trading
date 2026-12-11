@@ -50,6 +50,8 @@ WORKER=(systemd-run --quiet --wait --pipe --collect --uid="$W" --gid="$W" --work
   --property=InaccessiblePaths=-/var/lib/vibe-acq/published --property=InaccessiblePaths=-/root
   --property=ProtectKernelTunables=yes --property=ProtectControlGroups=yes --property=RestrictAddressFamilies=AF_INET)
 CMD=(/usr/bin/env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 "$PY" -I -m autotrader.acquisition_batch)
+echo "== recover interrupted attempts (no network; they stay charged against the retry budget)"
+"${WORKER[@]}" --property=IPAddressDeny=any --property=RuntimeMaxSec=120 "${CMD[@]}" recover --batch-id "$BATCH" --worker-stopped
 echo "== run $BATCH (egress only to $ALLOW, max ${MAXSEC}s)"
 "${WORKER[@]}" --property=IPAddressDeny=any --property="IPAddressAllow=$ALLOW" --property=RuntimeMaxSec="$MAXSEC" \
   "${CMD[@]}" run --plan "$PLAN"
