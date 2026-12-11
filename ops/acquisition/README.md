@@ -36,3 +36,7 @@ python -m autotrader.acquisition_processing --published /var/lib/vibe-acq/publis
     --authority-key /var/lib/vibe-acq/approvals/<batch>/authority.pub.raw --out <dataset dir outside Git>
 ```
 After a crash, the operator confirms the worker stopped and runs the worker `recover` command (`--batch-id`, `--worker-stopped`) under the same unit settings before rerunning.
+
+## Review status
+- 71178d7 through 96a946c: independently reviewed (Phase 2A consolidated independent review).
+- a64d2d9 and b9f62f6 (batch acquisition, processing, ops): reviewed by the implementation agent only. **Independent review pending.** The work is published as engineering infrastructure, not as approved research, and it confers no statistical qualification.
