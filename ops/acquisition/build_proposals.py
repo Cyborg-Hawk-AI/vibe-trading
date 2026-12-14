@@ -228,7 +228,21 @@ def bea():
 
 
 DB = "https://hist.databento.com/v0/"
-DB_BUDGET = float(os.environ.get("DATABENTO_BUDGET_USD", "100"))
+def databento_budget(env=os.environ) -> float:
+    """Zero-spend guard (Phase 2A mandate: additional expenditure USD 0). Databento has no balance API, so a
+    positive cap requires the owner to read the remaining credit in the portal and export it as
+    DATABENTO_CREDIT_CONFIRMED_USD; the cap may never exceed that credit (credits apply before any charge)."""
+    budget = float(env.get("DATABENTO_BUDGET_USD", "0"))
+    if budget <= 0:
+        return 0.0
+    credit = float(env.get("DATABENTO_CREDIT_CONFIRMED_USD", "0"))
+    if budget > credit:
+        raise SystemExit(f"Databento cap ${budget:.2f} exceeds the owner-confirmed remaining credit ${credit:.2f}; "
+                         "refusing (zero additional expenditure)")
+    return budget
+
+
+DB_BUDGET = databento_budget()
 
 
 def _db(path):
@@ -310,7 +324,7 @@ builders = [treasury, bls, french, alpaca, faironchain]
 builders += [sec] if args.sec_user_agent else []
 builders += [bea] if os.environ.get("BEA_API_KEY") else []
 builders += [alpaca_stocks] if os.environ.get("APCA_API_KEY_ID") else []
-builders += [databento] if os.environ.get("DATABENTO_API_KEY") else []
+builders += [databento] if os.environ.get("DATABENTO_API_KEY") and DB_BUDGET > 0 else []
 for build in builders:
     doc = build()
     if doc is None:

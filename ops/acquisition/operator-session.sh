@@ -4,21 +4,22 @@
 #   bash ops/acquisition/operator-session.sh
 # Credentialed providers use DATABENTO_API_KEY, APCA_API_KEY_ID/APCA_API_SECRET_KEY and BEA_API_KEY from this shell;
 # their batches are skipped when a key is absent. French factors stay deferred: INCLUDE_CONDITIONAL="french-factors".
-# Databento spending is capped by DATABENTO_BUDGET_USD (default 100, at most 125) and shown before approval.
+# Databento is excluded unless INCLUDE_CONDITIONAL contains "databento" AND the owner exports DATABENTO_BUDGET_USD and
+# DATABENTO_CREDIT_CONFIRMED_USD (remaining credit read in the Databento portal; the cap may not exceed it): zero spend.
+# SEC is skipped when SEC_CONTACT is unset (the SEC refuses requests without a declared contact).
 set -euo pipefail
 CRED_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/vibe-trading/credentials.env
 if [[ -f $CRED_FILE ]]; then  # saved by persist-credentials.sh; used only by this session and its children
   [[ $(stat -c %U:%a "$CRED_FILE") == "$(id -un):600" ]] || { echo "$CRED_FILE must be yours with mode 600" >&2; exit 1; }
   set -a; . "$CRED_FILE"; set +a
 fi
-: "${SEC_CONTACT:?export SEC_CONTACT=<your contact email> first}"
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 KIT=${KIT:-$HOME/projects/phase2a-acquisition-kit}
 PY=${PY:-$HOME/projects/research-venv/bin/python}
 STORE_MIB=${STORE_MIB:-12288}
 ORDER=(treasury-par-1990-2023-b1 bls-macro-1990-2023-b1 bea-nipa-1990-2023-b1 sec-fsds-2009-2023-b1
-       faironchain-prices-2019-2023-b1 alpaca-stocks-2016-2023-b1 alpaca-crypto-2021-2023-b1 databento-equities-b1)
-declare -A CONDITIONAL=([french-factors]=french-factors-1926-2023-b1)
+       faironchain-prices-2019-2023-b1 alpaca-stocks-2016-2023-b1 alpaca-crypto-2021-2023-b1)
+declare -A CONDITIONAL=([french-factors]=french-factors-1926-2023-b1 [databento]=databento-equities-b1)
 for name in ${INCLUDE_CONDITIONAL:-}; do ORDER+=("${CONDITIONAL[$name]:?unknown provider $name}"); done
 
 echo "== 1. release: clean, published commit"
@@ -68,7 +69,9 @@ bash "$REPO/ops/acquisition/install-credentials.sh"
 
 echo "== 4. proposals (built now: destination addresses rotate)"
 P=$KIT/proposals; rm -rf "$P"; mkdir -p "$P"
-"$PY" -I "$REPO/ops/acquisition/build_proposals.py" --repo "$REPO" --out "$P" --sec-user-agent "Vibe Trading Research $SEC_CONTACT"
+SEC_ARGS=(); [[ -n ${SEC_CONTACT:-} ]] && SEC_ARGS=(--sec-user-agent "Vibe Trading Research $SEC_CONTACT")
+[[ " ${INCLUDE_CONDITIONAL:-} " == *" databento "* ]] || unset DATABENTO_BUDGET_USD
+"$PY" -I "$REPO/ops/acquisition/build_proposals.py" --repo "$REPO" --out "$P" "${SEC_ARGS[@]}"
 FILES=(); for b in "${ORDER[@]}"; do [[ -f $P/$b.proposal.json ]] && FILES+=("$P/$b.proposal.json"); done
 echo "eligible, in order: ${ORDER[*]}"
 

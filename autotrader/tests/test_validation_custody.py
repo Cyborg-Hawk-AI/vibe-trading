@@ -5,13 +5,14 @@ from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from hashlib import sha256
 import json
+import os
 import sqlite3
 
 import pandas as pd
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from autotrader.candidate_identity import freeze_candidate, require_exact_replay, verify_candidate
+from autotrader.candidate_identity import _RUNTIME_ENVIRONMENT, freeze_candidate, require_exact_replay, verify_candidate
 from autotrader.config import PipelineConfig
 from autotrader.data import write_frames
 from autotrader.journal import canonical, digest
@@ -248,7 +249,8 @@ def test_external_cli_returns_receipt_only(setup_custody, tmp_path):
          "--protected-dir", str(service.protected), "--training-evidence-dir", str(service.training_evidence),
          str(request_path)],
         check=True, capture_output=True, text=True,
-        env={"PATH": "/usr/bin:/bin", "AUTOTRADER_LLM_DISABLE": "1"},
+        # The custodian refuses a changed runtime context, so the child inherits exactly the frozen variables.
+        env={"PATH": "/usr/bin:/bin", **{k: os.environ[k] for k in _RUNTIME_ENVIRONMENT if k in os.environ}},
     )
     receipt = json.loads(completed.stdout)
     assert set(receipt) == {"attempt_id", "status"} and receipt["status"] == "completed"

@@ -1,0 +1,2249 @@
+{
+ "generated": "2026-12-14T18:55:11+00:00",
+ "phase": "2A.0-2A",
+ "phase1c": "NOT closed; nothing qualified (autotrader/research_dev/PHASE_1C_CLOSEOUT.md)",
+ "providers": [
+  {
+   "provider": "us_treasury",
+   "access": "reachable (HEAD/ETag)",
+   "licence": "public domain (17 USC 105)",
+   "proposal": "treasury-par-1990-2023-b1: 6 objects",
+   "rights": "storage, internal research, multi-user: yes",
+   "cost_usd": 0,
+   "blocker": "owner operator session (sudo + APPROVE)"
+  },
+  {
+   "provider": "us_bls",
+   "access": "reachable",
+   "licence": "public domain; cite BLS",
+   "proposal": "bls-macro-1990-2023-b1: 4 objects, 15 series",
+   "rights": "yes; v1 API 25 queries/day",
+   "cost_usd": 0,
+   "blocker": "owner operator session"
+  },
+  {
+   "provider": "us_bea",
+   "access": "key verified: GETDATASETLIST 200, NIPA available",
+   "licence": "public domain",
+   "proposal": "bea-nipa-1990-2023-b1: 6 tables",
+   "rights": "yes",
+   "cost_usd": 0,
+   "blocker": "owner operator session"
+  },
+  {
+   "provider": "us_sec",
+   "access": "requires declared contact (SEC_CONTACT)",
+   "licence": "public",
+   "proposal": "sec-fsds-2009-2023-b1: not built (no contact declared)",
+   "rights": "yes; 10 req/s",
+   "cost_usd": 0,
+   "blocker": "owner chooses a contact address for the SEC User-Agent"
+  },
+  {
+   "provider": "faironchain",
+   "access": "reachable (anonymous token)",
+   "licence": "CC BY-SA 4.0",
+   "proposal": "faironchain-prices-2019-2023-b1: 20 objects; 10 files (0.29-15.1 GB) deferred by per-object cap",
+   "rights": "yes; adaptations shared must be CC BY-SA",
+   "cost_usd": 0,
+   "blocker": "owner operator session"
+  },
+  {
+   "provider": "alpaca_stocks",
+   "access": "key verified: historical SIP bar returned (200)",
+   "licence": "CONDITIONAL: Market Data Master Services Agreement unreadable (PDF); storage/internal research unconfirmed",
+   "proposal": "alpaca-stocks-2016-2023-b1: 1650 objects, 141 equities + 24 ETFs, 1d raw+all, 1h raw",
+   "rights": "unconfirmed; do not share with Yaz until confirmed",
+   "cost_usd": 0,
+   "blocker": "owner operator session; owner accepts conditional licence or obtains Alpaca confirmation"
+  },
+  {
+   "provider": "alpaca_crypto",
+   "access": "keyless 200",
+   "licence": "CONDITIONAL (same agreement)",
+   "proposal": "alpaca-crypto-2021-2023-b1: 96 objects, 24 pairs, 1d + 1h",
+   "rights": "unconfirmed",
+   "cost_usd": 0,
+   "blocker": "owner operator session; licence as above"
+  },
+  {
+   "provider": "databento",
+   "access": "key verified: 31 datasets; XNAS/XNYS/ARCX from 2018-05-01, EQUS.SUMMARY from 2024-07",
+   "licence": "CONDITIONAL: terms page 404",
+   "proposal": "DEFERRED (zero-spend guard). Free quotes for pre-2024 groups: XNAS 1d $19.46, XNAS 1h $4.32, XNYS 1d $14.11, ARCX 1d $19.39 (total $57.28)",
+   "rights": "unconfirmed",
+   "cost_usd": 0,
+   "blocker": "credit balance only visible in the portal; owner must confirm remaining credit >= cap"
+  },
+  {
+   "provider": "french",
+   "access": "reachable",
+   "licence": "CONDITIONAL: no stated licence; written permission not obtained",
+   "proposal": "french-factors-1926-2023-b1: 6 objects (built, excluded by default)",
+   "rights": "no redistribution",
+   "cost_usd": 0,
+   "blocker": "owner decision INCLUDE_CONDITIONAL=french-factors"
+  },
+  {
+   "provider": "kraken",
+   "access": "live read-only recorder (pilot)",
+   "licence": "Global ToS s.8 'only for your own benefit'; s.9 forbids making content available to third parties",
+   "proposal": "continuous recording not enabled",
+   "rights": "own use only; sharing with Yaz not permitted without Kraken confirmation",
+   "cost_usd": 0,
+   "blocker": "licence interpretation for continuous recording and multi-user access"
+  }
+ ],
+ "reconciliation": {
+  "83": "number of scored DAILY MARKS in a two-symbol synthetic storage measurement (PHASE_1B_BATCH_5.md:59), not an instrument count",
+  "217": "no source in the repository; not an instrument count",
+  "planned_instruments": {
+   "equities": 141,
+   "etfs": 24,
+   "crypto_pairs": 24
+  },
+  "universe_source": "autotrader.universe US_LIQUID + PENNY_LIQUID: current tickers (survivorship-biased)"
+ },
+ "acquisition": {
+  "host_store": "/var/lib/vibe-acq/published",
+  "host_provisioned": false,
+  "published_batches": [],
+  "raw_observations": 0,
+  "cash_expenditure_usd": 0,
+  "credits_consumed_usd": 0
+ },
+ "coverage": {
+  "exists": true,
+  "observations": 0,
+  "root_relative": "autotrader/state/data/historical",
+  "categories": {},
+  "observations_by_evidence_type": {},
+  "limits": [
+   "counts are stored observations, not independent evidence; overlapping sources are deduplicated by key",
+   "indicators, fundamentals, oracle answers and DEX swaps are not tradable returns of the target universe",
+   "effective n and minimum detectable effects are diagnostic and confer no qualification",
+   "instrument keys are instrument_id|adjustment where adjustments differ; raw and adjusted bars are not independent"
+  ]
+ },
+ "feasibility": {
+  "version": 1,
+  "statistical_status": "D2 development-supported (not qualified); results are prospective feasibility, exploratory",
+  "plan": {
+   "alpha": 0.05,
+   "power": [
+    0.8,
+    0.9
+   ],
+   "family_K": [
+    1,
+    10,
+    50
+   ],
+   "rho": [
+    0.0,
+    0.1,
+    0.3
+   ],
+   "strategy_vol_annual": 0.15,
+   "round_trips_per_year": [
+    12,
+    52,
+    252
+   ],
+   "sufficient_sharpe": 1.0,
+   "marginal_sharpe": 1.5
+  },
+  "cohorts": [
+   {
+    "cohort": "US equities daily",
+    "asset_class": "equities",
+    "frequency": "1d",
+    "n": 2012,
+    "instruments": 141,
+    "provider": "alpaca_stocks (SIP)",
+    "limits": "current-ticker universe (survivorship-biased); IPOs after 2016 shorter",
+    "acquired_observations": 0,
+    "status": "blocked: not acquired (owner operator session pending)",
+    "statistical_status": "D2 development-supported (not qualified); results are prospective feasibility, exploratory",
+    "prospective_class": "marginal",
+    "reference": "AR(1)=0.1, K=10 Bonferroni, power .8",
+    "reference_mde_sharpe_annual": 1.3707700273315748,
+    "grid": [
+     {
+      "ar1": 0.0,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 2012.0,
+      "mde_sd": 0.05610852774105639,
+      "mde_sharpe_annual": 0.8906952649968234,
+      "mde_mean_return_annual": 0.1336042897495235
+     },
+     {
+      "ar1": 0.0,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 2012.0,
+      "mde_sd": 0.06609107500009288,
+      "mde_sharpe_annual": 1.0491632899869836,
+      "mde_mean_return_annual": 0.15737449349804752
+     },
+     {
+      "ar1": 0.0,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 2012.0,
+      "mde_sd": 0.07810687125414995,
+      "mde_sharpe_annual": 1.2399081421429226,
+      "mde_mean_return_annual": 0.18598622132143838
+     },
+     {
+      "ar1": 0.0,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 2012.0,
+      "mde_sd": 0.08808941851318645,
+      "mde_sharpe_annual": 1.398376167133083,
+      "mde_mean_return_annual": 0.20975642506996245
+     },
+     {
+      "ar1": 0.0,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 2012.0,
+      "mde_sd": 0.0907823727469871,
+      "mde_sharpe_annual": 1.4411254903013728,
+      "mde_mean_return_annual": 0.21616882354520592
+     },
+     {
+      "ar1": 0.0,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 2012.0,
+      "mde_sd": 0.10076492000602362,
+      "mde_sharpe_annual": 1.5995935152915335,
+      "mde_mean_return_annual": 0.23993902729373
+     },
+     {
+      "ar1": 0.1,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 1646.2,
+      "mde_sd": 0.06203031135211043,
+      "mde_sharpe_annual": 0.9847006655135456,
+      "mde_mean_return_annual": 0.14770509982703184
+     },
+     {
+      "ar1": 0.1,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 1646.2,
+      "mde_sd": 0.07306643258884869,
+      "mde_sharpe_annual": 1.1598936589005537,
+      "mde_mean_return_annual": 0.17398404883508306
+     },
+     {
+      "ar1": 0.1,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 1646.2,
+      "mde_sd": 0.08635039516620377,
+      "mde_sharpe_annual": 1.3707700273315748,
+      "mde_mean_return_annual": 0.20561550409973622
+     },
+     {
+      "ar1": 0.1,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 1646.2,
+      "mde_sd": 0.09738651640294203,
+      "mde_sharpe_annual": 1.5459630207185828,
+      "mde_mean_return_annual": 0.23189445310778742
+     },
+     {
+      "ar1": 0.1,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 1646.2,
+      "mde_sd": 0.10036368932664728,
+      "mde_sharpe_annual": 1.5932241757155379,
+      "mde_mean_return_annual": 0.23898362635733067
+     },
+     {
+      "ar1": 0.1,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 1646.2,
+      "mde_sd": 0.11139981056338558,
+      "mde_sharpe_annual": 1.7684171691025465,
+      "mde_mean_return_annual": 0.26526257536538195
+     },
+     {
+      "ar1": 0.3,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 1083.4,
+      "mde_sd": 0.07646303449426269,
+      "mde_sharpe_annual": 1.213813042567035,
+      "mde_mean_return_annual": 0.18207195638505524
+     },
+     {
+      "ar1": 0.3,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 1083.4,
+      "mde_sd": 0.09006695329482296,
+      "mde_sharpe_annual": 1.4297685585802267,
+      "mde_mean_return_annual": 0.214465283787034
+     },
+     {
+      "ar1": 0.3,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 1083.4,
+      "mde_sd": 0.10644172341337144,
+      "mde_sharpe_annual": 1.689709975637412,
+      "mde_mean_return_annual": 0.2534564963456118
+     },
+     {
+      "ar1": 0.3,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 1083.4,
+      "mde_sd": 0.12004564221393171,
+      "mde_sharpe_annual": 1.9056654916506037,
+      "mde_mean_return_annual": 0.28584982374759055
+     },
+     {
+      "ar1": 0.3,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 1083.4,
+      "mde_sd": 0.12371552022999481,
+      "mde_sharpe_annual": 1.96392299908528,
+      "mde_mean_return_annual": 0.294588449862792
+     },
+     {
+      "ar1": 0.3,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 1083.4,
+      "mde_sd": 0.13731943903055513,
+      "mde_sharpe_annual": 2.1798785150984723,
+      "mde_mean_return_annual": 0.32698177726477085
+     }
+    ],
+    "d2_supported_window": {
+     "n": 1000,
+     "mde_sharpe_annual": 1.7846756857017183
+    },
+    "n_outside_d2_supported_sizes": true,
+    "years_for_sharpe_0_5": 57.9,
+    "economics_10k_usd_round_trip": [
+     {
+      "round_trips_per_year": 12,
+      "break_even_annual_return": {
+       "favorable": 0.0025404326291998992,
+       "base": 0.004837745258399798,
+       "adverse": 0.010759057887599698,
+       "stress": 0.0297536831459995
+      },
+      "binding_constraint": "statistical: MDE annual return exceeds base-cost break-even"
+     },
+     {
+      "round_trips_per_year": 52,
+      "break_even_annual_return": {
+       "favorable": 0.011008541393199563,
+       "base": 0.020963562786399124,
+       "adverse": 0.04662258417959869,
+       "stress": 0.12893262696599783
+      },
+      "binding_constraint": "statistical: MDE annual return exceeds base-cost break-even"
+     },
+     {
+      "round_trips_per_year": 252,
+      "break_even_annual_return": {
+       "favorable": 0.05334908521319788,
+       "base": 0.10159265042639576,
+       "adverse": 0.22594021563959366,
+       "stress": 0.6248273460659894
+      },
+      "binding_constraint": "statistical: MDE annual return exceeds base-cost break-even"
+     }
+    ],
+    "cross_section": {
+     "K_eff_at_corr_0_3": 3.28,
+     "K_eff_at_corr_0_6": 1.66
+    }
+   },
+   {
+    "cohort": "US ETFs daily",
+    "asset_class": "etfs",
+    "frequency": "1d",
+    "n": 2012,
+    "instruments": 24,
+    "provider": "alpaca_stocks (SIP)",
+    "limits": "surviving ETFs only",
+    "acquired_observations": 0,
+    "status": "blocked: not acquired (owner operator session pending)",
+    "statistical_status": "D2 development-supported (not qualified); results are prospective feasibility, exploratory",
+    "prospective_class": "marginal",
+    "reference": "AR(1)=0.1, K=10 Bonferroni, power .8",
+    "reference_mde_sharpe_annual": 1.3707700273315748,
+    "grid": [
+     {
+      "ar1": 0.0,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 2012.0,
+      "mde_sd": 0.05610852774105639,
+      "mde_sharpe_annual": 0.8906952649968234,
+      "mde_mean_return_annual": 0.1336042897495235
+     },
+     {
+      "ar1": 0.0,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 2012.0,
+      "mde_sd": 0.06609107500009288,
+      "mde_sharpe_annual": 1.0491632899869836,
+      "mde_mean_return_annual": 0.15737449349804752
+     },
+     {
+      "ar1": 0.0,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 2012.0,
+      "mde_sd": 0.07810687125414995,
+      "mde_sharpe_annual": 1.2399081421429226,
+      "mde_mean_return_annual": 0.18598622132143838
+     },
+     {
+      "ar1": 0.0,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 2012.0,
+      "mde_sd": 0.08808941851318645,
+      "mde_sharpe_annual": 1.398376167133083,
+      "mde_mean_return_annual": 0.20975642506996245
+     },
+     {
+      "ar1": 0.0,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 2012.0,
+      "mde_sd": 0.0907823727469871,
+      "mde_sharpe_annual": 1.4411254903013728,
+      "mde_mean_return_annual": 0.21616882354520592
+     },
+     {
+      "ar1": 0.0,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 2012.0,
+      "mde_sd": 0.10076492000602362,
+      "mde_sharpe_annual": 1.5995935152915335,
+      "mde_mean_return_annual": 0.23993902729373
+     },
+     {
+      "ar1": 0.1,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 1646.2,
+      "mde_sd": 0.06203031135211043,
+      "mde_sharpe_annual": 0.9847006655135456,
+      "mde_mean_return_annual": 0.14770509982703184
+     },
+     {
+      "ar1": 0.1,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 1646.2,
+      "mde_sd": 0.07306643258884869,
+      "mde_sharpe_annual": 1.1598936589005537,
+      "mde_mean_return_annual": 0.17398404883508306
+     },
+     {
+      "ar1": 0.1,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 1646.2,
+      "mde_sd": 0.08635039516620377,
+      "mde_sharpe_annual": 1.3707700273315748,
+      "mde_mean_return_annual": 0.20561550409973622
+     },
+     {
+      "ar1": 0.1,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 1646.2,
+      "mde_sd": 0.09738651640294203,
+      "mde_sharpe_annual": 1.5459630207185828,
+      "mde_mean_return_annual": 0.23189445310778742
+     },
+     {
+      "ar1": 0.1,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 1646.2,
+      "mde_sd": 0.10036368932664728,
+      "mde_sharpe_annual": 1.5932241757155379,
+      "mde_mean_return_annual": 0.23898362635733067
+     },
+     {
+      "ar1": 0.1,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 1646.2,
+      "mde_sd": 0.11139981056338558,
+      "mde_sharpe_annual": 1.7684171691025465,
+      "mde_mean_return_annual": 0.26526257536538195
+     },
+     {
+      "ar1": 0.3,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 1083.4,
+      "mde_sd": 0.07646303449426269,
+      "mde_sharpe_annual": 1.213813042567035,
+      "mde_mean_return_annual": 0.18207195638505524
+     },
+     {
+      "ar1": 0.3,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 1083.4,
+      "mde_sd": 0.09006695329482296,
+      "mde_sharpe_annual": 1.4297685585802267,
+      "mde_mean_return_annual": 0.214465283787034
+     },
+     {
+      "ar1": 0.3,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 1083.4,
+      "mde_sd": 0.10644172341337144,
+      "mde_sharpe_annual": 1.689709975637412,
+      "mde_mean_return_annual": 0.2534564963456118
+     },
+     {
+      "ar1": 0.3,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 1083.4,
+      "mde_sd": 0.12004564221393171,
+      "mde_sharpe_annual": 1.9056654916506037,
+      "mde_mean_return_annual": 0.28584982374759055
+     },
+     {
+      "ar1": 0.3,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 1083.4,
+      "mde_sd": 0.12371552022999481,
+      "mde_sharpe_annual": 1.96392299908528,
+      "mde_mean_return_annual": 0.294588449862792
+     },
+     {
+      "ar1": 0.3,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 1083.4,
+      "mde_sd": 0.13731943903055513,
+      "mde_sharpe_annual": 2.1798785150984723,
+      "mde_mean_return_annual": 0.32698177726477085
+     }
+    ],
+    "d2_supported_window": {
+     "n": 1000,
+     "mde_sharpe_annual": 1.7846756857017183
+    },
+    "n_outside_d2_supported_sizes": true,
+    "years_for_sharpe_0_5": 57.9,
+    "economics_10k_usd_round_trip": [
+     {
+      "round_trips_per_year": 12,
+      "break_even_annual_return": {
+       "favorable": 0.0020604326291998993,
+       "base": 0.004117745258399798,
+       "adverse": 0.008359057887599698,
+       "stress": 0.024953683145999495
+      },
+      "binding_constraint": "statistical: MDE annual return exceeds base-cost break-even"
+     },
+     {
+      "round_trips_per_year": 52,
+      "break_even_annual_return": {
+       "favorable": 0.008928541393199563,
+       "base": 0.017843562786399127,
+       "adverse": 0.03622258417959869,
+       "stress": 0.10813262696599782
+      },
+      "binding_constraint": "statistical: MDE annual return exceeds base-cost break-even"
+     },
+     {
+      "round_trips_per_year": 252,
+      "break_even_annual_return": {
+       "favorable": 0.04326908521319788,
+       "base": 0.08647265042639576,
+       "adverse": 0.17554021563959366,
+       "stress": 0.5240273460659894
+      },
+      "binding_constraint": "statistical: MDE annual return exceeds base-cost break-even"
+     }
+    ],
+    "cross_section": {
+     "K_eff_at_corr_0_3": 3.04,
+     "K_eff_at_corr_0_6": 1.62
+    }
+   },
+   {
+    "cohort": "US equities hourly (regular session)",
+    "asset_class": "equities",
+    "frequency": "1h",
+    "n": 14084,
+    "instruments": 141,
+    "provider": "alpaca_stocks (SIP)",
+    "limits": "hourly bars include extended hours; session filter required",
+    "acquired_observations": 0,
+    "status": "blocked: not acquired (owner operator session pending)",
+    "statistical_status": "D2 development-supported (not qualified); results are prospective feasibility, exploratory",
+    "prospective_class": "marginal",
+    "reference": "AR(1)=0.1, K=10 Bonferroni, power .8",
+    "reference_mde_sharpe_annual": 1.3460237488759517,
+    "grid": [
+     {
+      "ar1": 0.0,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 14084.0,
+      "mde_sd": 0.021020135866291784,
+      "mde_sharpe_annual": 0.882845706384255,
+      "mde_mean_return_annual": 0.13242685595763823
+     },
+     {
+      "ar1": 0.0,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 14084.0,
+      "mde_sd": 0.024744804569761587,
+      "mde_sharpe_annual": 1.0392817919299866,
+      "mde_mean_return_annual": 0.155892268789498
+     },
+     {
+      "ar1": 0.0,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 14084.0,
+      "mde_sd": 0.02898867359694216,
+      "mde_sharpe_annual": 1.2175242910715707,
+      "mde_mean_return_annual": 0.18262864366073558
+     },
+     {
+      "ar1": 0.0,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 14084.0,
+      "mde_sd": 0.032713342300411966,
+      "mde_sharpe_annual": 1.3739603766173025,
+      "mde_mean_return_annual": 0.20609405649259538
+     },
+     {
+      "ar1": 0.0,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 14084.0,
+      "mde_sd": 0.03344183019642092,
+      "mde_sharpe_annual": 1.4045568682496787,
+      "mde_mean_return_annual": 0.21068353023745182
+     },
+     {
+      "ar1": 0.0,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 14084.0,
+      "mde_sd": 0.03716649889989072,
+      "mde_sharpe_annual": 1.5609929537954101,
+      "mde_mean_return_annual": 0.2341489430693115
+     },
+     {
+      "ar1": 0.1,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 11523.3,
+      "mde_sd": 0.02323863457026067,
+      "mde_sharpe_annual": 0.9760226519509482,
+      "mde_mean_return_annual": 0.14640339779264222
+     },
+     {
+      "ar1": 0.1,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 11523.3,
+      "mde_sd": 0.02735641075619029,
+      "mde_sharpe_annual": 1.148969251759992,
+      "mde_mean_return_annual": 0.1723453877639988
+     },
+     {
+      "ar1": 0.1,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 11523.3,
+      "mde_sd": 0.03204818449704647,
+      "mde_sharpe_annual": 1.3460237488759517,
+      "mde_mean_return_annual": 0.20190356233139276
+     },
+     {
+      "ar1": 0.1,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 11523.3,
+      "mde_sd": 0.03616596068297609,
+      "mde_sharpe_annual": 1.5189703486849957,
+      "mde_mean_return_annual": 0.22784555230274933
+     },
+     {
+      "ar1": 0.1,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 11523.3,
+      "mde_sd": 0.036971334354768466,
+      "mde_sharpe_annual": 1.5527960429002756,
+      "mde_mean_return_annual": 0.23291940643504133
+     },
+     {
+      "ar1": 0.1,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 11523.3,
+      "mde_sd": 0.04108911054069808,
+      "mde_sharpe_annual": 1.7257426427093194,
+      "mde_mean_return_annual": 0.2588613964063979
+     },
+     {
+      "ar1": 0.3,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 7583.7,
+      "mde_sd": 0.02864561660280869,
+      "mde_sharpe_annual": 1.203115897317965,
+      "mde_mean_return_annual": 0.18046738459769474
+     },
+     {
+      "ar1": 0.3,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 7583.7,
+      "mde_sd": 0.0337214844435668,
+      "mde_sharpe_annual": 1.4163023466298055,
+      "mde_mean_return_annual": 0.21244535199447082
+     },
+     {
+      "ar1": 0.3,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 7583.7,
+      "mde_sd": 0.039504903058862145,
+      "mde_sharpe_annual": 1.65920592847221,
+      "mde_mean_return_annual": 0.2488808892708315
+     },
+     {
+      "ar1": 0.3,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 7583.7,
+      "mde_sd": 0.04458077089962026,
+      "mde_sharpe_annual": 1.8723923777840508,
+      "mde_mean_return_annual": 0.2808588566676076
+     },
+     {
+      "ar1": 0.3,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 7583.7,
+      "mde_sd": 0.04557353255927839,
+      "mde_sharpe_annual": 1.9140883674896922,
+      "mde_mean_return_annual": 0.2871132551234538
+     },
+     {
+      "ar1": 0.3,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 7583.7,
+      "mde_sd": 0.050649400400036494,
+      "mde_sharpe_annual": 2.127274816801533,
+      "mde_mean_return_annual": 0.3190912225202299
+     }
+    ],
+    "d2_supported_window": {
+     "n": 1000,
+     "mde_sharpe_annual": 4.721808035270418
+    },
+    "n_outside_d2_supported_sizes": true,
+    "years_for_sharpe_0_5": 57.3,
+    "economics_10k_usd_round_trip": [
+     {
+      "round_trips_per_year": 12,
+      "break_even_annual_return": {
+       "favorable": 0.0025404326291998992,
+       "base": 0.004837745258399798,
+       "adverse": 0.010759057887599698,
+       "stress": 0.0297536831459995
+      },
+      "binding_constraint": "statistical: MDE annual return exceeds base-cost break-even"
+     },
+     {
+      "round_trips_per_year": 52,
+      "break_even_annual_return": {
+       "favorable": 0.011008541393199563,
+       "base": 0.020963562786399124,
+       "adverse": 0.04662258417959869,
+       "stress": 0.12893262696599783
+      },
+      "binding_constraint": "statistical: MDE annual return exceeds base-cost break-even"
+     },
+     {
+      "round_trips_per_year": 252,
+      "break_even_annual_return": {
+       "favorable": 0.05334908521319788,
+       "base": 0.10159265042639576,
+       "adverse": 0.22594021563959366,
+       "stress": 0.6248273460659894
+      },
+      "binding_constraint": "statistical: MDE annual return exceeds base-cost break-even"
+     }
+    ],
+    "cross_section": {
+     "K_eff_at_corr_0_3": 3.28,
+     "K_eff_at_corr_0_6": 1.66
+    }
+   },
+   {
+    "cohort": "Crypto spot daily",
+    "asset_class": "crypto",
+    "frequency": "1d",
+    "n": 1095,
+    "instruments": 24,
+    "provider": "alpaca_crypto",
+    "limits": "Alpaca venue from 2021 only; bars without trades are mid-quotes",
+    "acquired_observations": 0,
+    "status": "blocked: not acquired (owner operator session pending)",
+    "statistical_status": "D2 development-supported (not qualified); results are prospective feasibility, exploratory",
+    "prospective_class": "insufficient",
+    "reference": "AR(1)=0.1, K=10 Bonferroni, power .8",
+    "reference_mde_sharpe_annual": 2.2648445426314585,
+    "grid": [
+     {
+      "ar1": 0.0,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 1095.0,
+      "mde_sd": 0.07652328867521278,
+      "mde_sharpe_annual": 1.461975377367735,
+      "mde_mean_return_annual": 0.21929630660516025
+     },
+     {
+      "ar1": 0.0,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 1095.0,
+      "mde_sd": 0.09017579714076233,
+      "mde_sharpe_annual": 1.7228061853672776,
+      "mde_mean_return_annual": 0.2584209278050916
+     },
+     {
+      "ar1": 0.0,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 1095.0,
+      "mde_sd": 0.10723014113702305,
+      "mde_sharpe_annual": 2.0486289699252636,
+      "mde_mean_return_annual": 0.30729434548878953
+     },
+     {
+      "ar1": 0.0,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 1095.0,
+      "mde_sd": 0.1208826496025726,
+      "mde_sharpe_annual": 2.3094597779248063,
+      "mde_mean_return_annual": 0.3464189666887209
+     },
+     {
+      "ar1": 0.0,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 1095.0,
+      "mde_sd": 0.12529814274481832,
+      "mde_sharpe_annual": 2.3938176559597886,
+      "mde_mean_return_annual": 0.3590726483939683
+     },
+     {
+      "ar1": 0.0,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 1095.0,
+      "mde_sd": 0.1389506512103679,
+      "mde_sharpe_annual": 2.6546484639593317,
+      "mde_mean_return_annual": 0.3981972695938997
+     },
+     {
+      "ar1": 0.1,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 895.9,
+      "mde_sd": 0.08459967875324445,
+      "mde_sharpe_annual": 1.6162745931556737,
+      "mde_mean_return_annual": 0.24244118897335104
+     },
+     {
+      "ar1": 0.1,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 895.9,
+      "mde_sd": 0.09969309476237065,
+      "mde_sharpe_annual": 1.9046339011222444,
+      "mde_mean_return_annual": 0.28569508516833664
+     },
+     {
+      "ar1": 0.1,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 895.9,
+      "mde_sd": 0.11854738145611966,
+      "mde_sharpe_annual": 2.2648445426314585,
+      "mde_mean_return_annual": 0.3397266813947188
+     },
+     {
+      "ar1": 0.1,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 895.9,
+      "mde_sd": 0.13364079746524588,
+      "mde_sharpe_annual": 2.5532038505980297,
+      "mde_mean_return_annual": 0.38298057758970444
+     },
+     {
+      "ar1": 0.1,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 895.9,
+      "mde_sd": 0.138522308804318,
+      "mde_sharpe_annual": 2.6464649937822293,
+      "mde_mean_return_annual": 0.3969697490673344
+     },
+     {
+      "ar1": 0.1,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 895.9,
+      "mde_sd": 0.15361572481344424,
+      "mde_sharpe_annual": 2.934824301748801,
+      "mde_mean_return_annual": 0.4402236452623201
+     },
+     {
+      "ar1": 0.3,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 589.6,
+      "mde_sd": 0.10428366412661556,
+      "mde_sharpe_annual": 1.9923366056820215,
+      "mde_mean_return_annual": 0.2988504908523032
+     },
+     {
+      "ar1": 0.3,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 589.6,
+      "mde_sd": 0.12288889701656473,
+      "mde_sharpe_annual": 2.347789080950622,
+      "mde_mean_return_annual": 0.3521683621425933
+     },
+     {
+      "ar1": 0.3,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 589.6,
+      "mde_sd": 0.14613005029154022,
+      "mde_sharpe_annual": 2.791810690814466,
+      "mde_mean_return_annual": 0.41877160362216986
+     },
+     {
+      "ar1": 0.3,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 589.6,
+      "mde_sd": 0.1647352831814894,
+      "mde_sharpe_annual": 3.147263166083066,
+      "mde_mean_return_annual": 0.4720894749124599
+     },
+     {
+      "ar1": 0.3,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 589.6,
+      "mde_sd": 0.17075258604145493,
+      "mde_sharpe_annual": 3.2622235758058076,
+      "mde_mean_return_annual": 0.4893335363708711
+     },
+     {
+      "ar1": 0.3,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 589.6,
+      "mde_sd": 0.18935781893140416,
+      "mde_sharpe_annual": 3.617676051074409,
+      "mde_mean_return_annual": 0.5426514076611614
+     }
+    ],
+    "d2_supported_window": {
+     "n": 1000,
+     "mde_sharpe_annual": 2.1478575202186185
+    },
+    "n_outside_d2_supported_sizes": true,
+    "years_for_sharpe_0_5": 57.7,
+    "economics_10k_usd_round_trip": [
+     {
+      "round_trips_per_year": 12,
+      "break_even_annual_return": {
+       "favorable": 0.0672,
+       "base": 0.07680000000000001,
+       "adverse": 0.09840000000000002,
+       "stress": 0.18480000000000002
+      },
+      "binding_constraint": "statistical: MDE annual return exceeds base-cost break-even"
+     },
+     {
+      "round_trips_per_year": 52,
+      "break_even_annual_return": {
+       "favorable": 0.2912,
+       "base": 0.33280000000000004,
+       "adverse": 0.42640000000000006,
+       "stress": 0.8008000000000001
+      },
+      "binding_constraint": "statistical: MDE annual return exceeds base-cost break-even"
+     },
+     {
+      "round_trips_per_year": 252,
+      "break_even_annual_return": {
+       "favorable": 1.4112,
+       "base": 1.6128,
+       "adverse": 2.0664000000000002,
+       "stress": 3.8808000000000002
+      },
+      "binding_constraint": "economic: base-cost break-even exceeds MDE annual return"
+     }
+    ],
+    "cross_section": {
+     "K_eff_at_corr_0_3": 3.04,
+     "K_eff_at_corr_0_6": 1.62
+    }
+   },
+   {
+    "cohort": "Crypto spot hourly",
+    "asset_class": "crypto",
+    "frequency": "1h",
+    "n": 26280,
+    "instruments": 24,
+    "provider": "alpaca_crypto",
+    "limits": "mid-quote bars in thin hours",
+    "acquired_observations": 0,
+    "status": "blocked: not acquired (owner operator session pending)",
+    "statistical_status": "D2 development-supported (not qualified); results are prospective feasibility, exploratory",
+    "prospective_class": "insufficient",
+    "reference": "AR(1)=0.1, K=10 Bonferroni, power .8",
+    "reference_mde_sharpe_annual": 2.190892605068666,
+    "grid": [
+     {
+      "ar1": 0.0,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 26280.0,
+      "mde_sd": 0.015371080405304053,
+      "mde_sharpe_annual": 1.4386542977235992,
+      "mde_mean_return_annual": 0.2157981446585399
+     },
+     {
+      "ar1": 0.0,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 26280.0,
+      "mde_sd": 0.018093372822790405,
+      "mde_sharpe_annual": 1.6934469071439282,
+      "mde_mean_return_annual": 0.2540170360715892
+     },
+     {
+      "ar1": 0.0,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 26280.0,
+      "mde_sd": 0.021173563150523777,
+      "mde_sharpe_annual": 1.9817369255391981,
+      "mde_mean_return_annual": 0.2972605388308797
+     },
+     {
+      "ar1": 0.0,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 26280.0,
+      "mde_sd": 0.023895855568010133,
+      "mde_sharpe_annual": 2.2365295349595273,
+      "mde_mean_return_annual": 0.33547943024392907
+     },
+     {
+      "ar1": 0.0,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 26280.0,
+      "mde_sd": 0.024403761822360488,
+      "mde_sharpe_annual": 2.2840669556479063,
+      "mde_mean_return_annual": 0.3426100433471859
+     },
+     {
+      "ar1": 0.0,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 26280.0,
+      "mde_sd": 0.027126054239846844,
+      "mde_sharpe_annual": 2.5388595650682353,
+      "mde_mean_return_annual": 0.38082893476023527
+     },
+     {
+      "ar1": 0.1,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 21501.8,
+      "mde_sd": 0.016993368775592516,
+      "mde_sharpe_annual": 1.5904921695271423,
+      "mde_mean_return_annual": 0.23857382542907135
+     },
+     {
+      "ar1": 0.1,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 21501.8,
+      "mde_sd": 0.020002976281736442,
+      "mde_sharpe_annual": 1.872175997794744,
+      "mde_mean_return_annual": 0.2808263996692116
+     },
+     {
+      "ar1": 0.1,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 21501.8,
+      "mde_sd": 0.023408254815060914,
+      "mde_sharpe_annual": 2.190892605068666,
+      "mde_mean_return_annual": 0.3286338907602999
+     },
+     {
+      "ar1": 0.1,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 21501.8,
+      "mde_sd": 0.026417862321204837,
+      "mde_sharpe_annual": 2.4725764333362674,
+      "mde_mean_return_annual": 0.3708864650004401
+     },
+     {
+      "ar1": 0.1,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 21501.8,
+      "mde_sd": 0.026979373812656488,
+      "mde_sharpe_annual": 2.525131029311144,
+      "mde_mean_return_annual": 0.3787696543966716
+     },
+     {
+      "ar1": 0.1,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 21501.8,
+      "mde_sd": 0.029988981318800415,
+      "mde_sharpe_annual": 2.806814857578746,
+      "mde_mean_return_annual": 0.4210222286368119
+     },
+     {
+      "ar1": 0.3,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 14150.8,
+      "mde_sd": 0.020947251666787726,
+      "mde_sharpe_annual": 1.96055533126501,
+      "mde_mean_return_annual": 0.2940832996897515
+     },
+     {
+      "ar1": 0.3,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 14150.8,
+      "mde_sd": 0.024657110887873923,
+      "mde_sharpe_annual": 2.3077791289183933,
+      "mde_mean_return_annual": 0.346166869337759
+     },
+     {
+      "ar1": 0.3,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 14150.8,
+      "mde_sd": 0.028854702747088457,
+      "mde_sharpe_annual": 2.700652200239051,
+      "mde_mean_return_annual": 0.40509783003585764
+     },
+     {
+      "ar1": 0.3,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 14150.8,
+      "mde_sd": 0.03256456196817466,
+      "mde_sharpe_annual": 3.047875997892435,
+      "mde_mean_return_annual": 0.4571813996838652
+     },
+     {
+      "ar1": 0.3,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 14150.8,
+      "mde_sd": 0.03325672152055987,
+      "mde_sharpe_annual": 3.1126585823622825,
+      "mde_mean_return_annual": 0.46689878735434237
+     },
+     {
+      "ar1": 0.3,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 14150.8,
+      "mde_sd": 0.03696658074164607,
+      "mde_sharpe_annual": 3.459882380015666,
+      "mde_mean_return_annual": 0.5189823570023498
+     }
+    ],
+    "d2_supported_window": {
+     "n": 1000,
+     "mde_sharpe_annual": 10.522309929470438
+    },
+    "n_outside_d2_supported_sizes": true,
+    "years_for_sharpe_0_5": 57.2,
+    "economics_10k_usd_round_trip": [
+     {
+      "round_trips_per_year": 12,
+      "break_even_annual_return": {
+       "favorable": 0.0672,
+       "base": 0.07680000000000001,
+       "adverse": 0.09840000000000002,
+       "stress": 0.18480000000000002
+      },
+      "binding_constraint": "statistical: MDE annual return exceeds base-cost break-even"
+     },
+     {
+      "round_trips_per_year": 52,
+      "break_even_annual_return": {
+       "favorable": 0.2912,
+       "base": 0.33280000000000004,
+       "adverse": 0.42640000000000006,
+       "stress": 0.8008000000000001
+      },
+      "binding_constraint": "economic: base-cost break-even exceeds MDE annual return"
+     },
+     {
+      "round_trips_per_year": 252,
+      "break_even_annual_return": {
+       "favorable": 1.4112,
+       "base": 1.6128,
+       "adverse": 2.0664000000000002,
+       "stress": 3.8808000000000002
+      },
+      "binding_constraint": "economic: base-cost break-even exceeds MDE annual return"
+     }
+    ],
+    "cross_section": {
+     "K_eff_at_corr_0_3": 3.04,
+     "K_eff_at_corr_0_6": 1.62
+    }
+   },
+   {
+    "cohort": "Treasury par yields daily",
+    "asset_class": "fixed_income",
+    "frequency": "1d",
+    "n": 8500,
+    "instruments": 1,
+    "provider": "us_treasury",
+    "limits": "yields, not returns; current revised values",
+    "acquired_observations": 0,
+    "status": "blocked: not acquired (owner operator session pending)",
+    "statistical_status": "D2 development-supported (not qualified); results are prospective feasibility, exploratory",
+    "prospective_class": "diagnostic-only",
+    "reason": "not a tradable return sample"
+   },
+   {
+    "cohort": "Macro monthly (BLS, BEA)",
+    "asset_class": "macroeconomics",
+    "frequency": "1M",
+    "n": 408,
+    "instruments": 21,
+    "provider": "us_bls, us_bea",
+    "limits": "current vintages, no release timestamps: diagnostic-only",
+    "acquired_observations": 0,
+    "status": "blocked: not acquired (owner operator session pending)",
+    "statistical_status": "D2 development-supported (not qualified); results are prospective feasibility, exploratory",
+    "prospective_class": "diagnostic-only",
+    "reason": "not a tradable return sample"
+   },
+   {
+    "cohort": "Fama-French factors daily",
+    "asset_class": "factors",
+    "frequency": "1d",
+    "n": 25000,
+    "instruments": 6,
+    "provider": "french (licence conditional, deferred)",
+    "limits": "regressors for factor alpha; revised history; deferred pending written permission",
+    "acquired_observations": 0,
+    "status": "blocked: not acquired (owner operator session pending)",
+    "statistical_status": "D2 development-supported (not qualified); results are prospective feasibility, exploratory",
+    "prospective_class": "sufficient",
+    "reference": "AR(1)=0.1, K=10 Bonferroni, power .8",
+    "reference_mde_sharpe_annual": 0.3810475578409827,
+    "grid": [
+     {
+      "ar1": 0.0,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 25000.0,
+      "mde_sd": 0.01576086129722389,
+      "mde_sharpe_annual": 0.2501959166438236,
+      "mde_mean_return_annual": 0.037529387496573544
+     },
+     {
+      "ar1": 0.0,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 25000.0,
+      "mde_sd": 0.0185522831749566,
+      "mde_sharpe_annual": 0.29450836520029783,
+      "mde_mean_return_annual": 0.04417625478004467
+     },
+     {
+      "ar1": 0.0,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 25000.0,
+      "mde_sd": 0.021712199675047814,
+      "mde_sharpe_annual": 0.3446704845381236,
+      "mde_mean_return_annual": 0.05170057268071854
+     },
+     {
+      "ar1": 0.0,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 25000.0,
+      "mde_sd": 0.024503621552780526,
+      "mde_sharpe_annual": 0.3889829330945978,
+      "mde_mean_return_annual": 0.05834743996418967
+     },
+     {
+      "ar1": 0.0,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 25000.0,
+      "mde_sd": 0.025026137828759027,
+      "mde_sharpe_annual": 0.3972776218279341,
+      "mde_mean_return_annual": 0.05959164327419011
+     },
+     {
+      "ar1": 0.0,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 25000.0,
+      "mde_sd": 0.02781755970649174,
+      "mde_sharpe_annual": 0.4415900703844083,
+      "mde_mean_return_annual": 0.06623851055766124
+     },
+     {
+      "ar1": 0.1,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 20454.5,
+      "mde_sd": 0.017424287765241905,
+      "mde_sharpe_annual": 0.27660199319553286,
+      "mde_mean_return_annual": 0.041490298979329925
+     },
+     {
+      "ar1": 0.1,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 20454.5,
+      "mde_sd": 0.02051032076525148,
+      "mde_sharpe_annual": 0.3255912483301164,
+      "mde_mean_return_annual": 0.048838687249517454
+     },
+     {
+      "ar1": 0.1,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 20454.5,
+      "mde_sd": 0.02400373989847001,
+      "mde_sharpe_annual": 0.3810475578409827,
+      "mde_mean_return_annual": 0.0571571336761474
+     },
+     {
+      "ar1": 0.1,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 20454.5,
+      "mde_sd": 0.027089772898479587,
+      "mde_sharpe_annual": 0.43003681297556634,
+      "mde_mean_return_annual": 0.06450552194633495
+     },
+     {
+      "ar1": 0.1,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 20454.5,
+      "mde_sd": 0.027667436376571083,
+      "mde_sharpe_annual": 0.43920693640265457,
+      "mde_mean_return_annual": 0.06588104046039818
+     },
+     {
+      "ar1": 0.1,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 20454.5,
+      "mde_sd": 0.030753469376580658,
+      "mde_sharpe_annual": 0.4881961915372381,
+      "mde_mean_return_annual": 0.07322942873058572
+     },
+     {
+      "ar1": 0.3,
+      "K": 1,
+      "power": 0.8,
+      "n_eff": 13461.5,
+      "mde_sd": 0.02147843348502429,
+      "mde_sharpe_annual": 0.3409595613156997,
+      "mde_mean_return_annual": 0.051143934197354954
+     },
+     {
+      "ar1": 0.3,
+      "K": 1,
+      "power": 0.9,
+      "n_eff": 13461.5,
+      "mde_sd": 0.025282500280541624,
+      "mde_sharpe_annual": 0.4013472495854033,
+      "mde_mean_return_annual": 0.06020208743781049
+     },
+     {
+      "ar1": 0.3,
+      "K": 10,
+      "power": 0.8,
+      "n_eff": 13461.5,
+      "mde_sd": 0.029588740598600543,
+      "mde_sharpe_annual": 0.4697066953889848,
+      "mde_mean_return_annual": 0.07045600430834771
+     },
+     {
+      "ar1": 0.3,
+      "K": 10,
+      "power": 0.9,
+      "n_eff": 13461.5,
+      "mde_sd": 0.033392807394117874,
+      "mde_sharpe_annual": 0.5300943836586883,
+      "mde_mean_return_annual": 0.07951415754880324
+     },
+     {
+      "ar1": 0.3,
+      "K": 50,
+      "power": 0.8,
+      "n_eff": 13461.5,
+      "mde_sd": 0.03410487704988115,
+      "mde_sharpe_annual": 0.5413981390105183,
+      "mde_mean_return_annual": 0.08120972085157774
+     },
+     {
+      "ar1": 0.3,
+      "K": 50,
+      "power": 0.9,
+      "n_eff": 13461.5,
+      "mde_sd": 0.03790894384539848,
+      "mde_sharpe_annual": 0.6017858272802219,
+      "mde_mean_return_annual": 0.09026787409203328
+     }
+    ],
+    "d2_supported_window": {
+     "n": 1000,
+     "mde_sharpe_annual": 1.7846756857017183
+    },
+    "n_outside_d2_supported_sizes": true,
+    "years_for_sharpe_0_5": 57.9,
+    "economics_10k_usd_round_trip": [],
+    "cross_section": {
+     "K_eff_at_corr_0_3": 2.4,
+     "K_eff_at_corr_0_6": 1.5
+    }
+   },
+   {
+    "cohort": "On-chain oracle rounds and DEX swaps",
+    "asset_class": "onchain",
+    "frequency": "event",
+    "n": null,
+    "instruments": 20,
+    "provider": "faironchain",
+    "limits": "oracle answers and swaps are not executable returns; 10 large files deferred by size cap",
+    "acquired_observations": 0,
+    "status": "blocked: not acquired (owner operator session pending)",
+    "statistical_status": "D2 development-supported (not qualified); results are prospective feasibility, exploratory",
+    "prospective_class": "diagnostic-only",
+    "reason": "not a tradable return sample"
+   }
+  ],
+  "factor_alpha": {
+   "design": "HYPOTHETICAL: 3 factors, daily factor Sharpe (.03,.01,.01), residual sd 1%/day, AR(1)=.1, one-sided .05, power .8; method EWC_T (development-supported, not qualified)",
+   "mde": {
+    "1000": {
+     "mde_alpha_daily": 0.0008865736518435501,
+     "mde_alpha_annual": 0.22341656026457463,
+     "sigma_resid_daily": 0.01
+    },
+    "2012": {
+     "mde_alpha_daily": 0.000620644186464261,
+     "mde_alpha_annual": 0.15640233498899375,
+     "sigma_resid_daily": 0.01
+    }
+   }
+  },
+  "classification_rule": "prospective_class from reference MDE annual Sharpe: <=1.0 sufficient, <=1.5 marginal, else insufficient; non-return series diagnostic-only. Never a finding of profitability."
+ },
+ "economics": {
+  "version": 1,
+  "retrieved": "2026-12-14",
+  "scenarios": [
+   "favorable",
+   "base",
+   "adverse",
+   "stress"
+  ],
+  "verified_fees": {
+   "SEC_SECTION_31": {
+    "rate_per_dollar_sold": 2.06e-05,
+    "applies": "US equity sells",
+    "source": "https://www.sec.gov/rules-regulations/fee-rate-advisories/2026-2",
+    "note": "$20.60 per million from 2026-04-04 until the FY2027 appropriation adjustment"
+   },
+   "FINRA_TAF": {
+    "per_share_sold": 0.000166,
+    "max_per_trade": 8.3,
+    "applies": "US equity sells",
+    "source": "https://www.finra.org/finramanual/org/bylaws_A_1/ (Schedule A, Section 1)"
+   },
+   "ALPACA_EQUITY_COMMISSION": {
+    "rate": 0.0,
+    "source": "https://docs.alpaca.markets/docs/crypto-fees ('Alpaca stock trading remains commission-free')",
+    "note": "brokerage fee schedule PDF unreadable; CAT fee per trade not quantified"
+   },
+   "ALPACA_CRYPTO_TIER1": {
+    "maker": 0.0015,
+    "taker": 0.0025,
+    "source": "https://docs.alpaca.markets/docs/crypto-fees",
+    "note": "30-day volume < $100k; fee charged in the received asset"
+   },
+   "KRAKEN_PRO_TIER1": {
+    "maker": 0.004,
+    "taker": 0.008,
+    "source": "https://www.kraken.com/pro/fees",
+    "note": "30-day volume $0+; selected pairs -0.02%"
+   }
+  },
+  "assumed": {
+   "US_EQUITY_LARGE": {
+    "half_spread_bps": [
+     0.5,
+     1.0,
+     3.0,
+     10.0
+    ],
+    "impact_Y": [
+     0.5,
+     1.0,
+     1.5,
+     2.5
+    ],
+    "status": "assumption"
+   },
+   "US_EQUITY_SMALL": {
+    "half_spread_bps": [
+     5.0,
+     10.0,
+     25.0,
+     75.0
+    ],
+    "impact_Y": [
+     0.7,
+     1.0,
+     1.5,
+     3.0
+    ],
+    "status": "assumption"
+   },
+   "US_ETF_LIQUID": {
+    "half_spread_bps": [
+     0.3,
+     0.7,
+     2.0,
+     8.0
+    ],
+    "impact_Y": [
+     0.5,
+     1.0,
+     1.5,
+     2.5
+    ],
+    "status": "assumption"
+   },
+   "CRYPTO_MAJOR": {
+    "half_spread_bps": [
+     1.0,
+     3.0,
+     10.0,
+     40.0
+    ],
+    "impact_Y": [
+     0.5,
+     1.0,
+     1.5,
+     3.0
+    ],
+    "status": "assumption"
+   },
+   "CRYPTO_ALT": {
+    "half_spread_bps": [
+     5.0,
+     15.0,
+     40.0,
+     150.0
+    ],
+    "impact_Y": [
+     0.7,
+     1.0,
+     2.0,
+     4.0
+    ],
+    "status": "assumption"
+   }
+  },
+  "cat_fee_per_trade_assumed": [
+   0.0,
+   0.01,
+   0.03,
+   0.05
+  ],
+  "assumption_source": "Sensitivity ranges chosen by the implementation agent, not measured; replace with spreads and impact estimated from acquired quotes, trades and volume (Phase 2A.0.5 follow-up).",
+  "venues": {
+   "ALPACA_US_EQUITY": {
+    "asset": "equity",
+    "fee": "ALPACA_EQUITY_COMMISSION",
+    "regulatory": true
+   },
+   "ALPACA_CRYPTO": {
+    "asset": "crypto",
+    "fee": "ALPACA_CRYPTO_TIER1",
+    "regulatory": false
+   },
+   "KRAKEN_PRO": {
+    "asset": "crypto",
+    "fee": "KRAKEN_PRO_TIER1",
+    "regulatory": false
+   }
+  },
+  "refusals": [
+   "unknown venue or liquidity class",
+   "missing ADV or volatility",
+   "asset/venue mismatch",
+   "non-positive notional, price, turnover or edge"
+  ],
+  "not_modelled": [
+   "short borrow and locate",
+   "margin and financing",
+   "funding rates (no perpetuals in scope)",
+   "currency conversion (USD only)",
+   "Alpaca CAT fee (unquantified; assumed range)"
+  ]
+ },
+ "snapshots": [],
+ "custody": {
+  "software": "autotrader/validation_custody.py: signed protocols, single-grant releases, holdout seals, receipt-only CLI (14 tests pass)",
+  "established": false,
+  "missing": [
+   "an independent custodian (a person other than Jackie or any development agent)",
+   "a host or account the development agent cannot reach (separate credentials)",
+   "the custodian's Ed25519 authority key, generated by the custodian",
+   "a prospective holdout: data collected after designation under custodian control"
+  ],
+  "rule": "observations already visible to development (all pre-2024 data acquired here) can never be relabelled as untouched holdout"
+ },
+ "models": {
+  "version": 1,
+  "library_status": "Phase 2B-2I library not present on research-validation-v2 (2026-12-14)",
+  "planned_compatibility_basis": "unsigned proposals; missing_fraction and liquidity assumed until measured",
+  "models": [
+   {
+    "family": "causal_features",
+    "fields": [
+     "open",
+     "high",
+     "low",
+     "close",
+     "volume"
+    ],
+    "frequencies": [
+     "1d",
+     "1h"
+    ],
+    "min_history": 210,
+    "min_instruments": 1,
+    "calendars": [
+     "XNYS",
+     "24x7"
+    ],
+    "needs_liquidity": false,
+    "needs_factors": false,
+    "max_missing_fraction": 0.02,
+    "availability": "bar close known at bar end; features use only completed bars",
+    "statistics": "none (transformation)",
+    "costs": "none",
+    "planned_compatibility": {
+     "alpaca_equities_daily": {
+      "family": "causal_features",
+      "compatible": true,
+      "reasons": []
+     },
+     "alpaca_crypto_daily": {
+      "family": "causal_features",
+      "compatible": true,
+      "reasons": []
+     }
+    },
+    "data_status": "awaiting acquisition"
+   },
+   {
+    "family": "classical_return_forecast",
+    "fields": [
+     "close"
+    ],
+    "frequencies": [
+     "1d",
+     "1h"
+    ],
+    "min_history": 504,
+    "min_instruments": 1,
+    "calendars": [
+     "XNYS",
+     "24x7"
+    ],
+    "needs_liquidity": false,
+    "needs_factors": false,
+    "max_missing_fraction": 0.02,
+    "availability": "forecast at t uses data <= t; label from t+1",
+    "statistics": "D2 mean (dev-supported) on out-of-sample forecast returns",
+    "costs": "turnover-based",
+    "planned_compatibility": {
+     "alpaca_equities_daily": {
+      "family": "classical_return_forecast",
+      "compatible": true,
+      "reasons": []
+     },
+     "alpaca_crypto_daily": {
+      "family": "classical_return_forecast",
+      "compatible": true,
+      "reasons": []
+     }
+    },
+    "data_status": "awaiting acquisition"
+   },
+   {
+    "family": "momentum_reversal",
+    "fields": [
+     "close",
+     "volume"
+    ],
+    "frequencies": [
+     "1d"
+    ],
+    "min_history": 504,
+    "min_instruments": 20,
+    "calendars": [
+     "XNYS",
+     "24x7"
+    ],
+    "needs_liquidity": true,
+    "needs_factors": false,
+    "max_missing_fraction": 0.02,
+    "availability": "point-in-time universe required for cross-section",
+    "statistics": "D2 mean; BH/BY across signals",
+    "costs": "turnover-based, spread",
+    "planned_compatibility": {
+     "alpaca_equities_daily": {
+      "family": "momentum_reversal",
+      "compatible": false,
+      "reasons": [
+       "cross-sectional model on a survivorship-biased universe"
+      ]
+     },
+     "alpaca_crypto_daily": {
+      "family": "momentum_reversal",
+      "compatible": false,
+      "reasons": [
+       "cross-sectional model on a survivorship-biased universe"
+      ]
+     }
+    },
+    "data_status": "awaiting acquisition"
+   },
+   {
+    "family": "autoregressive",
+    "fields": [
+     "close"
+    ],
+    "frequencies": [
+     "1d",
+     "1h"
+    ],
+    "min_history": 504,
+    "min_instruments": 1,
+    "calendars": [
+     "XNYS",
+     "24x7"
+    ],
+    "needs_liquidity": false,
+    "needs_factors": false,
+    "max_missing_fraction": 0.0,
+    "availability": "contiguous grid; no imputation",
+    "statistics": "D2 mean on forecast-implied strategy",
+    "costs": "turnover-based",
+    "planned_compatibility": {
+     "alpaca_equities_daily": {
+      "family": "autoregressive",
+      "compatible": true,
+      "reasons": []
+     },
+     "alpaca_crypto_daily": {
+      "family": "autoregressive",
+      "compatible": true,
+      "reasons": []
+     }
+    },
+    "data_status": "awaiting acquisition"
+   },
+   {
+    "family": "mean_reversion",
+    "fields": [
+     "close"
+    ],
+    "frequencies": [
+     "1d",
+     "1h"
+    ],
+    "min_history": 504,
+    "min_instruments": 2,
+    "calendars": [
+     "XNYS",
+     "24x7"
+    ],
+    "needs_liquidity": true,
+    "needs_factors": false,
+    "max_missing_fraction": 0.02,
+    "availability": "synchronised closes across legs",
+    "statistics": "D2 mean",
+    "costs": "two-leg spread and impact",
+    "planned_compatibility": {
+     "alpaca_equities_daily": {
+      "family": "mean_reversion",
+      "compatible": true,
+      "reasons": []
+     },
+     "alpaca_crypto_daily": {
+      "family": "mean_reversion",
+      "compatible": true,
+      "reasons": []
+     }
+    },
+    "data_status": "awaiting acquisition"
+   },
+   {
+    "family": "volatility_estimators",
+    "fields": [
+     "open",
+     "high",
+     "low",
+     "close"
+    ],
+    "frequencies": [
+     "1d",
+     "1h"
+    ],
+    "min_history": 252,
+    "min_instruments": 1,
+    "calendars": [
+     "XNYS",
+     "24x7"
+    ],
+    "needs_liquidity": false,
+    "needs_factors": false,
+    "max_missing_fraction": 0.05,
+    "availability": "range estimators need true OHLC (not mid-quote bars)",
+    "statistics": "descriptive",
+    "costs": "none",
+    "planned_compatibility": {
+     "alpaca_equities_daily": {
+      "family": "volatility_estimators",
+      "compatible": true,
+      "reasons": []
+     },
+     "alpaca_crypto_daily": {
+      "family": "volatility_estimators",
+      "compatible": false,
+      "reasons": [
+       "range estimators need trade OHLC, not mid-quote bars"
+      ]
+     }
+    },
+    "data_status": "awaiting acquisition"
+   },
+   {
+    "family": "covariance_estimators",
+    "fields": [
+     "close"
+    ],
+    "frequencies": [
+     "1d"
+    ],
+    "min_history": 504,
+    "min_instruments": 10,
+    "calendars": [
+     "XNYS"
+    ],
+    "needs_liquidity": false,
+    "needs_factors": false,
+    "max_missing_fraction": 0.02,
+    "availability": "common calendar; no forward-filled prices across venues",
+    "statistics": "descriptive",
+    "costs": "none",
+    "planned_compatibility": {
+     "alpaca_equities_daily": {
+      "family": "covariance_estimators",
+      "compatible": false,
+      "reasons": [
+       "cross-sectional model on a survivorship-biased universe"
+      ]
+     },
+     "alpaca_crypto_daily": {
+      "family": "covariance_estimators",
+      "compatible": false,
+      "reasons": [
+       "calendar '24x7' not supported",
+       "cross-sectional model on a survivorship-biased universe"
+      ]
+     }
+    },
+    "data_status": "awaiting acquisition"
+   },
+   {
+    "family": "factor_models",
+    "fields": [
+     "close"
+    ],
+    "frequencies": [
+     "1d"
+    ],
+    "min_history": 1000,
+    "min_instruments": 1,
+    "calendars": [
+     "XNYS"
+    ],
+    "needs_liquidity": false,
+    "needs_factors": true,
+    "max_missing_fraction": 0.0,
+    "availability": "factor returns aligned to the same periods; factor publication lag recorded",
+    "statistics": "ALPHA_EWC_T (dev-supported)",
+    "costs": "net-of-cost strategy returns",
+    "planned_compatibility": {
+     "alpaca_equities_daily": {
+      "family": "factor_models",
+      "compatible": false,
+      "reasons": [
+       "aligned factor returns required"
+      ]
+     },
+     "alpaca_crypto_daily": {
+      "family": "factor_models",
+      "compatible": false,
+      "reasons": [
+       "calendar '24x7' not supported",
+       "aligned factor returns required"
+      ]
+     }
+    },
+    "data_status": "awaiting acquisition"
+   },
+   {
+    "family": "cointegration",
+    "fields": [
+     "close"
+    ],
+    "frequencies": [
+     "1d"
+    ],
+    "min_history": 1000,
+    "min_instruments": 2,
+    "calendars": [
+     "XNYS",
+     "24x7"
+    ],
+    "needs_liquidity": true,
+    "needs_factors": false,
+    "max_missing_fraction": 0.0,
+    "availability": "same venue/calendar for both legs",
+    "statistics": "exploratory (no qualified procedure)",
+    "costs": "two-leg",
+    "planned_compatibility": {
+     "alpaca_equities_daily": {
+      "family": "cointegration",
+      "compatible": true,
+      "reasons": []
+     },
+     "alpaca_crypto_daily": {
+      "family": "cointegration",
+      "compatible": true,
+      "reasons": []
+     }
+    },
+    "data_status": "awaiting acquisition"
+   },
+   {
+    "family": "regime_models",
+    "fields": [
+     "close"
+    ],
+    "frequencies": [
+     "1d"
+    ],
+    "min_history": 1000,
+    "min_instruments": 1,
+    "calendars": [
+     "XNYS",
+     "24x7"
+    ],
+    "needs_liquidity": false,
+    "needs_factors": false,
+    "max_missing_fraction": 0.02,
+    "availability": "filtered (not smoothed) states only",
+    "statistics": "exploratory",
+    "costs": "turnover-based",
+    "planned_compatibility": {
+     "alpaca_equities_daily": {
+      "family": "regime_models",
+      "compatible": true,
+      "reasons": []
+     },
+     "alpaca_crypto_daily": {
+      "family": "regime_models",
+      "compatible": true,
+      "reasons": []
+     }
+    },
+    "data_status": "awaiting acquisition"
+   },
+   {
+    "family": "machine_learning",
+    "fields": [
+     "open",
+     "high",
+     "low",
+     "close",
+     "volume"
+    ],
+    "frequencies": [
+     "1d",
+     "1h"
+    ],
+    "min_history": 1000,
+    "min_instruments": 1,
+    "calendars": [
+     "XNYS",
+     "24x7"
+    ],
+    "needs_liquidity": true,
+    "needs_factors": false,
+    "max_missing_fraction": 0.02,
+    "availability": "purge/embargo >= label horizon; single-use holdout",
+    "statistics": "HOLDOUT (dev-supported) only",
+    "costs": "turnover-based",
+    "planned_compatibility": {
+     "alpaca_equities_daily": {
+      "family": "machine_learning",
+      "compatible": true,
+      "reasons": []
+     },
+     "alpaca_crypto_daily": {
+      "family": "machine_learning",
+      "compatible": true,
+      "reasons": []
+     }
+    },
+    "data_status": "awaiting acquisition"
+   },
+   {
+    "family": "portfolio_optimization",
+    "fields": [
+     "close",
+     "volume"
+    ],
+    "frequencies": [
+     "1d"
+    ],
+    "min_history": 504,
+    "min_instruments": 10,
+    "calendars": [
+     "XNYS"
+    ],
+    "needs_liquidity": true,
+    "needs_factors": false,
+    "max_missing_fraction": 0.02,
+    "availability": "point-in-time universe; no survivorship",
+    "statistics": "D2 mean on portfolio returns",
+    "costs": "per-asset contract",
+    "planned_compatibility": {
+     "alpaca_equities_daily": {
+      "family": "portfolio_optimization",
+      "compatible": false,
+      "reasons": [
+       "cross-sectional model on a survivorship-biased universe"
+      ]
+     },
+     "alpaca_crypto_daily": {
+      "family": "portfolio_optimization",
+      "compatible": false,
+      "reasons": [
+       "calendar '24x7' not supported",
+       "cross-sectional model on a survivorship-biased universe"
+      ]
+     }
+    },
+    "data_status": "awaiting acquisition"
+   },
+   {
+    "family": "genetic_optimization",
+    "fields": [
+     "open",
+     "high",
+     "low",
+     "close",
+     "volume"
+    ],
+    "frequencies": [
+     "1d",
+     "1h"
+    ],
+    "min_history": 1000,
+    "min_instruments": 1,
+    "calendars": [
+     "XNYS",
+     "24x7"
+    ],
+    "needs_liquidity": true,
+    "needs_factors": false,
+    "max_missing_fraction": 0.02,
+    "availability": "every evaluated individual registered within max_evaluations",
+    "statistics": "HOLDOUT only; search budget registered",
+    "costs": "turnover-based",
+    "planned_compatibility": {
+     "alpaca_equities_daily": {
+      "family": "genetic_optimization",
+      "compatible": true,
+      "reasons": []
+     },
+     "alpaca_crypto_daily": {
+      "family": "genetic_optimization",
+      "compatible": true,
+      "reasons": []
+     }
+    },
+    "data_status": "awaiting acquisition"
+   },
+   {
+    "family": "benchmarking_simulation",
+    "fields": [
+     "close"
+    ],
+    "frequencies": [
+     "1d",
+     "1h"
+    ],
+    "min_history": 252,
+    "min_instruments": 1,
+    "calendars": [
+     "XNYS",
+     "24x7"
+    ],
+    "needs_liquidity": true,
+    "needs_factors": false,
+    "max_missing_fraction": 0.02,
+    "availability": "execution at next available price, never the signal bar close",
+    "statistics": "descriptive",
+    "costs": "economics.round_trip_cost",
+    "planned_compatibility": {
+     "alpaca_equities_daily": {
+      "family": "benchmarking_simulation",
+      "compatible": true,
+      "reasons": []
+     },
+     "alpaca_crypto_daily": {
+      "family": "benchmarking_simulation",
+      "compatible": true,
+      "reasons": []
+     }
+    },
+    "data_status": "awaiting acquisition"
+   }
+  ]
+ },
+ "completion": [
+  {
+   "item": "2A.0.1 acquisition",
+   "status": "blocked",
+   "evidence": "0 observations acquired; 7 eligible batches built and verified, unsigned",
+   "blocker": "owner operator session (sudo password + typed APPROVE per batch)"
+  },
+  {
+   "item": "2A.0.2 normalization",
+   "status": "implemented, no data",
+   "evidence": "acquisition_processing (tests)"
+  },
+  {
+   "item": "2A.0.3 coverage and bias",
+   "status": "blocked on data",
+   "evidence": "universe is current-ticker only: survivorship-biased by construction (documented)"
+  },
+  {
+   "item": "2A.0.4 sufficiency",
+   "status": "prospective only",
+   "evidence": "sufficiency_plan.feasibility_matrix"
+  },
+  {
+   "item": "2A.0.5 economics",
+   "status": "contract implemented; spreads/impact are assumptions",
+   "evidence": "economics.contract (verified fees, assumed spreads)"
+  },
+  {
+   "item": "2A.0.6 custody",
+   "status": "snapshots implemented; independent custody NOT established",
+   "evidence": "research_snapshot (tests); custody section"
+  },
+  {
+   "item": "2A.0.7 model integration",
+   "status": "data-side matrix only",
+   "evidence": "model_requirements; Phase 2B-2I library absent"
+  },
+  {
+   "item": "2A governance",
+   "status": "implemented, fail-closed",
+   "evidence": "research_registration, phase1c5.governance.request_validation, registry search budgets"
+  }
+ ],
+ "phase2a_closed": false
+}

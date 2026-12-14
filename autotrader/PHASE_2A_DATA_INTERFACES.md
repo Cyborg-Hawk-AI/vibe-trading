@@ -102,6 +102,33 @@ Phase 2 registrations (`autotrader.research_registration`) must name the dataset
 - No strategy thresholds, selection rules or alpha claims are part of these interfaces.
 - Synthetic model development can continue independently against the same schemas.
 
+## Class C snapshots (implemented 2026-12-14)
+`autotrader/research_snapshot.py` freezes verified category files into
+`<snapshots>/<snapshot_sha256>/files/...` and writes a `snapshot.json` manifest. The manifest records:
+- files and their hashes;
+- source dataset and batch hashes;
+- instruments, period and observation count;
+- eligibility, restrictions and transformation version;
+- creation time.
+
+Everything is read-only.
+
+    python -m autotrader.research_snapshot freeze --root <historical root> --out <snapshots> \
+        --category crypto/spot_bars/daily --partitions year=2021 year=2022 --purpose "<registered experiment>"
+    python -m autotrader.research_snapshot verify <snapshots>/<sha>
+
+Experiments register the snapshot SHA-256 and read with
+`load_snapshot(dir, registered_sha256, category)`. Reads are refused for:
+- an unregistered identity;
+- an added, missing or edited file, or an edited manifest;
+- an unknown category.
+
+Freezing refuses post-2024 rows and any eligibility other than development.
+
+Model families check data compatibility with `autotrader.model_requirements.check(family, dataset)`.
+It fails closed: a model never substitutes missing fields. Cost assumptions come from
+`autotrader.economics.contract()`. Fees there are verified; spreads and impact are labelled assumptions.
+
 ## Access for Yaz (outside GitHub)
 Git carries code and documentation only. Observations stay in the historical tree on the acquisition host. No paid storage is used.
 - **One-time copy or refresh** (read-only, over SSH, with any account the owner grants):
