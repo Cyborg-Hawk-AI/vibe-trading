@@ -128,7 +128,13 @@ def completion(ledger: dict, cov: dict) -> list[dict]:
 
 
 CUSTODY_GATE = {
-    "id": "GATE-CUSTODY-001", "status": "OPEN (unresolved qualification gate)",
+    "id": "GATE-CUSTODY-001",
+    "status": "OPEN on research-validation-v2; remediated locally by Codex, pending independent review and publication",
+    "codex_remediation": {"commit": "9fc4c9afa31611b4d20f59771c6ddc22659bc555",
+                          "finding": "test-environment mismatch (independently identified by Codex)",
+                          "state": "local integration commit; not on the remote and not visible to this agent; "
+                                   "pending independent review and publication",
+                          "agent_action": "none: not duplicated; the failing test stays unchanged on this branch"},
     "test": "autotrader/tests/test_validation_custody.py::test_external_cli_returns_receipt_only",
     "observed": "receipt status 'denied': 'Frozen candidate executable or dependency context changed: environment'",
     "reproduced": "fails on e483645 and 419074d's parent; restored unchanged after 419074d had altered the test",
@@ -179,9 +185,13 @@ PHASES = [
      "blocker": "acquisition"},
     {"phase": "2A governance", "status": "implemented, fail-closed", "evidence": "phase1c5/governance.py, "
      "research_registration.py", "blocker": "GATE-CUSTODY-001 for holdout custody"},
-    {"phase": "2B-2I model library", "status": "not started here", "evidence": "no Phase 2B-2I specification or Yaz "
-     "commits on research-validation-v2; existing platform modules inventoried (model_inventory)",
+    {"phase": "2B-2I model library", "status": "interfaces and dependencies documented; implementation not started "
+     "here (Yaz's parallel work)", "evidence": "autotrader/PHASE_2B_2I_INTERFACES.md; model_inventory",
      "blocker": "Yaz's library and the phase acceptance criteria must be published to the repository"},
+    {"phase": "founder provisioning", "status": "runbook ready", "evidence": "autotrader/FOUNDER_PROVISIONING_RUNBOOK.md",
+     "blocker": "founder executes it in a trusted terminal"},
+    {"phase": "post-acquisition workflow", "status": "ready (one command)", "evidence": "ops/acquisition/post-acquisition.sh",
+     "blocker": "at least one published batch"},
 ]
 
 MODEL_INVENTORY = {

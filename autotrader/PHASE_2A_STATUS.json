@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T19:16:23+00:00",
+ "generated": "2026-12-14T19:33:34+00:00",
  "phase": "2A.0-2A",
  "phase1c": "NOT closed; nothing qualified (autotrader/research_dev/PHASE_1C_CLOSEOUT.md)",
  "providers": [
@@ -2272,14 +2272,32 @@
   },
   {
    "phase": "2B-2I model library",
-   "status": "not started here",
-   "evidence": "no Phase 2B-2I specification or Yaz commits on research-validation-v2; existing platform modules inventoried (model_inventory)",
+   "status": "interfaces and dependencies documented; implementation not started here (Yaz's parallel work)",
+   "evidence": "autotrader/PHASE_2B_2I_INTERFACES.md; model_inventory",
    "blocker": "Yaz's library and the phase acceptance criteria must be published to the repository"
+  },
+  {
+   "phase": "founder provisioning",
+   "status": "runbook ready",
+   "evidence": "autotrader/FOUNDER_PROVISIONING_RUNBOOK.md",
+   "blocker": "founder executes it in a trusted terminal"
+  },
+  {
+   "phase": "post-acquisition workflow",
+   "status": "ready (one command)",
+   "evidence": "ops/acquisition/post-acquisition.sh",
+   "blocker": "at least one published batch"
   }
  ],
  "custody_gate": {
   "id": "GATE-CUSTODY-001",
-  "status": "OPEN (unresolved qualification gate)",
+  "status": "OPEN on research-validation-v2; remediated locally by Codex, pending independent review and publication",
+  "codex_remediation": {
+   "commit": "9fc4c9afa31611b4d20f59771c6ddc22659bc555",
+   "finding": "test-environment mismatch (independently identified by Codex)",
+   "state": "local integration commit; not on the remote and not visible to this agent; pending independent review and publication",
+   "agent_action": "none: not duplicated; the failing test stays unchanged on this branch"
+  },
   "test": "autotrader/tests/test_validation_custody.py::test_external_cli_returns_receipt_only",
   "observed": "receipt status 'denied': 'Frozen candidate executable or dependency context changed: environment'",
   "reproduced": "fails on e483645 and 419074d's parent; restored unchanged after 419074d had altered the test",

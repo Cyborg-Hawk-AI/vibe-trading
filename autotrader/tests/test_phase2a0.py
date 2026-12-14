@@ -214,6 +214,6 @@ def test_factor_alpha_mde_known_answer():
 
 
 def test_custody_gate_reported_open_and_nothing_qualified():
-    assert phase2a_status.CUSTODY_GATE["status"].startswith("OPEN")
+    assert phase2a_status.CUSTODY_GATE["status"].startswith("OPEN") and "pending independent review" in phase2a_status.CUSTODY_GATE["status"]
     assert not any(q["qualified"] for q in phase2a_status.QUALIFICATION)
     assert "NOT implemented" in phase2a_status.ROADMAP_ADDENDUM_001["status"]
