@@ -102,25 +102,44 @@ def _init_worker():
     apply_worker_limits(cpu_seconds=3 * 3600, address_bytes=3 * 1024 ** 3)
 
 
-def execute(jobs, workers=10) -> dict:
+def execute(jobs, workers=5) -> dict:
     """Run jobs under the CPU ledger; returns completion statistics. Stops (never skips criteria) on budget."""
     ledger = CpuLedger(LEDGER, registry.BUDGET["cpu_seconds"], registry.BUDGET["stop_new_jobs_above_seconds"])
+    # Reconcile: a checkpoint written by a worker whose result never reached the ledger (runner
+    # interrupted) is charged from the CPU seconds stored in its own metadata.
+    recorded = {j["job"] for j in ledger.jobs}
+    for j in jobs:
+        rel = str(job_path(j).relative_to(RESULTS))
+        if job_path(j).exists() and rel not in recorded:
+            with np.load(job_path(j)) as z:
+                ledger.record(rel, json.loads(str(z["meta"]))["cpu_seconds"])
     todo = [j for j in jobs if not job_path(j).exists()]
     done, stopped = len(jobs) - len(todo), None
     ctx = mp.get_context("fork")
     with ctx.Pool(workers, initializer=_init_worker) as pool:
-        for wave in range(0, len(todo), workers):
-            batch = todo[wave: wave + workers]
-            try:
-                ledger.admit(sum(projected_cost(j) for j in batch))
-            except EvidenceError as exc:
-                stopped = {"reason": str(exc), "remaining_jobs": len(todo) - wave,
-                           "remaining_projected_cpu": sum(projected_cost(j) for j in todo[wave:])}
+        inflight = {}
+        queue = list(todo)
+        while queue or inflight:
+            while queue and len(inflight) < workers and stopped is None:
+                job = queue[0]
+                try:
+                    ledger.admit(sum(inflight.values()) + projected_cost(job))
+                except EvidenceError as exc:
+                    stopped = {"reason": str(exc), "remaining_jobs": len(queue),
+                               "remaining_projected_cpu": sum(projected_cost(j) for j in queue)}
+                    break
+                queue.pop(0)
+                inflight[pool.apply_async(run_job, (job,))] = projected_cost(job)
+            if stopped is not None and not inflight:
                 break
-            for res in pool.map(run_job, batch):
+            for handle in [h for h in inflight if h.ready()]:
+                res = handle.get()
+                del inflight[handle]
                 ledger.record(res["job"], res["cpu"])
                 done += 1
-            print(f"  {done}/{len(jobs)} jobs, ledger {ledger.used/3600:.3f} CPU-h", flush=True)
+                if done % 10 == 0:
+                    print(f"  {done}/{len(jobs)} jobs, ledger {ledger.used/3600:.3f} CPU-h", flush=True)
+            time.sleep(0.05)
     return {"jobs": len(jobs), "completed": done, "stopped": stopped, "ledger_cpu_hours": ledger.used / 3600}
 
 
@@ -195,9 +214,10 @@ def null_cells(data, estimand, cand, dgps, ns, shifts=None):
             if estimand == "mean":
                 yield d, n, 0.0, rows[:, 0]
             else:
+                rounded = [round(s, 12) for s in shifts]
                 for nl in registry.SHARPE_NULLS:
-                    i = [round(s, 12) for s in shifts].index(round(nl, 12))
-                    yield d, n, nl, rows[:, i]
+                    if round(nl, 12) in rounded:          # stress runs store the zero null only
+                        yield d, n, nl, rows[:, rounded.index(round(nl, 12))]
 
 
 def deviation(m):
@@ -329,6 +349,10 @@ def main(argv):
         ds = json.loads((RESULTS / "stage2_sharpe_stage3_decision.json").read_text())
         dec = {"estimands": {"mean": dm["estimands"]["mean"], "sharpe": ds["estimands"]["sharpe"]}}
         jobs = stage4_jobs(dec)
+        # Within each pre-registered priority block, run chunk-major (all DGP x n cells advance together)
+        # so that a budget stop leaves uniform precision across cells. Scheduling only; outputs unchanged.
+        order = {s: i for i, s in enumerate(dict.fromkeys(j["stage"] for j in jobs))}
+        jobs.sort(key=lambda j: (order[j["stage"]], j["chunk"]))
         atomic_write_json(RESULTS / "stage4_plan.json", {"jobs": len(jobs), "projected_cpu_s":
                           sum(projected_cost(j) for j in jobs), "stages": sorted({j["stage"] for j in jobs})})
         print(json.dumps(execute(jobs), indent=1))

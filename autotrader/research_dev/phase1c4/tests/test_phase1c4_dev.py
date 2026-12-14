@@ -293,3 +293,67 @@ def test_fixedb_table_if_present():
     assert all(c > stats.norm.isf(.05) for c in cv) and cv[0] > cv[1] > cv[2]   # b = S/n falls with n
     row = methods.evaluate(_x(252, 13), "mean", [0.0], SEEDS, ["D1"])["D1"][0]
     assert row[2] == t["252"]["cv1"] and row[3] == t["252"]["cv2"] and row[4] == -t["252"]["cv2"]
+
+
+# ----------------------------------------------------------------- factor alpha (E3)
+def _alpha_sample(seed=0, n=504):
+    from autotrader.research_dev.phase1c4.alpha import simulate
+    y, f = simulate("ar_pos", n, 1, np.random.default_rng(seed))
+    return y[0], f[0]
+
+
+def test_alpha_refuses_misaligned_or_degenerate_inputs():
+    from autotrader.research_dev.phase1c4.alpha import AlphaRefusal, factor_alpha
+    y, f = _alpha_sample()
+    days = list(range(len(y)))
+    factor_alpha(y, f, days, days)
+    with pytest.raises(AlphaRefusal):
+        factor_alpha(y, f, days, [d + 1 for d in days])          # factor known one period late/early
+    with pytest.raises(AlphaRefusal):
+        factor_alpha(y, np.column_stack([f, f[:, 0]]))            # collinear factor
+    with pytest.raises(AlphaRefusal):
+        factor_alpha(y[:20], f[:20])
+
+
+def test_alpha_influence_matches_sandwich_and_is_location_equivariant():
+    from autotrader.research_dev.phase1c4.alpha import factor_alpha
+    y, f = _alpha_sample(1)
+    base = factor_alpha(y, f, rule="hac_normal")
+    shifted = factor_alpha(y + 0.07, f, rule="hac_normal")
+    assert math.isclose(shifted["alpha"] - base["alpha"], 0.07, rel_tol=1e-9)
+    assert math.isclose(shifted["se"], base["se"], rel_tol=1e-9)
+    n = len(y)
+    x = np.column_stack([np.ones(n), f])
+    coef, *_ = np.linalg.lstsq(x, y, rcond=None)
+    e = y - x @ coef
+    q_inv = np.linalg.inv(x.T @ x / n)
+    infl = (x @ q_inv[0]) * e
+    # Leave-one-out check of the influence function: alpha(-t) - alpha ~ -IF_t / n.
+    for t in (3, 250):
+        keep = np.arange(n) != t
+        loo, *_ = np.linalg.lstsq(x[keep], y[keep], rcond=None)
+        assert abs((loo[0] - coef[0]) * n + infl[t]) < 0.05 * max(1.0, abs(infl[t]))
+    assert math.isclose(base["alpha"], coef[0], rel_tol=1e-10)
+
+
+# ----------------------------------------------------------------- Phase 2A contract adapters (no data access)
+def test_integration_adapters_enforce_contract():
+    import pandas as pd
+    from autotrader.research_dev.phase1c4 import integration as ig
+    from autotrader.research_dev.phase1c4.alpha import AlphaRefusal
+    from autotrader.stats.returns import ReturnSeries
+    ts = pd.bdate_range("2019-01-02", periods=300, tz="UTC")
+    rng = np.random.default_rng(5)
+    mkt = rng.standard_normal(300)                                  # percent units, as in the shared tree
+    equity = 1e5 * np.cumprod(1 + 0.008 * mkt / 100 * 100 / 100 + 0.0002 + 0.004 * rng.standard_normal(300))
+    series = ReturnSeries(initial_capital=1e5, equity=equity, timestamps=ts)
+    frame = pd.DataFrame({"FF5_MKT_RF": mkt, "FF5_SMB": rng.standard_normal(300), "FF3_MKT_RF": mkt}, index=ts)
+    out = ig.development_alpha(series, np.zeros(300), frame, ["FF5_MKT_RF", "FF5_SMB"])
+    assert out["evidence_class"] == "diagnostic_only" and math.isfinite(out["se"])
+    with pytest.raises(AlphaRefusal):
+        ig.factor_matrix(frame, ["FF3_MKT_RF", "FF5_MKT_RF"], ts)
+    with pytest.raises(AlphaRefusal):
+        ig.factor_matrix(frame.iloc[1:], ["FF5_MKT_RF"], ts)
+    late = pd.bdate_range("2023-12-01", periods=30, tz="UTC")
+    with pytest.raises(PermissionError):
+        ig.require_development_window(late)

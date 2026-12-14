@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import math
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -74,6 +75,7 @@ CANDIDATES = {
 }
 
 
+@lru_cache(maxsize=1)
 def fixedb_table() -> dict:
     if not FIXEDB_TABLE.exists():
         raise FileNotFoundError("Run stage1 to derive the fixed-b critical value table")
