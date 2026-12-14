@@ -5,10 +5,10 @@ import os
 import socket
 import sys
 
-lane = os.environ.get("VIBE_TEST_NETWORK")
+lane = os.environ.get("VIBE_TEST_NETWORK", "offline")
 if lane not in {"offline", "numeric", "loopback"}:
     # Python reports ordinary sitecustomize exceptions and continues startup.
-    raise SystemExit("Missing or invalid regression network lane")
+    raise SystemExit("Invalid regression network lane")
 
 
 def literal(host):
