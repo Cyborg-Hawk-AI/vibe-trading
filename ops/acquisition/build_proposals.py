@@ -266,6 +266,23 @@ def _quarters(start, end):
         current = nxt
 
 
+def _sample_days(start, end, cadence):
+    """One weekday per period: the first weekday of each quarter (definitions) or the first weekday on or after the
+    15th of each month (quote samples). Fixed by rule, not chosen by outcome."""
+    from datetime import date, timedelta
+
+    first, stop = date.fromisoformat(start), date.fromisoformat(end)
+    month = date(first.year, first.month, 1)
+    while month < stop:
+        if cadence == "month-sample" or month.month in (1, 4, 7, 10):
+            day = month.replace(day=15 if cadence == "month-sample" else 1)
+            while day.weekday() >= 5:
+                day += timedelta(days=1)
+            if first <= day < stop:
+                yield day.isoformat(), (day + timedelta(days=1)).isoformat()
+        month = date(month.year + month.month // 12, month.month % 12 + 1, 1)
+
+
 def databento():
     from urllib.parse import urlencode
 
@@ -275,17 +292,24 @@ def databento():
         ranges[name] = str(info.get("start") or info.get("start_date"))[:10]
     classified = cohort()
     symbols = ",".join(sorted(s for _, s in classified))
-    groups = [("EQUS.SUMMARY", "ohlcv-1d", "ALL_SYMBOLS", "quarter"), ("XNAS.ITCH", "ohlcv-1d", "ALL_SYMBOLS", "quarter"),
-              ("XNAS.ITCH", "ohlcv-1h", symbols, "quarter"), ("XNYS.PILLAR", "ohlcv-1d", "ALL_SYMBOLS", "quarter"),
-              ("ARCX.PILLAR", "ohlcv-1d", "ALL_SYMBOLS", "quarter")]
+    # Priority by marginal research value (Phase 2 mandate s.5): point-in-time definitions, then venue quote samples
+    # for spread modelling, then all-symbol daily bars (includes later-delisted names from 2018-05; cross-provider
+    # validation of Alpaca). Hourly cohort bars are dropped: they overlap Alpaca SIP hourly bars.
+    groups = [("XNAS.ITCH", "definition", "ALL_SYMBOLS", "quarter-start"), ("XNAS.ITCH", "bbo-1m", symbols, "month-sample"),
+              ("EQUS.SUMMARY", "ohlcv-1d", "ALL_SYMBOLS", "quarter"), ("XNAS.ITCH", "ohlcv-1d", "ALL_SYMBOLS", "quarter"),
+              ("XNYS.PILLAR", "ohlcv-1d", "ALL_SYMBOLS", "quarter"), ("ARCX.PILLAR", "ohlcv-1d", "ALL_SYMBOLS", "quarter")]
+    caps = {"definition": (64 * 1048576, 400_000), "bbo-1m": (96 * 1048576, 600_000)}
     objects, spent, report = [], 0.0, []
-    for dataset, schema, chosen, _ in groups:
+    for dataset, schema, chosen, cadence in groups:
         start = max(ranges[dataset], "2016-01-01")
         if start >= "2024-01-01":
             report.append((dataset, schema, "starts after the development cutoff"))
             continue
         batch, cost = [], 0.0
-        for first, last in _quarters(start, "2024-01-01"):
+        windows = (_sample_days(start, "2024-01-01", cadence) if cadence in ("quarter-start", "month-sample")
+                   else _quarters(start, "2024-01-01"))
+        max_bytes, max_rows = caps.get(schema, (256 * 1048576, 6_000_000))
+        for first, last in windows:
             query = {"dataset": dataset, "schema": schema, "symbols": chosen, "stype_in": "raw_symbol",
                      "start": f"{first}T00:00:00Z", "end": f"{last}T00:00:00Z"}
             price = float(_db("metadata.get_cost?" + urlencode(dict(query, mode="historical-streaming"))))
@@ -296,7 +320,7 @@ def databento():
                           "databento-range-csv-v1", "method": "GET", "url": url, "body": None, "credential": "databento",
                           "quoted_cost_usd": round(price, 6), "window": {"start": f"{first}T00:00:00Z", "end": f"{last}T00:00:00Z"},
                           "instruments": instruments, "fields": [schema], "identity": {},
-                          "max_bytes": 256 * 1048576, "max_rows": 6_000_000})
+                          "max_bytes": max_bytes, "max_rows": max_rows})
             cost += price
         if spent + cost <= DB_BUDGET:
             objects += batch

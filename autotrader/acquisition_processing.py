@@ -198,6 +198,8 @@ TABLE_KEYS = {
     "crypto/spot_bars/hourly": ["instrument_id", "timeframe", "ts"],
     "crypto/oracle_prices/rounds": ["feed_proxy_address", "global_round_id"],
     "crypto/dex_swaps/events": ["pool_address", "transaction_hash", "log_index"],
+    "market_microstructure/quotes_bbo/1min": ["dataset", "databento_instrument_id", "ts"],
+    "reference/instrument_definitions/events": ["dataset", "databento_instrument_id", "ts", "security_update_action"],
     **{f"{kind}/{frequency}": BAR_KEY for kind in ("equities", "etfs", "us_listed_unclassified")
        for frequency in ("daily", "hourly")},
 }
@@ -208,6 +210,10 @@ def _routes(provider: str, obj, rows: pd.DataFrame):
     if provider == "us_sec":
         quarter = f"{obj.window.start.year}q{(obj.window.start.month + 2) // 3}"
         return [("fundamentals/financial_statements/filings", f"filed_quarter={quarter}", rows)]
+    if provider == "databento" and "schema" in rows and len(rows) and rows["schema"].iloc[0] in ("bbo-1m", "definition"):
+        category = {"bbo-1m": "market_microstructure/quotes_bbo/1min",
+                    "definition": "reference/instrument_definitions/events"}[rows["schema"].iloc[0]]
+        return [(category, f"year={year}", part) for year, part in rows.groupby(rows["ts"].dt.year)]
     if provider in ("alpaca_stocks", "databento"):
         if "adjustment" not in rows:
             rows = rows.assign(adjustment="raw")  # Databento OHLCV is unadjusted

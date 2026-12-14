@@ -9,3 +9,4 @@ Rights: CONDITIONAL. The Market Data Master Services Agreement could not be read
 forbidding storage for internal research was found. Confirm with Alpaca before relying on it beyond development.
 Permitted use recorded: internal_commercial_research (owner decision 2026-12-11, conditional on the agreement above).
 Attribution: Source: Alpaca historical crypto market data, retrieved <date>.
+Founder authorization 2026-12-14: acquire keyless historical crypto bars. Permitted use: founder-only internal research. Not shared with Yaz or others until Alpaca confirms in writing.

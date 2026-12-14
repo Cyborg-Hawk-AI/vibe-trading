@@ -471,7 +471,7 @@ def _alpaca_stock_rows(payload, obj):
 
 
 DATABENTO = re.compile(r"https://hist\.databento\.com/v0/timeseries\.get_range\?dataset=(XNAS\.ITCH|XNYS\.PILLAR|ARCX\.PILLAR|"
-                       r"EQUS\.SUMMARY|DBEQ\.BASIC)&schema=(ohlcv-1d|ohlcv-1h)&symbols=(ALL_SYMBOLS|[A-Z.,]{1,4000})"
+                       r"EQUS\.SUMMARY|DBEQ\.BASIC)&schema=(ohlcv-1d|ohlcv-1h|bbo-1m|definition)&symbols=(ALL_SYMBOLS|[A-Z.,]{1,4000})"
                        r"&stype_in=raw_symbol&start=(\d{4}-\d\d-\d\dT00:00:00Z)&end=(\d{4}-\d\d-\d\dT00:00:00Z)"
                        r"&encoding=csv&compression=none&pretty_px=true&pretty_ts=true&map_symbols=true")
 DATABENTO_VENUE = {"XNAS.ITCH": "XNAS", "XNYS.PILLAR": "XNYS", "ARCX.PILLAR": "ARCX", "EQUS.SUMMARY": "EQUS_CONSOLIDATED",
@@ -499,6 +499,8 @@ def _databento_rows(payload, obj):
     import pandas as pd
 
     match = DATABENTO.fullmatch(obj.url)
+    if match[2] in ("bbo-1m", "definition"):
+        return _databento_reference_rows(payload, obj, match)
     frame = pd.read_csv(io.BytesIO(payload), dtype={"symbol": str})
     required = {"ts_event", "instrument_id", "open", "high", "low", "close", "volume", "symbol"}
     if missing := required - set(frame.columns):
@@ -518,6 +520,54 @@ def _databento_rows(payload, obj):
         raise ValueError("Duplicate Databento records or row cap exceeded")
     return frame
 
+
+
+DATABENTO_BBO_COLUMNS = ["ts_recv", "ts_event", "instrument_id", "symbol", "bid_px_00", "ask_px_00", "bid_sz_00",
+                         "ask_sz_00", "bid_ct_00", "ask_ct_00", "price", "size", "side"]
+DATABENTO_DEFINITION_COLUMNS = ["ts_recv", "ts_event", "instrument_id", "raw_symbol", "security_update_action",
+                                "instrument_class", "security_type", "activation", "expiration", "currency", "exchange",
+                                "min_price_increment", "min_lot_size_round_lot", "symbol"]
+
+
+def _databento_reference_rows(payload, obj, match):
+    """bbo-1m quote samples and instrument definitions. Parsed by column name; anything missing fails closed.
+    ts is ts_recv: the end of a bbo interval (when the quote was known) and the receipt time of a definition."""
+    import io
+
+    import pandas as pd
+
+    schema = match[2]
+    wanted = DATABENTO_BBO_COLUMNS if schema == "bbo-1m" else DATABENTO_DEFINITION_COLUMNS
+    frame = pd.read_csv(io.BytesIO(payload), dtype=str, keep_default_na=False)
+    optional = {"ask_ct_00", "bid_ct_00", "min_lot_size_round_lot", "exchange", "currency", "min_price_increment"}
+    if missing := set(wanted) - optional - set(frame.columns):
+        raise ValueError(f"Databento {schema} CSV lacks {sorted(missing)}")
+    frame = frame[[c for c in wanted if c in frame.columns]].copy()
+    frame["ts"] = pd.to_datetime(frame.pop("ts_recv"), utc=True, format="ISO8601")
+    for col in ("ts_event", "activation", "expiration"):
+        if col in frame:  # undefined timestamps become NaT rather than a guessed value
+            frame[col] = pd.to_datetime(frame[col].replace("", None), utc=True, format="ISO8601", errors="coerce")
+    numeric = [c for c in frame.columns if c.startswith(("bid_", "ask_")) or c in ("price", "size", "min_price_increment",
+                                                                                   "min_lot_size_round_lot")]
+    for col in numeric:
+        frame[col] = pd.to_numeric(frame[col].replace("", None), errors="coerce")
+    if len(frame) and ((frame["ts"] < obj.window.start) | (frame["ts"] >= obj.window.end)).any():
+        raise ValueError("Databento record outside the signed window")
+    frame = frame.rename(columns={"instrument_id": "databento_instrument_id"})
+    venue = DATABENTO_VENUE[match[1]]
+    frame.insert(0, "instrument_id", "LISTED:" + frame["symbol"].astype(str) + "@" + venue)
+    frame.insert(1, "venue", venue)
+    frame.insert(2, "dataset", match[1])
+    frame.insert(3, "schema", schema)
+    frame = frame.drop_duplicates()
+    key = ["databento_instrument_id", "ts"] + (["security_update_action"] if schema == "definition" else [])
+    if frame.duplicated(key).any() or len(frame) > obj.max_rows:
+        raise ValueError("Conflicting Databento records or row cap exceeded")
+    if schema == "bbo-1m":
+        quoted = frame[["bid_px_00", "ask_px_00"]].notna().all(axis=1)
+        if (frame.loc[quoted, "bid_px_00"] > frame.loc[quoted, "ask_px_00"]).any():
+            frame["crossed"] = frame["bid_px_00"] > frame["ask_px_00"]  # kept and flagged, never dropped silently
+    return frame
 
 BEA = re.compile(r"https://apps\.bea\.gov/api/data\?method=GetData&datasetname=NIPA&TableName=(T\d{5})"
                  r"&Frequency=(A|Q|M)&Year=((?:\d{4},)*\d{4})&ResultFormat=JSON")

@@ -14,9 +14,17 @@ if [[ -f $CRED_FILE ]]; then  # saved by persist-credentials.sh; used only by th
   set -a; . "$CRED_FILE"; set +a
 fi
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+# Consolidated founder inputs (typed here, in the trusted terminal; nothing is sent to an agent).
+if [[ -z ${SEC_CONTACT+x} ]]; then read -r -p "SEC contact address for the SEC User-Agent (blank: skip SEC): " SEC_CONTACT; fi
+if [[ " ${INCLUDE_CONDITIONAL:-} " == *" databento "* && -z ${DATABENTO_CREDIT_CONFIRMED_USD:-} ]]; then
+  read -r -p "Databento remaining credit shown at databento.com > Billing, in USD (blank: skip Databento): " DATABENTO_CREDIT_CONFIRMED_USD
+  if [[ -z $DATABENTO_CREDIT_CONFIRMED_USD ]]; then INCLUDE_CONDITIONAL=${INCLUDE_CONDITIONAL//databento/}; fi
+  DATABENTO_BUDGET_USD=${DATABENTO_BUDGET_USD:-60}
+  export DATABENTO_CREDIT_CONFIRMED_USD DATABENTO_BUDGET_USD
+fi
 KIT=${KIT:-$HOME/projects/phase2a-acquisition-kit}
 PY=${PY:-$HOME/projects/research-venv/bin/python}
-STORE_MIB=${STORE_MIB:-12288}
+STORE_MIB=${STORE_MIB:-49152}
 ORDER=(treasury-par-1990-2023-b1 bls-macro-1990-2023-b1 bea-nipa-1990-2023-b1 sec-fsds-2009-2023-b1
        faironchain-prices-2019-2023-b1 alpaca-stocks-2016-2023-b1 alpaca-crypto-2021-2023-b1)
 declare -A CONDITIONAL=([french-factors]=french-factors-1926-2023-b1 [databento]=databento-equities-b1)

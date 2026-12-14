@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T19:33:34+00:00",
+ "generated": "2026-12-14T20:18:01+00:00",
  "phase": "2A.0-2A",
  "phase1c": "NOT closed; nothing qualified (autotrader/research_dev/PHASE_1C_CLOSEOUT.md)",
  "providers": [
@@ -53,27 +53,27 @@
    "access": "key verified: historical SIP bar returned (200)",
    "licence": "CONDITIONAL: Market Data Master Services Agreement unreadable (PDF); storage/internal research unconfirmed",
    "proposal": "alpaca-stocks-2016-2023-b1: 1650 objects, 141 equities + 24 ETFs, 1d raw+all, 1h raw",
-   "rights": "unconfirmed; do not share with Yaz until confirmed",
+   "rights": "AUTHORIZED 2026-12-14 for founder-only internal research; not shared with Yaz until Alpaca confirms",
    "cost_usd": 0,
-   "blocker": "owner operator session; owner accepts conditional licence or obtains Alpaca confirmation"
+   "blocker": "founder operator session"
   },
   {
    "provider": "alpaca_crypto",
    "access": "keyless 200",
    "licence": "CONDITIONAL (same agreement)",
    "proposal": "alpaca-crypto-2021-2023-b1: 96 objects, 24 pairs, 1d + 1h",
-   "rights": "unconfirmed",
+   "rights": "AUTHORIZED 2026-12-14 for founder-only internal research; not shared until Alpaca confirms",
    "cost_usd": 0,
-   "blocker": "owner operator session; licence as above"
+   "blocker": "founder operator session"
   },
   {
    "provider": "databento",
    "access": "key verified: 31 datasets; XNAS/XNYS/ARCX from 2018-05-01, EQUS.SUMMARY from 2024-07",
    "licence": "CONDITIONAL: terms page 404",
-   "proposal": "DEFERRED (zero-spend guard). Free quotes for pre-2024 groups: XNAS 1d $19.46, XNAS 1h $4.32, XNYS 1d $14.11, ARCX 1d $19.39 (total $57.28)",
-   "rights": "unconfirmed",
+   "proposal": "AUTHORIZED 2026-12-14 (credits <= $125, $0 cash). Re-prioritised plan, free official quotes: XNAS definitions quarterly $1.65, XNAS bbo-1m monthly cohort samples $1.73, XNAS/XNYS/ARCX ohlcv-1d ALL_SYMBOLS 2018-05..2023 $52.96 (includes later-delisted names); total $56.34; cap $60; hourly cohort bars dropped (overlap Alpaca)",
+   "rights": "founder-only internal research until Databento confirms multi-user/commercial rights",
    "cost_usd": 0,
-   "blocker": "credit balance only visible in the portal; owner must confirm remaining credit >= cap"
+   "blocker": "founder enters the portal credit balance in the session (no balance API); operator session"
   },
   {
    "provider": "french",
@@ -2295,8 +2295,12 @@
   "codex_remediation": {
    "commit": "9fc4c9afa31611b4d20f59771c6ddc22659bc555",
    "finding": "test-environment mismatch (independently identified by Codex)",
-   "state": "local integration commit; not on the remote and not visible to this agent; pending independent review and publication",
+   "state": "not on the remote and absent from every local repository searched 2026-12-14; cannot be reviewed or integrated by this agent; pending publication by Codex",
    "agent_action": "none: not duplicated; the failing test stays unchanged on this branch"
+  },
+  "codex_arena_fixture": {
+   "commit": "89e77c16429ef34c8d0ce3bdcd2340c056da0bfe",
+   "state": "not on the remote and absent locally; unreviewed; isolated"
   },
   "test": "autotrader/tests/test_validation_custody.py::test_external_cli_returns_receipt_only",
   "observed": "receipt status 'denied': 'Frozen candidate executable or dependency context changed: environment'",
@@ -2400,26 +2404,99 @@
    "market-specific statistical, regulatory and execution qualification"
   ]
  },
+ "phase_3_entry": {
+  "decision": "NOT ELIGIBLE; no Phase 3 work initiated",
+  "evaluated": "2026-12-14",
+  "requirements": [
+   {
+    "id": "P3-SPEC",
+    "requirement": "canonical Phase 3 specification and acceptance criteria",
+    "status": "absent from the repository; not invented here"
+   },
+   {
+    "id": "P3-DATA",
+    "requirement": "acquired, verified, registered empirical datasets",
+    "status": "0 observations; founder provisioning session not yet run"
+   },
+   {
+    "id": "P3-CUSTODY",
+    "requirement": "GATE-CUSTODY-001 closed and an independent holdout custodian",
+    "status": "open; Codex 9fc4c9a unavailable for review"
+   },
+   {
+    "id": "P3-QUAL",
+    "requirement": "qualified inference procedures (Phase 1C.4/1C.5 confirmations)",
+    "status": "unsigned; nothing qualified"
+   },
+   {
+    "id": "P3-RIGHTS",
+    "requirement": "data rights for collaborative use",
+    "status": "Alpaca/Databento founder-only; French unlicensed"
+   }
+  ],
+  "partial_activities_eligible": "none with every individual prerequisite satisfied: each Phase 3 activity needs a specification and acquired data"
+ },
+ "environment_findings": [
+  {
+   "id": "ENV-FE-NODE26",
+   "classification": "environment failure, not a defect",
+   "finding": "frontend vitest: 40 failures under Node 26.14 because Node's built-in localStorage global shadows jsdom's; with NODE_OPTIONS=--no-experimental-webstorage all 277 pass; build passes"
+  }
+ ],
  "test_results": {
-  "run": "2026-12-14 consolidated regression at the Phase 2 integration checkpoint",
-  "tree": "419074d plus the commit that adds this file (working tree tested before commit)",
+  "run": "2026-12-14 consolidated regression at the final Phase 2 checkpoint (working tree tested before commit)",
   "runtime": "WSL Ubuntu, ~/venvs/vt1c4lock (Python 3.12.14, numpy 2.2.6, scipy 1.18.1), single-threaded BLAS",
   "command": "python -m pytest -q -rfs autotrader/tests autotrader/research_dev marketdata_live/tests",
-  "passed": 597,
+  "passed": 600,
   "failed": 1,
   "skipped": 1,
-  "duration_seconds": 399.15,
+  "duration_seconds": 436.32,
   "failures": [
    {
     "test": "autotrader/tests/test_validation_custody.py::test_external_cli_returns_receipt_only",
     "gate": "GATE-CUSTODY-001",
-    "status": "preserved unresolved, pending independent Codex remediation"
+    "classification": "pre-existing, test-environment mismatch per Codex",
+    "status": "unresolved on this branch; Codex 9fc4c9a not available for review"
    }
   ],
   "skips": [
    {
     "test": "autotrader/tests/test_phase2a0.py (default Databento path)",
     "reason": "would build public proposals over the network; refusal cases run"
+   }
+  ],
+  "other_suites": [
+   {
+    "suite": "TradingAgents/tests",
+    "runtime": "~/venvs/vtagentlock (Python 3.11.18, uv)",
+    "passed": 576,
+    "failed": 0,
+    "skipped": 2,
+    "note": "skips: langchain_aws absent; live DeepSeek call needs a key"
+   },
+   {
+    "suite": "frontend (vitest, vite build)",
+    "runtime": "Windows Node 26.14, npm ci --ignore-scripts from package-lock",
+    "passed": 277,
+    "failed": 0,
+    "build": "pass",
+    "note": "requires NODE_OPTIONS=--no-experimental-webstorage; without it 40 fail (environment, ENV-FE-NODE26)"
+   },
+   {
+    "suite": "agent/tests",
+    "status": "NOT COMPLETED",
+    "classification": "dependency blocker + environment",
+    "note": "requirements-lock.txt pins longbridge==4.3.3, no longer offered on PyPI, so the hash-locked install fails; in the research venv all 80 modules fail collection (fastapi absent); a run with the remaining locked dependencies was stopped by the host for low memory and was not restarted"
+   },
+   {
+    "suite": "static analysis",
+    "tool": "ruff F,E9 on changed files",
+    "result": "pass"
+   },
+   {
+    "suite": "secret scan",
+    "tool": "gitleaks protect --staged",
+    "result": "recorded at commit"
    }
   ],
   "interpretation": "implementation tests only; no empirical or statistical qualification is implied"

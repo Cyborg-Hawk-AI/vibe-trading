@@ -217,3 +217,63 @@ def test_custody_gate_reported_open_and_nothing_qualified():
     assert phase2a_status.CUSTODY_GATE["status"].startswith("OPEN") and "pending independent review" in phase2a_status.CUSTODY_GATE["status"]
     assert not any(q["qualified"] for q in phase2a_status.QUALIFICATION)
     assert "NOT implemented" in phase2a_status.ROADMAP_ADDENDUM_001["status"]
+
+
+# ---------------------------------------------------------------- Databento reference schemas (synthetic CSV)
+def _db_object(schema, symbols="AAPL,SPY", day="2023-03-15", nxt="2023-03-16"):
+    from autotrader import acquisition_batch as ab
+    url = (f"https://hist.databento.com/v0/timeseries.get_range?dataset=XNAS.ITCH&schema={schema}&symbols={symbols}"
+           f"&stype_in=raw_symbol&start={day}T00:00:00Z&end={nxt}T00:00:00Z"
+           "&encoding=csv&compression=none&pretty_px=true&pretty_ts=true&map_symbols=true")
+    inst = ["ALL_SYMBOLS"] if symbols == "ALL_SYMBOLS" else ["EQUITY:AAPL", "ETF:SPY"]
+    return ab.BatchObject.model_validate({
+        "object_id": f"db-xnas-itch-{schema}-{day}", "adapter": "databento-range-csv-v1", "method": "GET", "url": url,
+        "body": None, "credential": "databento", "quoted_cost_usd": 0.03,
+        "window": {"start": f"{day}T00:00:00Z", "end": f"{nxt}T00:00:00Z"}, "instruments": inst, "fields": [schema],
+        "identity": {}, "max_bytes": 1 << 20, "max_rows": 1000})
+
+
+BBO = ("ts_recv,ts_event,rtype,publisher_id,instrument_id,side,price,size,flags,sequence,bid_px_00,ask_px_00,"
+       "bid_sz_00,ask_sz_00,bid_ct_00,ask_ct_00,symbol\n"
+       "2023-03-15T14:31:00.000000000Z,2023-03-15T14:30:59.1Z,196,2,101,B,152.10,100,0,9,152.09,152.11,300,200,3,2,AAPL\n"
+       "2023-03-15T14:32:00.000000000Z,,196,2,102,N,,0,0,10,390.00,390.02,500,400,4,4,SPY\n")
+
+
+def test_databento_bbo_parse_and_route():
+    from autotrader import acquisition_batch as ab, acquisition_processing as ap
+    obj = _db_object("bbo-1m")
+    ab.ADAPTERS["databento-range-csv-v1"].check(obj)
+    rows = ab.ADAPTERS["databento-range-csv-v1"].parse(BBO.encode(), obj)
+    assert list(rows["instrument_id"]) == ["LISTED:AAPL@XNAS", "LISTED:SPY@XNAS"]
+    assert rows["ts"].iloc[0] == pd.Timestamp("2023-03-15T14:31:00Z") and pd.isna(rows["ts_event"].iloc[1])
+    assert rows["ask_px_00"].iloc[0] - rows["bid_px_00"].iloc[0] == pytest.approx(0.02)
+    (category, part, _), = ap._routes("databento", obj, rows)
+    assert category == "market_microstructure/quotes_bbo/1min" and part == "year=2023"
+    with pytest.raises(ValueError, match="lacks"):
+        ab.ADAPTERS["databento-range-csv-v1"].parse(BBO.replace("bid_px_00", "bid_px").encode(), obj)
+    late = BBO.replace("2023-03-15T14:32:00.000000000Z", "2023-03-16T00:00:00.000000000Z")
+    with pytest.raises(ValueError, match="outside the signed window"):
+        ab.ADAPTERS["databento-range-csv-v1"].parse(late.encode(), obj)
+
+
+def test_databento_definition_parse_and_conflict_refusal():
+    from autotrader import acquisition_batch as ab, acquisition_processing as ap
+    obj = _db_object("definition", symbols="ALL_SYMBOLS", day="2023-04-03", nxt="2023-04-04")
+    csv = ("ts_recv,ts_event,rtype,publisher_id,instrument_id,raw_symbol,security_update_action,instrument_class,"
+           "security_type,activation,expiration,currency,exchange,min_price_increment,symbol\n"
+           "2023-04-03T10:00:00Z,2023-04-03T10:00:00Z,19,2,7,ZZZZ,A,K,EQUITY,,,USD,XNAS,0.01,ZZZZ\n")
+    rows = ab.ADAPTERS["databento-range-csv-v1"].parse(csv.encode(), obj)
+    assert rows["security_update_action"].iloc[0] == "A" and pd.isna(rows["expiration"].iloc[0])
+    (category, _, _), = ap._routes("databento", obj, rows)
+    assert category == "reference/instrument_definitions/events"
+    conflict = csv + "2023-04-03T10:00:00Z,2023-04-03T10:00:00Z,19,2,7,ZZZZ,A,K,EQUITY,,,USD,XNAS,0.05,ZZZZ\n"
+    with pytest.raises(ValueError, match="Conflicting"):
+        ab.ADAPTERS["databento-range-csv-v1"].parse(conflict.encode(), obj)
+    assert len(ab.ADAPTERS["databento-range-csv-v1"].parse((csv + csv.splitlines()[1] + "\n").encode(), obj)) == 1
+
+
+def test_databento_plan_priorities_in_builder():
+    text = (REPO / "ops/acquisition/build_proposals.py").read_text()
+    order = [text.index(f'"{s}"', text.index("groups = [(")) for s in ("definition", "bbo-1m", "ohlcv-1d")]
+    assert order == sorted(order) and '"ohlcv-1h"' not in text.split("groups = [(")[1].split("]")[0]
+    assert 'max_attempts_per_object"] = 1' in text

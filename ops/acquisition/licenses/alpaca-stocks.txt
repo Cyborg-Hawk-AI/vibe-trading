@@ -8,3 +8,4 @@ historical SIP data are not confirmed in writing.
 Permitted use recorded: internal_commercial_research (owner decision 2026-12-11, conditional on the agreement above).
 Attribution: Source: Alpaca Market Data (SIP), retrieved <date>.
 Limits: symbols are mapped from today's tickers (survivorship: delisted names are absent); raw and adjusted bars are both kept.
+Founder authorization 2026-12-14: acquire with the account's free (Basic) entitlements. Permitted use: founder-only internal research. Not shared with Yaz or others until Alpaca confirms in writing.

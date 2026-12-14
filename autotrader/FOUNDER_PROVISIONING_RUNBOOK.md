@@ -6,7 +6,7 @@
   handles it.
 - Each `APPROVE <batch>` is your own authorization. An agent cannot type it.
 
-**Cost:** **$0.** All providers below are free. Databento is excluded unless you opt in (section 5).
+**Cost:** **$0 cash.** Databento uses existing credits only (founder authorization 2026-12-14: ≤ $125; plan quoted at $56.34, session cap $60).
 
 ## 1. Authorizations given by running this
 | # | Authorization | How it is given |
@@ -15,18 +15,19 @@
 | A2 | Development-acquisition signing key created on this host (root-only) | type `LOCAL` at the first approval (or `OFFLINE` to sign elsewhere: stronger) |
 | A3 | One signed permit per batch | type `APPROVE <batch_id>` after reading the printed contract |
 | A4 | Acceptance of Alpaca's conditional licence for your own internal research (its agreement could not be read) | approving the two Alpaca batches; skip them to decline |
-| A5 | Optional: SEC contact for the SEC User-Agent | `export SEC_CONTACT=...` before step 3 |
+| A5 | Optional: SEC contact for the SEC User-Agent | typed at the session's first prompt (blank skips SEC) |
+| A6 | Databento credit check: the remaining credit read at databento.com → Billing | typed at the session's second prompt; the cap ($60) may never exceed it (blank skips Databento) |
 
 Authorized providers, in run order: Treasury, BLS, BEA, (SEC if A5), FairOnChain, Alpaca stocks, Alpaca
-crypto. **Not** authorized by default: Databento (paid; credit unverifiable via the API), French
-factors (no licence), Kraken continuous recording.
+crypto, Databento (A6). Not authorized: French factors (no licence), Kraken continuous recording.
+Alpaca and Databento data are founder-only internal research until each provider confirms wider rights.
 
 ## 2. What the session changes on this machine (security implications)
 | Item | Path | Privilege |
 |---|---|---|
 | Root-owned pinned release (Python 3.12 runtime, hash-pinned wheels) | `/opt/vibe-acq/` | root |
 | System user `vibe-acq` (no login, no home) | `/etc/passwd` | root |
-| 12 GiB loop-mounted raw store (`nodev,nosuid,noexec`), receipts, published batches | `/var/lib/vibe-acq/` | root; published is world-readable, read-only |
+| 48 GiB loop-mounted raw store (`nodev,nosuid,noexec`), receipts, published batches | `/var/lib/vibe-acq/` | root; published is world-readable, read-only |
 | Worker policy, signed plans, root-only API keys (0600) | `/etc/vibe-acq/` | root |
 | Ed25519 approver key | `/root/vibe-dev-acq-signing/` (0700) | root only |
 
@@ -45,7 +46,7 @@ Downloads, as caps (the actual volume is smaller):
 - Alpaca crypto: 0.8 GB
 - Alpaca stocks: 13.8 GB
 
-Disk needed: about 23 GiB free; 950 GiB is available. Wall time is several hours, mostly Alpaca stocks
+Disk needed: about 59 GiB free (48 GiB store + datasets); 950 GiB is available. Wall time is several hours, mostly Alpaca stocks
 (1,650 objects at ≥ 0.5 s each, plus retries).
 
 ## 3. Commands
@@ -54,8 +55,7 @@ cd ~/projects/vibe-trading-phase2a
 git fetch origin && git switch research-validation-v2 && git pull --ff-only origin research-validation-v2
 git log -1 --format=%H          # expect the published checkpoint SHA (or a later research-validation-v2 commit)
 git status --short              # expect no output
-# optional (A5): export SEC_CONTACT='<address you choose for the SEC>'
-bash ops/acquisition/operator-session.sh
+INCLUDE_CONDITIONAL=databento bash ops/acquisition/operator-session.sh
 ```
 
 Expected output, in order. Any `FAIL` or error stops the session before anything is signed.
@@ -83,16 +83,11 @@ sudo cat /var/lib/vibe-acq/receipts/latest.json | head -5         # "status": "p
 git -C ~/projects/vibe-trading-phase2a log -1 --oneline           # coverage-report commit, pushed
 ```
 
-## 5. Optional: Databento ($0 only if credits cover it)
-Read the remaining credit at databento.com → Billing. Only if the credit is at least the cap you
-choose (quotes for the pre-2024 groups total $57.28):
-
-```
-export INCLUDE_CONDITIONAL=databento DATABENTO_BUDGET_USD=<cap> DATABENTO_CREDIT_CONFIRMED_USD=<credit>
-bash ops/acquisition/operator-session.sh     # published batches are skipped; only Databento is new
-```
-
-The builder refuses a cap above the confirmed credit. Its licence remains conditional (terms page 404).
+## 5. Databento (authorized; credits only)
+Included by the command above. At the prompt, type the remaining credit shown at databento.com → Billing.
+The builder refuses a cap above it; each object is priced by Databento's `metadata.get_cost` and attempted once.
+Plan: quarterly XNAS instrument definitions, monthly XNAS bbo-1m cohort samples (venue quotes, not NBBO),
+XNAS/XNYS/ARCX daily bars for all symbols 2018-05..2023. Licence remains conditional (terms page 404).
 
 ## 6. Rollback
 | Situation | Action |

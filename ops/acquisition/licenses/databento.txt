@@ -9,3 +9,4 @@ Permitted use recorded: internal_commercial_research (owner decision 2026-12-11,
 Attribution: Source: Databento, <dataset>, retrieved <date>.
 Limits: venue-specific datasets (XNAS, XNYS, ARCX) reflect trading on that venue only; EQUS.SUMMARY is consolidated.
 Prices are unadjusted; ALL_SYMBOLS requests include instruments of every type and are filed as unclassified.
+Founder authorization 2026-12-14: consume existing Databento credits up to $125 in aggregate, $0 cash. Plan quoted at $56.34 (definitions $1.65, XNAS bbo-1m monthly samples $1.73, XNAS/XNYS/ARCX daily bars $52.96); session default cap $60, never above the founder-confirmed remaining credit; one attempt per object. Permitted use: founder-only internal research until Databento confirms multi-user and commercial research rights.

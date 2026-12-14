@@ -39,17 +39,20 @@ PROVIDERS = [
     {"provider": "alpaca_stocks", "access": "key verified: historical SIP bar returned (200)",
      "licence": "CONDITIONAL: Market Data Master Services Agreement unreadable (PDF); storage/internal research unconfirmed",
      "proposal": "alpaca-stocks-2016-2023-b1: 1650 objects, 141 equities + 24 ETFs, 1d raw+all, 1h raw",
-     "rights": "unconfirmed; do not share with Yaz until confirmed", "cost_usd": 0,
-     "blocker": "owner operator session; owner accepts conditional licence or obtains Alpaca confirmation"},
+     "rights": "AUTHORIZED 2026-12-14 for founder-only internal research; not shared with Yaz until Alpaca confirms",
+     "cost_usd": 0, "blocker": "founder operator session"},
     {"provider": "alpaca_crypto", "access": "keyless 200", "licence": "CONDITIONAL (same agreement)",
-     "proposal": "alpaca-crypto-2021-2023-b1: 96 objects, 24 pairs, 1d + 1h", "rights": "unconfirmed", "cost_usd": 0,
-     "blocker": "owner operator session; licence as above"},
+     "proposal": "alpaca-crypto-2021-2023-b1: 96 objects, 24 pairs, 1d + 1h",
+     "rights": "AUTHORIZED 2026-12-14 for founder-only internal research; not shared until Alpaca confirms",
+     "cost_usd": 0, "blocker": "founder operator session"},
     {"provider": "databento", "access": "key verified: 31 datasets; XNAS/XNYS/ARCX from 2018-05-01, EQUS.SUMMARY from 2024-07",
      "licence": "CONDITIONAL: terms page 404",
-     "proposal": "DEFERRED (zero-spend guard). Free quotes for pre-2024 groups: XNAS 1d $19.46, XNAS 1h $4.32, "
-                 "XNYS 1d $14.11, ARCX 1d $19.39 (total $57.28)",
-     "rights": "unconfirmed", "cost_usd": 0,
-     "blocker": "credit balance only visible in the portal; owner must confirm remaining credit >= cap"},
+     "proposal": "AUTHORIZED 2026-12-14 (credits <= $125, $0 cash). Re-prioritised plan, free official quotes: XNAS "
+                 "definitions quarterly $1.65, XNAS bbo-1m monthly cohort samples $1.73, XNAS/XNYS/ARCX ohlcv-1d "
+                 "ALL_SYMBOLS 2018-05..2023 $52.96 (includes later-delisted names); total $56.34; cap $60; hourly "
+                 "cohort bars dropped (overlap Alpaca)",
+     "rights": "founder-only internal research until Databento confirms multi-user/commercial rights", "cost_usd": 0,
+     "blocker": "founder enters the portal credit balance in the session (no balance API); operator session"},
     {"provider": "french", "access": "reachable", "licence": "CONDITIONAL: no stated licence; written permission not obtained",
      "proposal": "french-factors-1926-2023-b1: 6 objects (built, excluded by default)", "rights": "no redistribution",
      "cost_usd": 0, "blocker": "owner decision INCLUDE_CONDITIONAL=french-factors"},
@@ -132,9 +135,11 @@ CUSTODY_GATE = {
     "status": "OPEN on research-validation-v2; remediated locally by Codex, pending independent review and publication",
     "codex_remediation": {"commit": "9fc4c9afa31611b4d20f59771c6ddc22659bc555",
                           "finding": "test-environment mismatch (independently identified by Codex)",
-                          "state": "local integration commit; not on the remote and not visible to this agent; "
-                                   "pending independent review and publication",
+                          "state": "not on the remote and absent from every local repository searched 2026-12-14; "
+                                   "cannot be reviewed or integrated by this agent; pending publication by Codex",
                           "agent_action": "none: not duplicated; the failing test stays unchanged on this branch"},
+    "codex_arena_fixture": {"commit": "89e77c16429ef34c8d0ce3bdcd2340c056da0bfe",
+                            "state": "not on the remote and absent locally; unreviewed; isolated"},
     "test": "autotrader/tests/test_validation_custody.py::test_external_cli_returns_receipt_only",
     "observed": "receipt status 'denied': 'Frozen candidate executable or dependency context changed: environment'",
     "reproduced": "fails on e483645 and 419074d's parent; restored unchanged after 419074d had altered the test",
@@ -207,6 +212,31 @@ MODEL_INVENTORY = {
     "note": "pre-existing platform code; not Phase 2B-2I deliverables and not empirically qualified",
 }
 
+PHASE_3_ENTRY = {
+    "decision": "NOT ELIGIBLE; no Phase 3 work initiated",
+    "evaluated": "2026-12-14",
+    "requirements": [
+        {"id": "P3-SPEC", "requirement": "canonical Phase 3 specification and acceptance criteria",
+         "status": "absent from the repository; not invented here"},
+        {"id": "P3-DATA", "requirement": "acquired, verified, registered empirical datasets",
+         "status": "0 observations; founder provisioning session not yet run"},
+        {"id": "P3-CUSTODY", "requirement": "GATE-CUSTODY-001 closed and an independent holdout custodian",
+         "status": "open; Codex 9fc4c9a unavailable for review"},
+        {"id": "P3-QUAL", "requirement": "qualified inference procedures (Phase 1C.4/1C.5 confirmations)",
+         "status": "unsigned; nothing qualified"},
+        {"id": "P3-RIGHTS", "requirement": "data rights for collaborative use",
+         "status": "Alpaca/Databento founder-only; French unlicensed"},
+    ],
+    "partial_activities_eligible": "none with every individual prerequisite satisfied: each Phase 3 activity needs a "
+                                   "specification and acquired data",
+}
+
+ENVIRONMENT_FINDINGS = [
+    {"id": "ENV-FE-NODE26", "classification": "environment failure, not a defect",
+     "finding": "frontend vitest: 40 failures under Node 26.14 because Node's built-in localStorage global shadows "
+                "jsdom's; with NODE_OPTIONS=--no-experimental-webstorage all 277 pass; build passes"},
+]
+
 ROADMAP_ADDENDUM_001 = {
     "status": "future architectural requirements; NOT implemented in this phase",
     "document": "autotrader/MASTER_ROADMAP_ADDENDUM_001.md",
@@ -241,7 +271,8 @@ def build() -> dict:
             "models": model_requirements.matrix_document(), "completion": completion(ledger, cov),
             "phases": PHASES, "custody_gate": CUSTODY_GATE, "factor_alpha_mde": _alpha_record(),
             "qualification": QUALIFICATION, "model_inventory": MODEL_INVENTORY,
-            "roadmap_addendum_001": ROADMAP_ADDENDUM_001, "test_results": _test_results(),
+            "roadmap_addendum_001": ROADMAP_ADDENDUM_001, "phase_3_entry": PHASE_3_ENTRY,
+            "environment_findings": ENVIRONMENT_FINDINGS, "test_results": _test_results(),
             "phase2a_closed": False}
 
 

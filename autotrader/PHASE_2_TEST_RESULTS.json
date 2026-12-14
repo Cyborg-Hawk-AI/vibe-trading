@@ -1,12 +1,23 @@
 {
- "run": "2026-12-14 consolidated regression at the Phase 2 integration checkpoint",
- "tree": "419074d plus the commit that adds this file (working tree tested before commit)",
+ "run": "2026-12-14 consolidated regression at the final Phase 2 checkpoint (working tree tested before commit)",
  "runtime": "WSL Ubuntu, ~/venvs/vt1c4lock (Python 3.12.14, numpy 2.2.6, scipy 1.18.1), single-threaded BLAS",
  "command": "python -m pytest -q -rfs autotrader/tests autotrader/research_dev marketdata_live/tests",
- "passed": 597, "failed": 1, "skipped": 1, "duration_seconds": 399.15,
+ "passed": 600, "failed": 1, "skipped": 1, "duration_seconds": 436.32,
  "failures": [{"test": "autotrader/tests/test_validation_custody.py::test_external_cli_returns_receipt_only",
-               "gate": "GATE-CUSTODY-001", "status": "preserved unresolved, pending independent Codex remediation"}],
+               "gate": "GATE-CUSTODY-001", "classification": "pre-existing, test-environment mismatch per Codex",
+               "status": "unresolved on this branch; Codex 9fc4c9a not available for review"}],
  "skips": [{"test": "autotrader/tests/test_phase2a0.py (default Databento path)",
             "reason": "would build public proposals over the network; refusal cases run"}],
+ "other_suites": [
+  {"suite": "TradingAgents/tests", "runtime": "~/venvs/vtagentlock (Python 3.11.18, uv)",
+   "passed": 576, "failed": 0, "skipped": 2, "note": "skips: langchain_aws absent; live DeepSeek call needs a key"},
+  {"suite": "frontend (vitest, vite build)", "runtime": "Windows Node 26.14, npm ci --ignore-scripts from package-lock",
+   "passed": 277, "failed": 0, "build": "pass",
+   "note": "requires NODE_OPTIONS=--no-experimental-webstorage; without it 40 fail (environment, ENV-FE-NODE26)"},
+  {"suite": "agent/tests", "status": "NOT COMPLETED",
+   "classification": "dependency blocker + environment",
+   "note": "requirements-lock.txt pins longbridge==4.3.3, no longer offered on PyPI, so the hash-locked install fails; in the research venv all 80 modules fail collection (fastapi absent); a run with the remaining locked dependencies was stopped by the host for low memory and was not restarted"},
+  {"suite": "static analysis", "tool": "ruff F,E9 on changed files", "result": "pass"},
+  {"suite": "secret scan", "tool": "gitleaks protect --staged", "result": "recorded at commit"}],
  "interpretation": "implementation tests only; no empirical or statistical qualification is implied"
 }
