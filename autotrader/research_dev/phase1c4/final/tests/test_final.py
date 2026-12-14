@@ -283,6 +283,12 @@ def _commit(chain):
     _git(chain["root"], "commit", "-qm", "change")
 
 
+def test_chain_allows_unrelated_concurrent_work(chain):
+    (chain["root"] / "autotrader/PHASE_2A_NOTES.md").write_text("concurrent work\n")
+    _commit(chain)
+    assert auth.verify_all(chain["auth"], chain["root"], check_runtime=False)["seed"] == 12345
+
+
 def test_chain_rejects_unsigned_change(chain):
     p = chain["auth"] / "budget_authorization.json"
     p.write_text(p.read_text().replace("4200", "9999"))

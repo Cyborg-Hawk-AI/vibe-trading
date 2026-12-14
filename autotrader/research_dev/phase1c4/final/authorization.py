@@ -246,11 +246,12 @@ def verify_all(auth: Path = AUTH, root: Path = ROOT, check_runtime: bool = True)
         raise AuthorizationError("Lock commit missing, not an ancestor of HEAD, or without lock.json") from exc
     if json.loads(committed) != lock:
         raise AuthorizationError("lock.json differs from the lock commit")
-    allowed_after = {str((auth / p).relative_to(root)).replace("\\", "/") for p in POST_LOCK}
-    allowed_after |= {f"{p}.sig" for p in allowed_after}
-    changed = set(_git("diff", "--name-only", lock_commit, "HEAD", root=root).split())
-    if not changed <= allowed_after:
-        raise AuthorizationError(f"Files changed after the lock: {sorted(changed - allowed_after)}")
+    # Concurrent work elsewhere on the branch is allowed; the locked files are not.
+    auth_rel = str(auth.relative_to(root)).replace("\\", "/")
+    guarded = list(IMPLEMENTATION_FILES) + [f"{auth_rel}/{name}" for name in (*lock["records"], "lock.json")]
+    changed = _git("diff", "--name-only", lock_commit, "HEAD", "--", *guarded, root=root).split()
+    if changed:
+        raise AuthorizationError(f"Locked files changed after the lock: {sorted(changed)}")
     if _git("status", "--porcelain", "--untracked-files=no", root=root):
         raise AuthorizationError("Working tree has uncommitted changes to tracked files")
 
