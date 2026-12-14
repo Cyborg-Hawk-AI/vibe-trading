@@ -1,0 +1,7 @@
+{
+  "schema": "1c4-seed-reveal/1",
+  "seed": 0,
+  "salt_hex": "SAME SALT AS COMMITTED",
+  "lock_commit": "FULL 40-HEX LOCK COMMIT",
+  "revealed_at": "YYYY-MM-DDTHH:MM:SSZ"
+}

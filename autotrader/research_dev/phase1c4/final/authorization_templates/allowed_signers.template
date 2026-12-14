@@ -1,0 +1,4 @@
+# Copy to ../authorization/allowed_signers. Exactly two lines: the owner and the independent reviewer.
+# The public keys should be the ones published on each person's GitHub account (https://github.com/<login>.keys).
+OWNER_PRINCIPAL namespaces="vibe-trading-1c4" ssh-ed25519 AAAA...OWNER_PUBLIC_KEY
+REVIEWER_PRINCIPAL namespaces="vibe-trading-1c4" ssh-ed25519 AAAA...REVIEWER_PUBLIC_KEY
