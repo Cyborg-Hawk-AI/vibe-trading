@@ -1,8 +1,12 @@
 """Run disjoint pytest lanes in fresh environments and retain per-lane logs."""
 
 import argparse
+import hashlib
+import importlib.metadata
+import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -21,7 +25,7 @@ QUALIFICATION = tuple(
     )
 )
 OFFLINE = (
-    "agent/tests", "autotrader/tests", "tools/test_ci_env_var_gate.py",
+    "agent/tests", "autotrader/tests", "tools/test_ci_env_var_gate.py", "tools/test_regression_network.py",
     "autotrader/research_dev/phase1c4/tests", "autotrader/research_dev/phase1c4/final/tests",
     "autotrader/research_dev/phase1c5/tests", "marketdata_live/tests", "livetrader/tests",
 )
@@ -55,13 +59,41 @@ def run(name, output, cache):
             return subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
 
 
+def record_environment(output, cache):
+    lock = ROOT / "requirements-lock.txt"
+    discrepancies = []
+    for package, expected in re.findall(r"^([\w.-]+)==([^\s;]+)", lock.read_text(), re.M):
+        try:
+            observed = importlib.metadata.version(package)
+        except importlib.metadata.PackageNotFoundError:
+            observed = None
+        if observed != expected:
+            discrepancies.append({"package": package, "locked": expected, "installed": observed})
+    manifest = {
+        "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+        "python": sys.version,
+        "python_executable": sys.executable,
+        "platform": sys.platform,
+        "lock_sha256": hashlib.sha256(lock.read_bytes()).hexdigest(),
+        "lock_discrepancies": discrepancies,
+        "loader_cache_default": cache,
+        "openblas_num_threads": 1,
+        "lanes": LANES,
+    }
+    (output / "test-environment.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    return discrepancies
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("lanes", nargs="*", choices=tuple(LANES), default=None)
     parser.add_argument("--cache", choices=("0", "1"), default="0")
+    parser.add_argument("--require-lock", action="store_true")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
+    if record_environment(args.output, args.cache) and args.require_lock:
+        parser.exit(2, "Dependency versions differ from the repository lock; see test-environment.json.\n")
     codes = {name: run(name, args.output.resolve(), args.cache) for name in args.lanes or LANES}
     print(codes)
     return int(any(codes.values()))

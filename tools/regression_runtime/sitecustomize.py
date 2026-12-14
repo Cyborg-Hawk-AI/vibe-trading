@@ -47,12 +47,13 @@ def enforce(event, args):
     if event in {"socket.bind", "socket.connect", "socket.sendto", "socket.sendmsg"}:
         sock, address = args
         if sock.family == socket.AF_UNIX:
-            return
+            raise PermissionError("Named Unix socket operation blocked by regression lane")
         if lane != "loopback" or not isinstance(address, tuple):
             raise PermissionError("IP network operation blocked by regression lane")
         # The kernel receives the original address, so names cannot reach it.
-        if not ipaddress.ip_address(address[0]).is_loopback:
-            raise PermissionError("Non-loopback socket operation blocked by regression lane")
+        literal(address[0])
+        if address[0] == "localhost":
+            raise PermissionError("Socket operations require a numeric loopback address")
 
 
 socket.getaddrinfo = resolve_literal
