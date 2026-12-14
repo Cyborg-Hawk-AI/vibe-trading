@@ -42,6 +42,23 @@ independent review and its own confirmation.
 | Dependence-aware mixed-null FWER | not evaluated | Matrix of mixed nulls and alternatives with cross-correlation and serial dependence. Gate: FWER ≤ .05 over every configuration with simultaneous bounds, plus power against the oracle. |
 | Real-data persistence and data-sufficiency screens | not designed | A pre-registered screen deciding whether a real return series is in D2's scope. Persistence (D2 invalid at AR(.9)), effective sample size, fourth-moment adequacy for the Sharpe ratio, structural breaks. Calibrated on synthetic in-scope and out-of-scope processes for false-pass and false-refusal rates. Runs only on pre-2024 development data until a separate authority covers protected periods. |
 
+## Phase 1C.5 development update (2026-12-14)
+
+The table above was written before Phase 1C.5 ran. The development dispositions are in
+`../../phase1c5/RESULTS.md` and the closeout in `../../PHASE_1C_CLOSEOUT.md`.
+
+- **Development-supported:**
+  - EWC_T factor alpha;
+  - D2 tails at levels ≥ 2.5e-4;
+  - BH (PRDS) and BY FDR control;
+  - single-use holdout selection.
+- **Failed:**
+  - the matched-studentized moving-block max-t;
+  - the eligibility screen's calibration criterion;
+  - Bonferroni and Holm on D2, which failed the strict FWER rule marginally.
+- **Qualified:** nothing. The governance capability registry is
+  `../../phase1c5/governance.py`.
+
 ## Authorities
 
 - Statistical qualification of D2 needs the independent reviewer's decision after the locked
