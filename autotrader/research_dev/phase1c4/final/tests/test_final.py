@@ -342,3 +342,37 @@ def test_repository_has_no_authorization_yet():
     """No approval, seed or budget exists in the repository: the runner must refuse."""
     with pytest.raises(auth.AuthorizationError):
         auth.verify_all()
+
+
+def test_signing_helper_builds_a_verifiable_chain(tmp_path):
+    from autotrader.research_dev.phase1c4.final import sign
+    root = tmp_path / "repo"
+    for rel in auth.IMPLEMENTATION_FILES:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(auth.ROOT / rel, root / rel)
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "impl")
+    okey, _ = _keys(tmp_path, "owner")
+    rkey, _ = _keys(tmp_path, "reviewer")
+    A = root / "autotrader/research_dev/phase1c4/final/authorization"
+    run = lambda *args: sign.main(["--auth-dir", str(A), *args], root=root)  # noqa: E731
+    run("owner-designate", "--key", str(okey), "--owner-principal", "owner@test", "--reviewer-principal",
+        "reviewer@test", "--reviewer-name", "R", "--reviewer-github", "r", "--reviewer-pubkey", f"{rkey}.pub")
+    with pytest.raises(SystemExit):
+        run("reviewer-approve", "--key", str(rkey), "--principal", "reviewer@test")  # no attestation
+    run("reviewer-approve", "--key", str(rkey), "--principal", "reviewer@test", "--i-attest")
+    run("reviewer-commit", "--key", str(rkey), "--seed-file", str(tmp_path / "secret.json"))
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "pre-lock")
+    auth.write_lock(A, root)
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "lock")
+    lock = _git(root, "rev-parse", "HEAD")
+    run("reviewer-reveal", "--key", str(rkey), "--seed-file", str(tmp_path / "secret.json"), "--lock-commit", lock)
+    run("owner-budget", "--key", str(okey), "--lock-commit", lock)
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "reveal and budget")
+    facts = auth.verify_all(A, root, check_runtime=False)
+    assert facts["seed"] == json.loads((tmp_path / "secret.json").read_text())["seed"]
+    assert facts["budget"] == {"cpu_seconds": 4200, "ram_mib": 512, "storage_mib": 100, "workers": 3, "usd": 0}

@@ -9,6 +9,65 @@ Claude prepared this package and cannot approve, sign, supply the seed or attest
 Codex wrote the unrecoverable implementation, so it cannot review this one as an independent
 party either.
 
+## Minimum signing steps (added 2026-12-14): two rounds, four signatures
+
+As of `a626ddf`, no reviewer identity, reviewer public key or signed record exists; neither
+GitHub nor this machine holds one. This machine has no SSH key at all. A statement in chat
+that review was obtained is not a record the runner can verify, and Claude will not sign for
+anyone. `final/sign.py` makes each signature one command (tested end to end in
+`test_signing_helper_builds_a_verifiable_chain`). Run every command from a checkout of
+`research-validation-v2` with `PYTHONPATH=$PWD`.
+
+**Round 1, before the lock**
+
+- **Reviewer**, on their own machine, after reviewing `67757ca` (or any later commit with the
+  same digests). Keep `~/vt1c4-seed.json` secret and offline.
+
+  ```bash
+  ssh-keygen -t ed25519 -f ~/.ssh/vt1c4_reviewer -C reviewer        # if no key yet
+  python -m pytest -q autotrader/research_dev/phase1c4/final/tests   # expect 48 passed
+  python -m autotrader.research_dev.phase1c4.final.sign reviewer-approve --key ~/.ssh/vt1c4_reviewer \
+      --principal REVIEWER_EMAIL --notes "what was reviewed" --i-attest
+  python -m autotrader.research_dev.phase1c4.final.sign reviewer-commit --key ~/.ssh/vt1c4_reviewer \
+      --seed-file ~/vt1c4-seed.json
+  ```
+
+  The reviewer then sends Jackie four public files plus their public key:
+  `approval.json(.sig)`, `seed_commitment.json(.sig)` and `vt1c4_reviewer.pub`.
+- **Owner (Jackie)**, in WSL on this machine, in `~/projects/vt-1c4-confirm`:
+
+  ```bash
+  ssh-keygen -t ed25519 -f ~/.ssh/vt1c4_owner -C owner               # once
+  python -m autotrader.research_dev.phase1c4.final.sign owner-designate --key ~/.ssh/vt1c4_owner \
+      --owner-principal OWNER_EMAIL --reviewer-principal REVIEWER_EMAIL --reviewer-name "NAME" \
+      --reviewer-github LOGIN --reviewer-pubkey /path/vt1c4_reviewer.pub
+  ```
+
+- **Executor (Claude):**
+  1. Commit the records.
+  2. Run `authorization verify-pre-lock`, then `authorization lock`.
+  3. Commit and push the lock commit, **L**.
+
+**Round 2, after L is on GitHub**
+
+- **Reviewer:**
+
+  ```bash
+  python -m autotrader.research_dev.phase1c4.final.sign reviewer-reveal --key ~/.ssh/vt1c4_reviewer \
+      --seed-file ~/vt1c4-seed.json --lock-commit L
+  ```
+
+- **Owner**, signing the budget Jackie approved in writing (4,200 CPU-s, 512 MiB, 100 MiB,
+  3 workers, USD 0, valid for 7 days):
+
+  ```bash
+  python -m autotrader.research_dev.phase1c4.final.sign owner-budget --key ~/.ssh/vt1c4_owner --lock-commit L
+  ```
+
+- **Executor:** commit both records. Then run `verify`, `runner run`, `assess`, and publish
+  (see the end of this document). No further human step is needed until the reviewer's
+  qualification decision.
+
 ## What is being approved
 
 | Item | Value |
@@ -53,7 +112,7 @@ git clone https://github.com/Cyborg-Hawk-AI/vibe-trading && cd vibe-trading
 git checkout 67757cae5d3321414ddeaa451bd8d0d7c0151dff
 uv venv -p 3.12.14 .venv && uv pip install -p .venv/bin/python -r autotrader/requirements.txt numpy==2.2.6 scipy==1.18.1
 export PYTHONPATH=$PWD OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-.venv/bin/python -m pytest -q autotrader/research_dev/phase1c4/final/tests      # expect 47 passed
+.venv/bin/python -m pytest -q autotrader/research_dev/phase1c4/final/tests      # expect 48 passed
 .venv/bin/python -m autotrader.research_dev.phase1c4.final.authorization digests  # must equal the table above
 
 # 1. Owner: designation (fingerprint: ssh-keygen -l -E sha256 -f reviewer.pub)
