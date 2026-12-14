@@ -22,6 +22,13 @@ def _reset_env_config():
     reset_env_config()
 
 
+@pytest.fixture(autouse=True)
+def _isolate_loader_cache(request, monkeypatch, tmp_path):
+    """Keep cache hits within each mocked provider case, even with caching enabled."""
+    if request.path.stem.endswith("_loader"):
+        monkeypatch.setenv("VIBE_TRADING_DATA_CACHE_ROOT", str(tmp_path / "loader-cache"))
+
+
 @pytest.fixture
 def synthetic_dates_in_protected_window(monkeypatch):
     """Run loader unit tests whose synthetic fixtures predate the protected-date boundary.
