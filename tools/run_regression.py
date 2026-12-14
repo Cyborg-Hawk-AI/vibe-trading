@@ -33,7 +33,7 @@ LANES = {
     "offline": ("offline", OFFLINE, (*LOOPBACK, *NUMERIC, *QUALIFICATION)),
     "numeric": ("numeric", NUMERIC, ()),
     "loopback": ("loopback", LOOPBACK, ()),
-    "qualification": ("offline", QUALIFICATION, ()),
+    "qualification": ("kernel-deny-ip", QUALIFICATION, ()),
 }
 
 
@@ -55,6 +55,11 @@ def run(name, output, cache):
             "-vv", "--tb=short", "-o", "console_output_style=classic",
             *(f"--ignore={path}" for path in excludes), *paths,
         ]
+        if name == "qualification":
+            # Signed replay measures importable startup hooks. Use kernel socket
+            # denial inherited by children without adding an interpreter hook.
+            env["PYTHONPATH"] = os.pathsep.join(map(str, (ROOT, ROOT / "agent")))
+            command[1:3] = [str(ROOT / "tools/regression_runtime/deny_ip_sockets.py")]
         with (output / f"{name}.log").open("w") as log:
             return subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
 
