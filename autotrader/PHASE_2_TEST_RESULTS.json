@@ -1,0 +1,12 @@
+{
+ "run": "2026-12-14 consolidated regression at the Phase 2 integration checkpoint",
+ "tree": "419074d plus the commit that adds this file (working tree tested before commit)",
+ "runtime": "WSL Ubuntu, ~/venvs/vt1c4lock (Python 3.12.14, numpy 2.2.6, scipy 1.18.1), single-threaded BLAS",
+ "command": "python -m pytest -q -rfs autotrader/tests autotrader/research_dev marketdata_live/tests",
+ "passed": 597, "failed": 1, "skipped": 1, "duration_seconds": 399.15,
+ "failures": [{"test": "autotrader/tests/test_validation_custody.py::test_external_cli_returns_receipt_only",
+               "gate": "GATE-CUSTODY-001", "status": "preserved unresolved, pending independent Codex remediation"}],
+ "skips": [{"test": "autotrader/tests/test_phase2a0.py (default Databento path)",
+            "reason": "would build public proposals over the network; refusal cases run"}],
+ "interpretation": "implementation tests only; no empirical or statistical qualification is implied"
+}

@@ -201,3 +201,19 @@ def test_status_document_is_measured_and_closed_false(tmp_path, monkeypatch):
     for name in ("DATABENTO_API_KEY", "APCA_API_SECRET_KEY", "BEA_API_KEY"):
         value = os.environ.get(name)
         assert not value or value not in text
+
+
+def test_factor_alpha_mde_known_answer():
+    """Corrected handoff figure: 0.089%/day (n=1000, nu=40, one-sided .05, power .8, AR(1)=.1, sd 1%/day)."""
+    m = sp.mde_alpha(1000, 0.01, (0.03, 0.01, 0.01), lrv_ratio=sp.lrv_ratio_ar1(0.1))
+    assert m == pytest.approx(0.000886574, rel=1e-6)
+    assert sp.ewc_nu(1000) == 40
+    rec = phase2a_status._alpha_record()
+    assert rec["value_per_day"] == pytest.approx(m) and 0.79 < rec["power_at_mde"] < 0.83
+    assert "NOT evidence of alpha" in rec["interpretation"]
+
+
+def test_custody_gate_reported_open_and_nothing_qualified():
+    assert phase2a_status.CUSTODY_GATE["status"].startswith("OPEN")
+    assert not any(q["qualified"] for q in phase2a_status.QUALIFICATION)
+    assert "NOT implemented" in phase2a_status.ROADMAP_ADDENDUM_001["status"]

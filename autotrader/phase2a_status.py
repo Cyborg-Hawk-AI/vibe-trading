@@ -118,13 +118,107 @@ def completion(ledger: dict, cov: dict) -> list[dict]:
         {"item": "2A.0.4 sufficiency", "status": "prospective only", "evidence": "sufficiency_plan.feasibility_matrix"},
         {"item": "2A.0.5 economics", "status": "contract implemented; spreads/impact are assumptions",
          "evidence": "economics.contract (verified fees, assumed spreads)"},
-        {"item": "2A.0.6 custody", "status": "snapshots implemented; independent custody NOT established",
+        {"item": "2A.0.6 custody", "status": "snapshots implemented; independent custody NOT established; GATE-CUSTODY-001 open",
          "evidence": "research_snapshot (tests); custody section"},
         {"item": "2A.0.7 model integration", "status": "data-side matrix only",
          "evidence": "model_requirements; Phase 2B-2I library absent"},
         {"item": "2A governance", "status": "implemented, fail-closed",
          "evidence": "research_registration, phase1c5.governance.request_validation, registry search budgets"},
     ]
+
+
+CUSTODY_GATE = {
+    "id": "GATE-CUSTODY-001", "status": "OPEN (unresolved qualification gate)",
+    "test": "autotrader/tests/test_validation_custody.py::test_external_cli_returns_receipt_only",
+    "observed": "receipt status 'denied': 'Frozen candidate executable or dependency context changed: environment'",
+    "reproduced": "fails on e483645 and 419074d's parent; restored unchanged after 419074d had altered the test",
+    "agent_diagnosis_unverified": "candidate_identity._RUNTIME_ENVIRONMENT (TZ, thread counts, AUTOTRADER_LLM_DISABLE) "
+                                  "is frozen from the test process; the CLI subprocess receives only PATH and "
+                                  "AUTOTRADER_LLM_DISABLE=1, so the contexts differ unless the parent matches. Passes "
+                                  "14/14 when the parent runs with AUTOTRADER_LLM_DISABLE=1 and no thread variables.",
+    "remediation_owner": "independent Codex remediation (not the implementation agent)",
+    "blocks": ["Class D holdout custody", "independent validation releases", "any qualification relying on custody"],
+}
+
+ALPHA_MDE_RECORD = {
+    "value_per_day": None, "value_annual_252": None, "corrected_from": "0.11%/day (handoff draft, superseded)",
+    "method": "one-sided EWC t: MDE = (t_{nu,1-a} + t_{nu,power}) * sqrt(Omega/gamma0 / n) * sigma_e * sqrt(1 + theta'theta)",
+    "assumptions": {"n": 1000, "nu": 40, "alpha_one_sided": 0.05, "power": 0.8, "residual_sd_daily": 0.01,
+                    "residual_AR1": 0.1, "Omega_over_gamma0": (1 + 0.1) / (1 - 0.1),
+                    "factor_sharpes_daily": [0.03, 0.01, 0.01],
+                    "design": "HYPOTHETICAL three-factor design; no factor data acquired or registered"},
+    "estimator_status": "ALPHA_EWC_T development-supported (Phase 1C.5), NOT qualified",
+    "reproduce": "python -c \"from autotrader.sufficiency_plan import mde_alpha, lrv_ratio_ar1; "
+                 "print(mde_alpha(1000, .01, (.03, .01, .01), lrv_ratio=lrv_ratio_ar1(.1)))\"",
+    "test": "autotrader/tests/test_phase2a0.py::test_factor_alpha_mde_known_answer",
+    "interpretation": "a design threshold for a future registered study; NOT evidence of alpha",
+}
+
+QUALIFICATION = [
+    {"check": "research sufficiency", "result": "prospective only: equities/ETF daily marginal, crypto insufficient, "
+     "factors sufficient (licence deferred); no empirical data", "qualified": False},
+    {"check": "multiple-testing exposure", "result": "BH/BY development-supported to K=1000; FWER procedures not; "
+     "registration max_evaluations and journal search budget enforced", "qualified": False},
+    {"check": "leakage", "result": "pre-2024 boundary, snapshot identity and eligibility refusals tested on synthetic "
+     "fixtures; custody gate GATE-CUSTODY-001 open", "qualified": False},
+    {"check": "walk-forward validation", "result": "stats/walkforward.py implemented (purged, refitting); not run on "
+     "real data (none acquired)", "qualified": False},
+    {"check": "untouched holdouts", "result": "none exist: no independent custodian, custody gate open; all pre-2024 "
+     "data will be development-visible", "qualified": False},
+    {"check": "parameter stability", "result": "not evaluable without acquired data", "qualified": False},
+    {"check": "net-of-cost profitability", "result": "not evaluable; only break-even requirements (economics) exist. "
+     "No strategy has been evaluated", "qualified": False},
+]
+
+PHASES = [
+    {"phase": "1C", "status": "development complete; NOT qualified", "evidence": "research_dev/PHASE_1C_CLOSEOUT.md",
+     "blocker": "reviewer/owner signatures for the locked confirmations"},
+    {"phase": "2A.0.1 acquisition", "status": "not started (0 observations)", "evidence": "acquisition section",
+     "blocker": "founder operator session: sudo password + typed APPROVE per batch"},
+    {"phase": "2A.0.2-2A.0.7", "status": "implemented, awaiting data", "evidence": "completion section",
+     "blocker": "acquisition"},
+    {"phase": "2A governance", "status": "implemented, fail-closed", "evidence": "phase1c5/governance.py, "
+     "research_registration.py", "blocker": "GATE-CUSTODY-001 for holdout custody"},
+    {"phase": "2B-2I model library", "status": "not started here", "evidence": "no Phase 2B-2I specification or Yaz "
+     "commits on research-validation-v2; existing platform modules inventoried (model_inventory)",
+     "blocker": "Yaz's library and the phase acceptance criteria must be published to the repository"},
+]
+
+MODEL_INVENTORY = {
+    "genetic_optimization": "strategy_space.py (genome, mutate, crossover), optimize_loop.py (evolutionary search)",
+    "benchmarking_simulation": "simulator.py (genome x sleeve), execution_evidence.py",
+    "machine_learning": "edge_model.py (walk-forward logistic regression), quantum/kernel.py (benchmark only)",
+    "causal_features": "edge_features.py, strategy_space.SignalEngine indicators",
+    "walk_forward_and_selection": "stats/walkforward.py, stats/overfitting.py (PSR/DSR/PBO, diagnostics only)",
+    "power_and_multiplicity": "stats/power.py, stats/multiplicity.py, sufficiency_plan.py",
+    "portfolio_optimization": "quantum/qubo.py (capital allocation QUBO; exploratory)",
+    "not_present": ["classical AR/ARIMA forecasts", "cointegration", "regime models", "covariance shrinkage",
+                    "factor-model estimation library"],
+    "note": "pre-existing platform code; not Phase 2B-2I deliverables and not empirically qualified",
+}
+
+ROADMAP_ADDENDUM_001 = {
+    "status": "future architectural requirements; NOT implemented in this phase",
+    "document": "autotrader/MASTER_ROADMAP_ADDENDUM_001.md",
+    "requirements": ["lower-frequency systematic strategies, not latency arbitrage",
+                     "realistic spreads, slippage, fees, market impact and liquidity constraints",
+                     "cloud execution resilience and independent risk controls",
+                     "expansion to equities, futures, options, FX, fixed income and event markets incl. Kalshi sports",
+                     "market-specific statistical, regulatory and execution qualification"],
+}
+
+
+def _test_results() -> dict | None:
+    path = Path(__file__).resolve().parent / "PHASE_2_TEST_RESULTS.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def _alpha_record() -> dict:
+    a = ALPHA_MDE_RECORD["assumptions"]
+    m = sufficiency_plan.mde_alpha(a["n"], a["residual_sd_daily"], tuple(a["factor_sharpes_daily"]),
+                                   lrv_ratio=a["Omega_over_gamma0"], alpha=a["alpha_one_sided"], power=a["power"])
+    return dict(ALPHA_MDE_RECORD, value_per_day=m, value_annual_252=m * 252,
+                power_at_mde=sufficiency_plan.power_at(m / a["residual_sd_daily"], a["n"], lrv_ratio=a["Omega_over_gamma0"]))
 
 
 def build() -> dict:
@@ -135,6 +229,9 @@ def build() -> dict:
             "feasibility": sufficiency_plan.feasibility_matrix(), "economics": economics.contract(),
             "snapshots": research_snapshot.registry(SNAPSHOTS), "custody": custody(),
             "models": model_requirements.matrix_document(), "completion": completion(ledger, cov),
+            "phases": PHASES, "custody_gate": CUSTODY_GATE, "factor_alpha_mde": _alpha_record(),
+            "qualification": QUALIFICATION, "model_inventory": MODEL_INVENTORY,
+            "roadmap_addendum_001": ROADMAP_ADDENDUM_001, "test_results": _test_results(),
             "phase2a_closed": False}
 
 

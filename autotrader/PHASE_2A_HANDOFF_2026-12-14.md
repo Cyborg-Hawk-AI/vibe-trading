@@ -68,9 +68,11 @@ cross-sectional and portfolio claims are refused (`model_requirements`).
   exact ν, a factor-alpha design with loading uncertainty, and the cohort feasibility matrix.
 - **Model-to-data matrix** (`autotrader/model_requirements.py`): 14 model families, with fail-closed
   compatibility checks.
-- **Custody test fix.** `test_external_cli_returns_receipt_only` failed whenever the parent's runtime
-  variables differed from the subprocess's minimal environment. The custodian correctly refused a
-  changed context; the test was not hermetic. The subprocess now inherits exactly the frozen variables.
+- **Custody test (superseded).** Commit `419074d` changed `test_external_cli_returns_receipt_only` so the
+  subprocess inherited the frozen runtime variables. On the founder's instruction, the original test was
+  restored in the next commit. The failure stays as an **open qualification gate, GATE-CUSTODY-001**,
+  pending independent Codex remediation. The agent's unverified diagnosis is recorded in
+  `PHASE_2A_STATUS.json`.
 
 ## Prospective feasibility
 Prospective only, from planned cohorts. D2 is development-supported, not qualified.
