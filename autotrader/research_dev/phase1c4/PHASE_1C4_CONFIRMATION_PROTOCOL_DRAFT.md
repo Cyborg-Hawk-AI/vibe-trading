@@ -1,5 +1,7 @@
 # Phase 1C.4 confirmation protocol — DRAFT for independent review
 
+> **Superseded (2026-12-14)** by `final/PROTOCOL.md`: 200,000 replications per core cell, 72.2M trials, signed authorization chain. Approval package: `final/APPROVAL_PACKAGE.md`. This draft is kept unchanged below as the development-stage record.
+
 **Status: draft. Not locked, not seeded, not authorized, not launched.** Prepared from the
 development evidence in `PHASE_1C4_DEV_RESULTS.md`. Locking requires an independent reviewer to
 accept or amend this text *before* any confirmation outcome exists. Amendments after the lock need

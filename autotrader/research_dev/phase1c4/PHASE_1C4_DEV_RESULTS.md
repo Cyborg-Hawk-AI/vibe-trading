@@ -296,6 +296,8 @@ Deviations: `results/deviations.json` (three entries, none statistical).
 
 ## 10. Next assignment (exact)
 
+> **Update 2026-12-14:** the confirmation package is implemented, tested and benchmarked in `final/` (reconstruction, implementation commit `67757ca`). What remains is the signed authorization sequence in `final/APPROVAL_PACKAGE.md`.
+
 See `PHASE_1C4_CONFIRMATION_PROTOCOL_DRAFT.md`. The independent reviewer should:
 1. review this development evidence and the draft;
 2. decide prospectively on the §6 feasibility risks; any method change is a new development cycle;
