@@ -178,7 +178,7 @@ def signal(p: Panel, kind: str, L: int, delay: int = 0) -> np.ndarray:
 
 def targets(p: Panel, feat: dict, sig: np.ndarray, vol_target: float, only: list[str] | None = None) -> np.ndarray:
     """Equal capital per eligible asset; eligible = open(t), close(t-1), signal, ADV (and sigma if targeting)."""
-    elig = np.isfinite(p.open) & np.isfinite(feat["prev_close"]) & np.isfinite(sig) & np.isfinite(feat["adv"])
+    elig = np.isfinite(p.open) & np.isfinite(feat["prev_close"]) & np.isfinite(sig) & (np.nan_to_num(feat["adv"]) > 0)
     if vol_target:
         elig &= np.isfinite(feat["sigma"]) & (feat["sigma"] > 0)
     if only is not None:
@@ -202,7 +202,14 @@ def cost_rates(p: Panel, feat: dict) -> tuple[np.ndarray, np.ndarray]:
     Y = np.where(major, economics.ASSUMED["CRYPTO_MAJOR"]["impact_Y"][base], economics.ASSUMED["CRYPTO_ALT"]["impact_Y"][base])
     with np.errstate(all="ignore"):
         k = Y[None, :] * (feat["sigma"] / math.sqrt(365)) / np.sqrt(feat["adv"])
-    return np.broadcast_to(fee + hs, p.open.shape), np.nan_to_num(k, nan=0.0)
+    return np.broadcast_to(fee + hs, p.open.shape), np.where(np.isnan(k), 0.0, k)   # +inf kept: no volume
+
+
+def _impact(k: np.ndarray, q: np.ndarray) -> np.ndarray:
+    """Per-side impact rate k*sqrt(q), 0 when nothing trades, capped at 100% of the traded notional (deviation D1)."""
+    with np.errstate(all="ignore"):
+        v = k * np.sqrt(q)
+    return np.where(q > 0, np.minimum(np.nan_to_num(v, nan=1.0, posinf=1.0), 1.0), 0.0)
 
 
 def simulate(p: Panel, w: np.ndarray, horizon: int, fixed: np.ndarray, k: np.ndarray, *, mult: float = 1.0,
@@ -223,7 +230,7 @@ def simulate(p: Panel, w: np.ndarray, horizon: int, fixed: np.ndarray, k: np.nda
             tgt = w[t]
             dx = np.abs(tgt - x)
             traded = dx.sum()
-            cost = float(np.sum(dx * (fixed[t] + k[t] * np.sqrt(dx * aum)))) * mult
+            cost = float(np.sum(dx * (fixed[t] + _impact(k[t], dx * aum)))) * mult
             x = tgt.copy()
         else:  # assets that became untradeable since the last rebalance are already exited below
             pass
@@ -234,7 +241,7 @@ def simulate(p: Panel, w: np.ndarray, horizon: int, fixed: np.ndarray, k: np.nda
             forced += int(miss.sum())
             r[miss] = np.where(np.isfinite(fallback[miss]), fallback[miss], 0.0)
             sell = x[miss] * (1 + r[miss])
-            cost += float(np.sum(sell * (fixed[t][miss] + k[t][miss] * np.sqrt(sell * aum)))) * mult
+            cost += float(np.sum(sell * (fixed[t][miss] + _impact(k[t][miss], sell * aum)))) * mult
             traded += float(sell.sum())
         r = np.where(x > 0, r, 0.0)
         g = float(np.dot(x, r))
@@ -285,7 +292,7 @@ def ewc_mean_test(x: np.ndarray) -> dict:
     from autotrader.research_dev.phase1c5 import common
     t, nu, est, se = common.d2_t(np.asarray(x, float)[None, :], "mean")
     t, est, se = float(t[0]), float(est[0]), float(se[0])
-    p = float(st.t.sf(t, nu)) if np.isfinite(t) else 1.0
+    p = float(st.t.sf(t, nu)) if np.isfinite(t) else 1.0   # refusal never rejects
     return {"estimate": est, "se": se, "t": t, "nu": int(nu), "p_one_sided": p}
 
 
@@ -310,7 +317,7 @@ def jensen_alpha(y: np.ndarray, factors: np.ndarray) -> dict:
     se = float(math.sqrt(common.ewc_lrv(infl[None, :], nu)[0] / n))
     t = coef[0] / se
     return {"alpha_daily": float(coef[0]), "alpha_annual": float(coef[0] * 365), "se": se, "t": float(t),
-            "p_one_sided": float(st.t.sf(t, nu)), "betas": [float(b) for b in coef[1:]], "nu": int(nu)}
+            "p_one_sided": float(st.t.sf(t, nu)) if np.isfinite(t) else 1.0, "betas": [float(b) for b in coef[1:]], "nu": int(nu)}
 
 
 def mde(x: np.ndarray, alpha: float = .05, power: float = .80, tests: int = 1) -> float:

@@ -103,3 +103,16 @@ def test_jensen_alpha_matches_the_development_ewc_t_rule_at_a_tabled_n():
     y = 0.1 + 0.8 * f[:, 0] + g.normal(0, 1, 252)
     ours, ref = M.jensen_alpha(y, f), dev.single_alpha(y, f, rule="EWC_T")
     assert abs(ours["alpha_daily"] - ref["alpha"]) < 1e-12 and abs(ours["se"] - ref["se"]) < 1e-12
+
+
+def test_zero_volume_asset_is_not_entered_and_impact_is_capped():
+    f = synthetic(T=300)
+    f.loc[f["symbol"] == "A03/USD", "volume"] = 0.0
+    p = M.panel_from_frame(f)
+    feat = M.features(p)
+    fixed, k = M.cost_rates(p, feat)
+    w = M.targets(p, feat, M.signal(p, "long", 1), 0.0)
+    assert (w[:, p.symbols.index("A03/USD")] == 0).all()
+    assert np.isinf(k[:, p.symbols.index("A03/USD")][40:]).all()
+    assert M._impact(np.array([np.inf, 1e-3, np.inf]), np.array([5.0, 4.0, 0.0])).tolist() == [1.0, 2e-3, 0.0]
+    assert np.isfinite(M.simulate(p, w, 1, fixed, k)["net"]).all()

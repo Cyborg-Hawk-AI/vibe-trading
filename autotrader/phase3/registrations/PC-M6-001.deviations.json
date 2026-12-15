@@ -1,0 +1,9 @@
+{
+ "family": "PC-M6-001",
+ "deviations": [
+  {"id": "D1", "recorded": "2026-12-15",
+   "what": "Implementation defect found on the first run on the registered snapshot: an asset whose 30-day median Alpaca dollar volume was zero produced an infinite impact coefficient, overflowing the cost and making net returns non-finite; the run stopped before any result file or metric was produced.",
+   "fix": "Eligibility now requires positive 30-day median venue dollar volume (no entry without liquidity); the per-side impact cost of any trade is capped at 100% of the traded notional; a non-finite test statistic gives p = 1 (refusal never rejects).",
+   "outcome_exposure": "None. The diagnostic that located the defect printed only finiteness flags, configuration identifiers and one date; no return, Sharpe, p-value or test statistic was computed or viewed. The registration (grid, protocol, criteria, seeds) is unchanged."}
+ ]
+}
