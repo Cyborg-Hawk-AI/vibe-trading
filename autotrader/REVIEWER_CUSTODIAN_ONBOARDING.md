@@ -105,16 +105,19 @@ If anyone, including the founder, asks you to:
 
 **decline**, and record that in your review notes.
 
-## 4. What you are approving (as of commit `ce2cabe` + this change; confirm against the founder's message)
+## 4. What you are approving (Phase 1C.5 revised to `1C.5-final.2` by the independent model-risk remediation `a1c979e`; confirm against the founder's message)
 
 | Item | Phase 1C.4 | Phase 1C.5 |
 |---|---|---|
-| Protocol SHA-256 | `a8ffe2ed396fd4d3c869ef2948c42a0ff3bd68f9d8c67249e3d09d70d06b350a` | `4ed4b8b1dc0b7261dc702684c513ec8ef8a12eb86572b843e9fc06510898acb5` |
-| Implementation digest | `4d1d0a5f303af7482806c9797b1e5ceca709a11850976504353e562a23140d1a` | `a487e786fc1d8f0dff0111374cb67372a7bb6a156d7ef7ad1de04780c430f8fd` |
+| Protocol SHA-256 | `a8ffe2ed396fd4d3c869ef2948c42a0ff3bd68f9d8c67249e3d09d70d06b350a` | `ae6ada1184a0085406cf864336ff49d84d5c034b426cc0de263ced3d7bedee6c` |
+| Implementation digest | `4d1d0a5f303af7482806c9797b1e5ceca709a11850976504353e562a23140d1a` | `87933dbf5a1487bfb45b672683af92e7daa85fafb14d01e234a3c9586a149bfc` |
 | Matrix digest | `479155b592bd01916da5aadd3451330b15037c843fd39c16e2190bb0935fba61` | `b8ac49cb42f822d7c275f03d35621c904218c06bfb73f8cd1759b652c1dfb52a` |
 | Work | 380 cells, 72.2M trials | 86 cells, 43.8M replications |
 | Proposed budget (founder signs) | 4,200 CPU-s, 512 MiB, 100 MiB, 3 workers, $0 | 9,000 CPU-s, 1,536 MiB, 50 MiB, 3 workers, $0 |
 | Signature namespace | `vibe-trading-1c4` | `vibe-trading-1c5` |
+| Signed output directory | (not bound) | `/home/jacki/projects/astrid-research/confirmations/1c5-run` (its SHA-256 is bound into the budget) |
+
+Any earlier 1C.5 approval (version `final.1`, protocol `4ed4b8b1…`) is void: the remediation changed the executable and protocol, which needs fresh signatures and a fresh lock.
 
 Read first:
 - `research_dev/phase1c4/final/APPROVAL_PACKAGE.md`, which covers the risks you are asked to accept;
@@ -236,23 +239,48 @@ $P4 reviewer-reveal --key ~/.ssh/vt_reviewer --seed-file ~/vt-seeds/1c4.json --l
 $P5 reviewer-reveal --key ~/.ssh/vt_reviewer --seed-file ~/vt-seeds/1c5.json --lock-commit <L>
 # founder:
 $P4 owner-budget --key ~/.ssh/vt_owner --lock-commit <L>
-$P5 owner-budget --key ~/.ssh/vt_owner --lock-commit <L>
+$P5 owner-budget --key ~/.ssh/vt_owner --lock-commit <L> --output /home/jacki/projects/astrid-research/confirmations/1c5-run
 ```
 
-The executor commits the four records and runs both confirmations under the signed caps. Expect
+The executor commits the four records and runs both confirmations under the signed caps. 1C.5 runs only in `/home/jacki/projects/astrid-research/confirmations/1c5-run`. Expect
 about 25 + 50 minutes. It then publishes the raw results and the assessors' output.
 
 ### Session 3: qualification decisions (reviewer only)
 
-1. Re-run both assessors yourself:
+1. Sign the completed 1C.5 checkpoint first (new in final.2). Check `/home/jacki/projects/astrid-research/confirmations/1c5-run/ledger.json` against the published
+   status, then run:
+   `ssh-keygen -Y sign -f ~/.ssh/vt_reviewer -n vibe-trading-1c5 /home/jacki/projects/astrid-research/confirmations/1c5-run/ledger.json`.
+   Keep `sha256sum /home/jacki/projects/astrid-research/confirmations/1c5-run/ledger.json` in your own records. Refuse any later request to "resume" from an older
+   ledger: that would be a rollback. If a run stopped abruptly (ledger status `running`), do not sign it until
+   resource use has been independently reconciled.
+2. Re-run both assessors yourself (you may assess a copy):
    - `python -m autotrader.research_dev.phase1c4.final.assess <run-dir>`;
-   - `python -m autotrader.research_dev.phase1c5.final.assess <run-dir>`.
-2. Write `decision.json` in each `authorization/` folder. List each claim (1C.4 mean and Sharpe;
+   - `python -m autotrader.research_dev.phase1c5.final.assess <run-dir> --checkpoint-sha256 <your retained digest>`.
+3. Write `decision.json` in each `authorization/` folder. List each claim (1C.4 mean and Sharpe;
    C5-A, B1, B2, C) as `qualified` or `not_qualified`, with your reasons.
-3. Sign each file with `ssh-keygen -Y sign -f ~/.ssh/vt_reviewer -n vibe-trading-1c4` or
+4. Sign each file with `ssh-keygen -Y sign -f ~/.ssh/vt_reviewer -n vibe-trading-1c4` or
    `-n vibe-trading-1c5`.
 
 A numerical pass does not oblige you to qualify a claim. A numerical fail cannot be qualified.
+
+
+### Session 3b: dataset evidence pinning (reviewer; needed before any formal Phase 3 discovery)
+
+The remediated intake (`phase3.pathways.eligibility`) only trusts dataset evidence records whose canonical
+digest you supply from your own records. Nothing in the repository can pin them for you.
+
+1. The founder sends `~/projects/astrid-research/qualification/dataset_evidence.json`. It contains founder-only
+   values, so keep it private.
+2. For each record, independently check the referenced artifacts:
+   - snapshot, manifest, permit, coverage, instrument list, rights and audit hashes;
+   - the booleans (`complete`, `point_in_time_verified`, `execution_feasible`);
+   - the effective sample size and power figures.
+3. If you agree, recompute the digest. The canonical form is JSON with sorted keys, separators `,` and `:`,
+   and no NaN; `pathways.evidence_digest` computes it. Write a signed list of approved digests:
+   `ssh-keygen -Y sign -f ~/.ssh/vt_reviewer -n vibe-trading-phase3-evidence approved_evidence.json`.
+4. Retain that file yourself. Pinning a record never makes a dataset qualified by itself: the record's own
+   fields must pass. As prepared, the alpaca-crypto record would open diagnostics only, and no record opens
+   discovery.
 
 ## 8. Holdout collection and custody (custodian)
 

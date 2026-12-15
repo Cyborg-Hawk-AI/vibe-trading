@@ -63,3 +63,18 @@ def test_design_cells_and_digest_are_stable():
     assert design.digest() == design.digest()
     with pytest.raises(ValueError):
         core.sample("nope", 10, 1, np.random.default_rng(0))
+
+
+def test_ic2_dimson_matches_sync_without_lags_and_removes_stale_bias():
+    from autotrader.research_dev.inference_calibration import ic2
+    g = np.random.default_rng(5)
+    y, f = core.sample("iid", 300, 4, g)
+    a0, u0, s0, m0 = ic2.alpha_influence_lags(y, f, 0)
+    a1, u1, s1 = core.alpha_influence(y, f)
+    assert np.allclose(a0, a1) and np.allclose(u0, u1) and m0 == 300
+    y, f = core.sample("stale30", 3000, 200, np.random.default_rng(6))
+    sync = ic2.alpha_influence_lags(y, f, 0)[0].mean()
+    dim = ic2.alpha_influence_lags(y, f, 2)[0].mean()
+    assert abs(dim) < abs(sync) / 3            # known answer: lagged betas restore the drift attribution
+    r = ic2.run_cell({"index": 0, "dgp": "iid", "n": 252}, reps=500)
+    assert set(r["results"]) >= {"SYNC:EWC_T", "DIMSON2:EWC_T|rho<=.7"}
