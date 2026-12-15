@@ -1,0 +1,624 @@
+{
+ "cost_multipliers": [
+  1,
+  2,
+  3,
+  5
+ ],
+ "family": "PC-M6-001",
+ "grid": {
+  "lookback": [
+   10,
+   20,
+   40,
+   80,
+   160
+  ],
+  "signal": [
+   "tsmom",
+   "sma",
+   "donchian"
+  ],
+  "vol_target": [
+   0.0,
+   0.5
+  ]
+ },
+ "horizons": [
+  1,
+  7
+ ],
+ "hypotheses": [
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 10,
+    "signal": "tsmom",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0000-16c8c03463fbe6c5"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 10,
+    "signal": "tsmom",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0001-6f523b6a0da9b34f"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 10,
+    "signal": "tsmom",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0002-2a1e8e5b4a3a573d"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 10,
+    "signal": "tsmom",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0003-3378dc61ba98b0b9"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 10,
+    "signal": "sma",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0004-27dc4e1fa88f115c"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 10,
+    "signal": "sma",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0005-ac1d2d2187d0d81d"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 10,
+    "signal": "sma",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0006-a133540f13cd39e8"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 10,
+    "signal": "sma",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0007-ae5bcc1755ee44ac"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 10,
+    "signal": "donchian",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0008-b1210e4cf6a98485"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 10,
+    "signal": "donchian",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0009-59f1f48b0a0fa9f9"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 10,
+    "signal": "donchian",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0010-2fe6d508a010e1f1"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 10,
+    "signal": "donchian",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0011-14bf921d62f665e9"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 20,
+    "signal": "tsmom",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0012-7e8eeac48c2a61ec"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 20,
+    "signal": "tsmom",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0013-5e48dd2ae7d3f814"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 20,
+    "signal": "tsmom",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0014-82a21edb5e99a052"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 20,
+    "signal": "tsmom",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0015-5476826f22bec9c9"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 20,
+    "signal": "sma",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0016-78c091c86305184b"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 20,
+    "signal": "sma",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0017-8ef33a6ae14a26fb"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 20,
+    "signal": "sma",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0018-047597c45a99d7dc"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 20,
+    "signal": "sma",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0019-bb6afccaf478d2c6"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 20,
+    "signal": "donchian",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0020-28e0d81d2b451691"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 20,
+    "signal": "donchian",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0021-6aa6ca57a4aa7dd6"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 20,
+    "signal": "donchian",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0022-b4b04dff8f2e17dc"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 20,
+    "signal": "donchian",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0023-5cc447434684b6af"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 40,
+    "signal": "tsmom",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0024-ed7a917698606cca"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 40,
+    "signal": "tsmom",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0025-eda9a71fe6359e9b"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 40,
+    "signal": "tsmom",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0026-5bbe7eb2531e7910"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 40,
+    "signal": "tsmom",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0027-d301c64cdb3ab58b"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 40,
+    "signal": "sma",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0028-4ab340da4dddc5f4"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 40,
+    "signal": "sma",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0029-9b7fa27344488f60"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 40,
+    "signal": "sma",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0030-2df16edca2229996"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 40,
+    "signal": "sma",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0031-94a5ef44513142ff"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 40,
+    "signal": "donchian",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0032-8e778691ca8c4e11"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 40,
+    "signal": "donchian",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0033-fa60d36d5e5e7170"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 40,
+    "signal": "donchian",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0034-aacba253711b9bb4"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 40,
+    "signal": "donchian",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0035-a103c1fb71772d3f"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 80,
+    "signal": "tsmom",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0036-fad6bba39304ac41"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 80,
+    "signal": "tsmom",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0037-6faf13ec81b720f4"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 80,
+    "signal": "tsmom",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0038-fd823f3e0f544cac"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 80,
+    "signal": "tsmom",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0039-098ad1cdcce4cc74"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 80,
+    "signal": "sma",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0040-9b0276ac5d5fd736"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 80,
+    "signal": "sma",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0041-ac268095494ffe9d"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 80,
+    "signal": "sma",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0042-a052d15e34f90e01"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 80,
+    "signal": "sma",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0043-a6e68109a6015d98"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 80,
+    "signal": "donchian",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0044-cf58f49834bdff70"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 80,
+    "signal": "donchian",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0045-0e03c525540be51f"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 80,
+    "signal": "donchian",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0046-5515e22d28dedbf3"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 80,
+    "signal": "donchian",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0047-2e70e1fb6eaf0bbb"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 160,
+    "signal": "tsmom",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0048-3086e737eba0c8e5"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 160,
+    "signal": "tsmom",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0049-728fd24282e1e90b"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 160,
+    "signal": "tsmom",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0050-15147c24ab1f36e1"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 160,
+    "signal": "tsmom",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0051-bc61f35e134b7f3d"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 160,
+    "signal": "sma",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0052-902ee3726ce753ff"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 160,
+    "signal": "sma",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0053-fc21b62a61b50663"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 160,
+    "signal": "sma",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0054-79aeb99e24b1995a"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 160,
+    "signal": "sma",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0055-0fe8417c1e93b2d8"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 160,
+    "signal": "donchian",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0056-7eb8b8f70d8d076a"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 160,
+    "signal": "donchian",
+    "vol_target": 0.0
+   },
+   "id": "PC-M6-001-0057-061909474f6eaa47"
+  },
+  {
+   "config": {
+    "horizon": 1,
+    "lookback": 160,
+    "signal": "donchian",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0058-9ceaba3bb43901c1"
+  },
+  {
+   "config": {
+    "horizon": 7,
+    "lookback": 160,
+    "signal": "donchian",
+    "vol_target": 0.5
+   },
+   "id": "PC-M6-001-0059-118b65d80ab34336"
+  }
+ ],
+ "mc_resamples": 10000,
+ "mechanism": "M6",
+ "pbo_blocks": 16,
+ "perturbations": 20,
+ "random_controls": 200,
+ "reference_aum": 100000.0,
+ "registration": {
+  "registration": {
+   "alternative": "Mean daily net return > 0",
+   "benchmark": "cash; equal-weight passive crypto (weekly rebalanced); BTC buy-and-hold; 5-day mean-reversion baseline; randomized-exposure controls",
+   "cost_assumptions": "Alpaca crypto taker 25 bps (verified); half-spread 3 bps majors / 15 bps alts and impact Y=1.0 sigma sqrt(q/ADV) at $100k AUM (assumed, economics base); stress 1x/2x/3x/5x",
+   "dataset_identity": "snapshot d60c81f13913f555c6c7291cf2ab34448d664d509c8dfe46374910c1bf8157d6 (crypto/spot_bars/daily, alpaca-crypto-2021-2023-b1)",
+   "economic_thesis": "Crypto returns show volatility clustering and slow-moving trends; long/flat trend exposure with volatility management may earn a premium net of costs relative to passive exposure.",
+   "estimand": "Mean daily net-of-cost portfolio return on walk-forward test days (open-to-open, 1x base costs)",
+   "feature_availability": "Closes up to t-1; execution at open t; Alpaca venue volume and 30-day volatility to t-1",
+   "horizon": "Rebalance every 1 or 7 days; positions held between rebalances",
+   "hypothesis_id": "PC-M6-001",
+   "invalidation": "Any look-ahead (future-perturbation check), unregistered configuration or data-rights breach",
+   "max_evaluations": 61,
+   "meaningful_effect": 0.0005,
+   "model": "Rule-based long/flat trend signals (tsmom, sma, donchian) with optional volatility targeting",
+   "multiplicity_family": "PC-M6-001",
+   "null": "Mean daily net return <= 0",
+   "parameter_space": "{\"grid\": {\"lookback\": [10, 20, 40, 80, 160], \"signal\": [\"tsmom\", \"sma\", \"donchian\"], \"vol_target\": [0.0, 0.5]}, \"horizons\": [1, 7]}",
+   "power_analysis": "MDE from measured long-run variance at the realised walk-forward test length (reported)",
+   "qualification": "diagnostic_only",
+   "statistical_method": "EWC t (D2, development-supported) one-sided; BY FDR over the family; DSR; CSCV PBO S=16; stationary bootstrap; ex-ante volatility regimes; EWC_T Jensen alpha",
+   "validation": "development walk-forward only; no holdout access; Alpaca data founder-only",
+   "version": 1,
+   "window": {
+    "end": "2024-01-01T00:00:00Z",
+    "start": "2021-01-01T00:00:00Z"
+   }
+  },
+  "sha256": "5cbeae3994e92da59a8f351110fa11bc2c6bffd975a8487a32809327e164b2be"
+ },
+ "seed": 923398572539140592,
+ "selection_protocol": "Walk-forward (expanding, min_train 273 d, test 91 d, purge = embargo = horizon): in each fold select the configuration with the highest training net Sharpe at 1x base costs; the concatenated test returns form candidate PC-M6-001-WF. Every configuration is also evaluated as its own candidate on the same test rows.",
+ "sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
+ "snapshot_sha256": "d60c81f13913f555c6c7291cf2ab34448d664d509c8dfe46374910c1bf8157d6",
+ "stablecoins_excluded": [
+  "USDT/USD",
+  "USDC/USD"
+ ],
+ "status_rule": "EXPLORATORY_PROMISING only if phase3.candidates.evaluate is 'eligible' (spec C1-C11, fail-closed) AND the EWC_T Jensen alpha against the gross equal-weight passive crypto portfolio has a BY-adjusted one-sided p <= 0.05 within the family; otherwise EXPLORATORY_REJECTED with every failing reason. Development data only: no status above EXPLORATORY_PROMISING is reachable in this experiment.",
+ "walk_forward": {
+  "min_train": 273,
+  "scheme": "expanding",
+  "test_size": 91
+ },
+ "warmup": 170
+}
