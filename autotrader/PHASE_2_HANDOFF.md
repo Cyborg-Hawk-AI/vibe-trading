@@ -348,3 +348,25 @@ All four pathways are closed on P3-DATA: no dataset is registered. No empirical 
 - Reviewer and custodian signing.
 
 No holdout access, no confirmation runs, no spend, no signing by agents.
+
+## 16. Phase 3 completion and Phase 4 readiness mandate (2026-12-15)
+
+**Task:** ASTRID QUANT Phase 3 completion and Phase 4 readiness.
+
+**Outcome:**
+- Codex model-risk remediation verified and integrated (`b054168`), with 19 independent probes.
+- PC-M6-001 retained and judged diagnostic-only under the remediated gate (61/61 reject).
+- Dataset evidence prepared for pinning: 0 qualified observations.
+- IC-1 found no default inference procedure.
+- IC-2 found a default: Dimson + PW_NW gated at ρ̂ ≤ .7.
+- Addendum 002 drafted.
+- Inventory A–I (226 configurations) with a bounded scheduler.
+- Portfolio and capital-efficiency tooling built.
+- Phase 4 readiness core built (mock only).
+- Onboarding updated for 1C.5-final.2; rehearsal projects 6,129 CPU-s against the 9,000 cap.
+
+**Evidence:** `autotrader/phase3_completion/01-16`. Founder-only values stay in `~/projects/astrid-research/`.
+
+**Blockers:** `phase3_completion/16_FOUNDER_ACTION_CHECKLIST.md`.
+
+No holdout access, no confirmation run, no agent signatures, $0 spend.

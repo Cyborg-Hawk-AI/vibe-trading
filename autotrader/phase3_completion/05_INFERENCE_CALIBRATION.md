@@ -66,3 +66,36 @@ then valid wherever it does not refuse?
 - The selection rule is in `ic2.py`.
 
 **Results:** §4, added after the run without editing anything above.
+
+## 4. IC-2 results (appended after the run; §1–3 unchanged)
+
+**Verdict under the pre-declared rule.**
+- **Default procedure:** `DIMSON2:PW_NW|rho<=.7`. That is: Dimson regression on benchmark lags 0–2; intercept
+  studentized by AR(1)-prewhitened Andrews HAC; normal critical values; refusal when the lag-1 autocorrelation of
+  the influence series exceeds .7. Median benign power is .80 at a true t of 2.5.
+- **Also valid wherever they do not refuse:** `DIMSON2:EWC_T|rho<=.7` (.79) and `DIMSON2:EWC_Q12|rho<=.7` (.76).
+- **No SYNC (synchronous) pair is valid:** each fails on stale prices.
+
+| Stale-price DGP (30%) | SYNC + gated EWC_T: size / coverage | DIMSON2 + gated PW_NW | DIMSON2 + gated EWC_T |
+|---|---|---|---|
+| n = 252 | 6.8% / 95.0% (invalid) | 4.4% / 96.0% | 5.3% / 95.0% |
+| n = 637 | 8.2% / 94.7% (invalid) | 3.9% / 96.6% | 4.9% / 95.4% |
+| n = 1,095 | 10.0% / 93.8% (invalid) | 4.0% / 96.8% | 5.0% / 95.2% |
+
+**Bias.** The mean α̂ under the null at n = 1,095 is .0123 for SYNC and .0014 for DIMSON2 (Monte Carlo SE .0003).
+The lagged betas remove about 88% of the stale-price bias. The residual is statistically detectable across 10,000
+replications (about 4.8 Monte Carlo SEs), but it is about 5% of a single sample's standard error of α̂ (≈ .030), so
+size stays within the window.
+
+**Disqualified for formal inference** (the default refuses a majority there; no reliable calibration exists at
+these n):
+
+| Class | Cells |
+|---|---|
+| Near-unit-root | AR ρ = .95 and .99, all n |
+| Strong dependence | AR ρ = .85 and 20-day overlapping returns, all n |
+| Moderate dependence | 5-day overlapping returns, all n. The ungated EWC_T was calibrated on overlap5 at n ≥ 637 in IC-1. Addendum 002 §B therefore requires non-overlapping sampling rather than relying on the gate |
+
+**Wrong-sign control.** In IC-1, rejection under a negative alpha among valid cells was at most 0.02%.
+
+**Compute.** IC-1 took 2,847 CPU-s; IC-2 took 268 CPU-s.

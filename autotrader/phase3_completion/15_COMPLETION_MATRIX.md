@@ -16,7 +16,7 @@ criteria are not commensurable.
 | S6 robustness | stability, MC, regimes, capacity, decay | implemented; decay tie-handling fixed (`9cc8d31`) | COMPLETE | — | — | — |
 | S7 candidate gate | fail-closed C1–C11 | `candidates.evaluate`, invalid metrics rejected (`9cc8d31`); 19 independent probes | COMPLETE | — | — | — |
 | Dataset intake gate | independently pinned evidence, purpose-specific | `pathways.eligibility` (`a1c979e`); evidence records prepared | COMPLETE (code) | reviewer pinning | no | reviewer |
-| Inference applicability | calibrated estimator choice with failure boundaries | IC-1 (see report 05); Addendum 002 draft | PARTIAL | founder approval of Addendum 002 | no | founder |
+| Inference applicability | calibrated estimator choice with failure boundaries | IC-1 (no default) + IC-2 (default `DIMSON2:PW_NW|rho<=.7`; persistent/overlapping series disqualified); Addendum 002 §A draft | PARTIAL | founder approval of Addendum 002 | no | founder |
 | Portfolio research tooling | correlation, MCR, allocation baselines, walk-forward weights | `phase3/portfolio.py` + synthetic known-answer tests | COMPLETE (synthetic) | empirical use needs ≥ 2 non-rejected candidates | no | — |
 | Capital efficiency | $500–$1M scenarios | `phase3/capital_efficiency.py` + table | COMPLETE | live fixed fees and minimum order size UNVERIFIED | partly (doc check) | founder confirms the account fee plan |
 | Registry / scheduler | statuses, hash chain, bounded scheduler with checkpoints | `alpha_registry`, `hypothesis_inventory.schedule` | COMPLETE | — | — | — |

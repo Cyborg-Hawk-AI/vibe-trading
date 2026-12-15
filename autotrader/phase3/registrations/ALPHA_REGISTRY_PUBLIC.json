@@ -85,6 +85,203 @@
    "trials_counted": null
   },
   {
+   "candidate_id": "INV-A2",
+   "family": "A",
+   "gate_decision": null,
+   "mechanism": "TS trend, liquidity-screened (PC-M6-002)",
+   "reasons_public": [
+    "NEXT_EVIDENCE"
+   ],
+   "registration_sha256": null,
+   "result_sha256": null,
+   "snapshot_sha256": null,
+   "status": "UNTESTED",
+   "trials_counted": 0
+  },
+  {
+   "candidate_id": "INV-A3",
+   "family": "A",
+   "gate_decision": null,
+   "mechanism": "cross-sectional relative strength (long-only top-k)",
+   "reasons_public": [
+    "NEXT_EVIDENCE",
+    "DUPLICATE_OF"
+   ],
+   "registration_sha256": null,
+   "result_sha256": null,
+   "snapshot_sha256": null,
+   "status": "UNTESTED",
+   "trials_counted": 0
+  },
+  {
+   "candidate_id": "INV-B1",
+   "family": "B",
+   "gate_decision": null,
+   "mechanism": "short-horizon reversal (majors)",
+   "reasons_public": [
+    "NEXT_EVIDENCE"
+   ],
+   "registration_sha256": null,
+   "result_sha256": null,
+   "snapshot_sha256": null,
+   "status": "UNTESTED",
+   "trials_counted": 0
+  },
+  {
+   "candidate_id": "INV-B2",
+   "family": "B",
+   "gate_decision": null,
+   "mechanism": "intraday reversal (hourly, >=60 min hold)",
+   "reasons_public": [
+    "NEXT_EVIDENCE"
+   ],
+   "registration_sha256": null,
+   "result_sha256": null,
+   "snapshot_sha256": null,
+   "status": "UNTESTED",
+   "trials_counted": 0
+  },
+  {
+   "candidate_id": "INV-C1",
+   "family": "C",
+   "gate_decision": null,
+   "mechanism": "pairs / cointegration, long-only legs",
+   "reasons_public": [
+    "NEXT_EVIDENCE"
+   ],
+   "registration_sha256": null,
+   "result_sha256": null,
+   "snapshot_sha256": null,
+   "status": "UNTESTED",
+   "trials_counted": 0
+  },
+  {
+   "candidate_id": "INV-C2",
+   "family": "C",
+   "gate_decision": null,
+   "mechanism": "relative-value basket (long-only ranking)",
+   "reasons_public": [
+    "NEXT_EVIDENCE"
+   ],
+   "registration_sha256": null,
+   "result_sha256": null,
+   "snapshot_sha256": null,
+   "status": "UNTESTED",
+   "trials_counted": 0
+  },
+  {
+   "candidate_id": "INV-D1",
+   "family": "D",
+   "gate_decision": null,
+   "mechanism": "oracle staleness / DEX-oracle deviation",
+   "reasons_public": [
+    "NEXT_EVIDENCE"
+   ],
+   "registration_sha256": null,
+   "result_sha256": null,
+   "snapshot_sha256": null,
+   "status": "UNTESTED",
+   "trials_counted": 0
+  },
+  {
+   "candidate_id": "INV-D2",
+   "family": "D",
+   "gate_decision": null,
+   "mechanism": "stablecoin depeg reversion",
+   "reasons_public": [
+    "NEXT_EVIDENCE"
+   ],
+   "registration_sha256": null,
+   "result_sha256": null,
+   "snapshot_sha256": null,
+   "status": "UNTESTED",
+   "trials_counted": 0
+  },
+  {
+   "candidate_id": "INV-E1",
+   "family": "E",
+   "gate_decision": null,
+   "mechanism": "realised-vol regime exposure",
+   "reasons_public": [
+    "NEXT_EVIDENCE"
+   ],
+   "registration_sha256": null,
+   "result_sha256": null,
+   "snapshot_sha256": null,
+   "status": "UNTESTED",
+   "trials_counted": 0
+  },
+  {
+   "candidate_id": "INV-F1",
+   "family": "F",
+   "gate_decision": null,
+   "mechanism": "elastic-net over registered A-E signals",
+   "reasons_public": [
+    "NEXT_EVIDENCE"
+   ],
+   "registration_sha256": null,
+   "result_sha256": null,
+   "snapshot_sha256": null,
+   "status": "UNTESTED",
+   "trials_counted": 0
+  },
+  {
+   "candidate_id": "INV-F2",
+   "family": "F",
+   "gate_decision": null,
+   "mechanism": "gradient-boosted trees over registered signals",
+   "reasons_public": [
+    "NEXT_EVIDENCE"
+   ],
+   "registration_sha256": null,
+   "result_sha256": null,
+   "snapshot_sha256": null,
+   "status": "UNTESTED",
+   "trials_counted": 0
+  },
+  {
+   "candidate_id": "INV-G1",
+   "family": "G",
+   "gate_decision": null,
+   "mechanism": "equity cross-sectional value/momentum/quality",
+   "reasons_public": [
+    "NEXT_EVIDENCE"
+   ],
+   "registration_sha256": null,
+   "result_sha256": null,
+   "snapshot_sha256": null,
+   "status": "UNTESTED",
+   "trials_counted": 0
+  },
+  {
+   "candidate_id": "INV-H1",
+   "family": "H",
+   "gate_decision": null,
+   "mechanism": "liquidity/turnover premium (equities)",
+   "reasons_public": [
+    "NEXT_EVIDENCE"
+   ],
+   "registration_sha256": null,
+   "result_sha256": null,
+   "snapshot_sha256": null,
+   "status": "UNTESTED",
+   "trials_counted": 0
+  },
+  {
+   "candidate_id": "INV-I1",
+   "family": "I",
+   "gate_decision": null,
+   "mechanism": "macro-conditioned allocation",
+   "reasons_public": [
+    "NEXT_EVIDENCE"
+   ],
+   "registration_sha256": null,
+   "result_sha256": null,
+   "snapshot_sha256": null,
+   "status": "UNTESTED",
+   "trials_counted": 0
+  },
+  {
    "candidate_id": "PC-M6-001-0000-16c8c03463fbe6c5",
    "family": "PC-M6-001",
    "gate_decision": "reject",
@@ -100,7 +297,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -124,7 +322,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -148,7 +347,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -172,7 +372,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -196,7 +397,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -220,7 +422,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -244,7 +447,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -268,7 +472,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -292,7 +497,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -316,7 +522,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -340,7 +547,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -364,7 +572,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -388,7 +597,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -412,7 +622,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -436,7 +647,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -460,7 +672,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -484,7 +697,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -508,7 +722,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -532,7 +747,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -556,7 +772,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -580,7 +797,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -604,7 +822,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -628,7 +847,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -652,7 +872,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -676,7 +897,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -699,7 +921,8 @@
     "C7b failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -723,7 +946,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -746,7 +970,8 @@
     "C7b failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -770,7 +995,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -793,7 +1019,8 @@
     "C7b failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -816,7 +1043,8 @@
     "C7b failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -840,7 +1068,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -864,7 +1093,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -887,7 +1117,8 @@
     "C7b failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -910,7 +1141,8 @@
     "C7b failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -933,7 +1165,8 @@
     "C7b failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -957,7 +1190,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -981,7 +1215,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1005,7 +1240,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1029,7 +1265,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1053,7 +1290,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1077,7 +1315,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1101,7 +1340,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1125,7 +1365,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1149,7 +1390,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1173,7 +1415,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1197,7 +1440,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1221,7 +1465,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1245,7 +1490,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1268,7 +1514,8 @@
     "C7b failed",
     "C8a failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1292,7 +1539,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1315,7 +1563,8 @@
     "C7b failed",
     "C8a failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1339,7 +1588,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1362,7 +1612,8 @@
     "C7b failed",
     "C8a failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1386,7 +1637,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1410,7 +1662,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1434,7 +1687,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1458,7 +1712,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1482,7 +1737,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1506,7 +1762,8 @@
     "C8a failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1529,7 +1786,8 @@
     "C7b failed",
     "C8b failed",
     "C9 failed",
-    "C10 failed"
+    "C10 failed",
+    "ADMISSIBILITY"
    ],
    "registration_sha256": "dd26b8bb6c79840e1be7390661f983897b955b309a36fee58f2130e18406808f",
    "result_sha256": "b21f5bba43f4788fff2ff2c0c78068a57fa9e3375e0f3e9d62328a2cce7fbd1a",
@@ -1538,6 +1796,11 @@
    "trials_counted": 61
   }
  ],
- "local_registry_head_sha256": "c76d02c2d0a9317cb7e0f45d21480989d89f2f58dcbf1020f737c84a6c5703a0",
- "note": "Public view: identity, status and failed criterion ids only. Metrics are founder-only and kept local."
+ "local_registry_head_sha256": "eadfbc33cec207b954c593d713e604044e29767248723a4819378e8b66560402",
+ "note": "Public view: identity, status and criterion/evidence tags only. Metrics are founder-only and kept local.",
+ "status_counts": {
+  "DEVELOPMENT_DIAGNOSTIC_ONLY": 1,
+  "EXPLORATORY_REJECTED": 61,
+  "UNTESTED": 19
+ }
 }

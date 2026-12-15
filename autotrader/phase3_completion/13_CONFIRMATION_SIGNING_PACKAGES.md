@@ -15,6 +15,19 @@ agent signs.
 | Runtime lock | Python 3.12.14, numpy 2.2.6, scipy 1.18.1, x86_64 (`~/venvs/vt1c4lock`) | same |
 | Tests at this commit | 48 (1C.4) | 27 (1C.5 final.2) |
 
+## Runner validation (rehearsal; public seed; prints no rates; not evidence)
+`runner rehearse` at final.2 ran 1 block per cell, 86/86 blocks, with ledger status `complete`.
+
+| Measure | Value |
+|---|---|
+| CPU | 133.6 s |
+| Peak PSS | 947 MiB (cap 1,536) |
+| Storage | 0.05 MiB |
+
+**Projected full run**, from the per-cell first-block CPU times: **6,129 CPU-s**, against the proposed 9,000 cap
+(47% headroom). It is consistent with the 5,972 projected under final.1, so the proposed budget is preserved
+unchanged. The runner's own per-claim maximum (×1.15) applies only to in-flight admission, not to the projection.
+
 ## Minimum human sessions
 1. **Session 1 (pre-lock).**
    - Founder: owner-designate for 1C.4 and 1C.5, and (optionally) custodian designation.
