@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T20:18:01+00:00",
+ "generated": "2026-12-15T08:14:21+00:00",
  "phase": "2A.0-2A",
  "phase1c": "NOT closed; nothing qualified (autotrader/research_dev/PHASE_1C_CLOSEOUT.md)",
  "providers": [
@@ -2472,7 +2472,8 @@
     "passed": 576,
     "failed": 0,
     "skipped": 2,
-    "note": "skips: langchain_aws absent; live DeepSeek call needs a key"
+    "note": "skips: langchain_aws absent; live DeepSeek call needs a key",
+    "install": "uv venv --seed --python 3.11; requirements-lock.txt minus the longbridge block, --require-hashes; pip install -e ./TradingAgents"
    },
    {
     "suite": "frontend (vitest, vite build)",
@@ -2480,13 +2481,16 @@
     "passed": 277,
     "failed": 0,
     "build": "pass",
-    "note": "requires NODE_OPTIONS=--no-experimental-webstorage; without it 40 fail (environment, ENV-FE-NODE26)"
+    "note": "requires NODE_OPTIONS=--no-experimental-webstorage; without it 40 fail (environment, ENV-FE-NODE26)",
+    "remediation": "NODE_OPTIONS=--no-experimental-webstorage, or pin Node 22 LTS (owner review)"
    },
    {
     "suite": "agent/tests",
     "status": "NOT COMPLETED",
     "classification": "dependency blocker + environment",
-    "note": "requirements-lock.txt pins longbridge==4.3.3, no longer offered on PyPI, so the hash-locked install fails; in the research venv all 80 modules fail collection (fastapi absent); a run with the remaining locked dependencies was stopped by the host for low memory and was not restarted"
+    "note": "requirements-lock.txt pins longbridge==4.3.3, no longer offered on PyPI, so the hash-locked install fails; in the research venv all 80 modules fail collection (fastapi absent); a run with the remaining locked dependencies was stopped by the host for low memory and was not restarted",
+    "remediation": "re-pin longbridge to an available version via pip-compile --generate-hashes (owner review: live-broker connector); then run in ~/venvs/vtagentlock with sufficient memory",
+    "qualification": "unqualified"
    },
    {
     "suite": "static analysis",
@@ -2496,10 +2500,14 @@
    {
     "suite": "secret scan",
     "tool": "gitleaks protect --staged",
-    "result": "recorded at commit"
+    "result": "no leaks found (gitleaks protect --staged, commits a5baa9d and 2b8d1d5)"
    }
   ],
-  "interpretation": "implementation tests only; no empirical or statistical qualification is implied"
+  "interpretation": "implementation tests only; no empirical or statistical qualification is implied",
+  "codex": {
+   "9fc4c9a": "unavailable (remote and local, checked 2026-12-15); unreviewed; not integrated",
+   "89e77c1": "unavailable; unreviewed; isolated"
+  }
  },
  "phase2a_closed": false
 }

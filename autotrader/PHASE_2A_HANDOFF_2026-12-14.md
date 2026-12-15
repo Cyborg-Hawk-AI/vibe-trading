@@ -1,5 +1,7 @@
 # Phase 2A.0–2A handoff (2026-12-14)
 
+> **Superseded:** the authoritative handoff is `autotrader/PHASE_2_HANDOFF.md`.
+
 **State:** still **0 historical observations acquired**. The signed, confined acquisition path needs the
 owner's sudo password and a typed `APPROVE <batch>` per batch. Development agents may not sign or run as
 root (`ops/acquisition/README.md`), and both steps remain undone. Everything not gated on that is now
