@@ -136,3 +136,38 @@ def test_spec_registered_by_digest():
     from autotrader import phase2a_status
     spec = phase2a_status.PHASE_3_ENTRY["spec"]
     assert hashlib.sha256((ROOT / spec["path"]).read_bytes()).hexdigest() == spec["sha256"]
+
+
+def test_constant_and_tied_signals_do_not_manufacture_ic():
+    signal = np.ones((3, 12))
+    returns = np.tile(np.arange(12), (3, 1))
+    assert math.isnan(decay.ic_by_horizon(signal, returns, [1])[1])
+    signal[:, 6:] = 2
+    observed = decay.ic_by_horizon(signal, returns, [1])[1]
+    reverse = decay.ic_by_horizon(signal[:, ::-1], returns[:, ::-1], [1])[1]
+    assert observed == pytest.approx(reverse)
+    assert observed < 1
+
+
+def test_half_life_refuses_missing_or_nonfinite_first_horizon():
+    for first in (float("nan"), float("inf")):
+        assert decay.half_life({1: first, 2: .5, 3: .4, 4: .3})["half_life"] is None
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("fdr_adjusted_p", -0.1), ("dsr", 1.5), ("pbo", False), ("net_sharpe_annual", float("inf")),
+    ("capacity_usd", float("inf")), ("half_life_periods", float("nan")), ("rebalance_periods", 0),
+])
+def test_candidate_refuses_invalid_metrics(key, value):
+    assert candidates.evaluate({**PASSING, key: value})["decision"] != "eligible_for_holdout"
+
+
+@pytest.mark.parametrize(("grid", "horizons"), [
+    ({"horizon": [1], "lookback": [10]}, [1]),
+    ({"lookback": []}, [1]),
+    ({"lookback": [10]}, [1.5]),
+    ({"lookback": [float("nan")]}, [1]),
+])
+def test_grammar_refuses_ambiguous_or_nonfinite_grid(grid, horizons):
+    with pytest.raises(ValueError):
+        hypothesis_grammar.generate("x", "M2", grid, horizons=horizons, universe="u", selection_protocol="p")

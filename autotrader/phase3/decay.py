@@ -4,13 +4,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
-
-
-def _rank(a: np.ndarray) -> np.ndarray:
-    order = a.argsort(kind="mergesort")
-    r = np.empty(len(a))
-    r[order] = np.arange(len(a))
-    return r
+from scipy.stats import rankdata
 
 
 def ic_by_horizon(signal, returns, horizons) -> dict[int, float]:
@@ -22,13 +16,13 @@ def ic_by_horizon(signal, returns, horizons) -> dict[int, float]:
         raise ValueError("signal and returns must be aligned T x N arrays")
     out = {}
     for h in horizons:
-        if h < 1:
+        if isinstance(h, bool) or not isinstance(h, (int, np.integer)) or h < 1:
             raise ValueError("horizons start at 1: same-period correlation is look-ahead")
         ics = []
         for t in range(s.shape[0] - h):
             ok = np.isfinite(s[t]) & np.isfinite(r[t + h])
             if ok.sum() >= 10:
-                a, b = _rank(s[t][ok]), _rank(r[t + h][ok])
+                a, b = rankdata(s[t][ok]), rankdata(r[t + h][ok])
                 if a.std() > 0 and b.std() > 0:
                     ics.append(np.corrcoef(a, b)[0, 1])
         out[int(h)] = float(np.mean(ics)) if ics else float("nan")
@@ -39,7 +33,8 @@ def half_life(ic: dict[int, float]) -> dict:
     """Exponential fit IC(h) = IC(1) * exp(-lambda (h-1)) on positive ICs; half-life = ln 2 / lambda (periods)."""
     hs = np.array([h for h, v in ic.items() if np.isfinite(v) and v > 0], float)
     vs = np.array([ic[int(h)] for h in hs])
-    if len(hs) < 3 or ic.get(1, float("nan")) <= 0:
+    first = ic.get(1, float("nan"))
+    if len(hs) < 3 or not math.isfinite(first) or first <= 0:
         return {"half_life": None, "reason": "fewer than three positive ICs or non-positive IC at h=1"}
     slope = np.polyfit(hs - 1, np.log(vs), 1)[0]
     if slope >= 0:
