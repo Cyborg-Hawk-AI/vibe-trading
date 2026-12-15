@@ -105,7 +105,7 @@ That branch was transferred as a verified bundle and integrated non-force after 
   all-symbol bars and definitions are the planned partial remedy.
 
 ## 9. Phase 3 entry gates
-Decision (re-evaluated 2026-12-15): **NOT ELIGIBLE. No Phase 3 work was initiated.** P3-SPEC, P3-DATA, P3-QUAL and P3-RIGHTS remain unmet.
+Decision (re-evaluated 2026-12-15): **NOT ELIGIBLE for empirical discovery.** P3-DATA, P3-QUAL and P3-RIGHTS are unmet, and P3-CUSTODY is partially met. P3-SPEC is met. Only data-free infrastructure has been started (section 13).
 
 | Gate | Status |
 |---|---|
