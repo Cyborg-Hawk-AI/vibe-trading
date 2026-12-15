@@ -8,7 +8,7 @@ import subprocess
 import pytest
 
 from autotrader.research_dev.phase1c4.final.authorization import AuthorizationError
-from autotrader.research_dev.phase1c5.final import assess, authorization as auth, design, sign, worker
+from autotrader.research_dev.phase1c5.final import assess, authorization as auth, design, evidence, sign, worker
 
 
 def test_matrix():
@@ -27,32 +27,69 @@ def test_block_is_deterministic_and_seed_dependent(i):
     assert a == b and a != other
 
 
-def _blocks(tmp, cell, stats):
-    d = tmp / "blocks" / f"{cell['index']:03}"
-    d.mkdir(parents=True)
-    for b in range(cell["blocks"]):
-        (d / f"{b:03}.json").write_text(json.dumps({"stats": stats(b)}))
-
-
-def test_assessor_c5a_pass_and_fail(tmp_path):
+def test_assessor_c5a_pass_and_fail():
     cells = [c for c in design.cells() if c["claim"] == "C5-A"][:1]
     N = cells[0]["block_size"]
-
-    def good(b):
-        e = {"reject": int(.05 * N), "cover2": int(.95 * N), "cover1": int(.95 * N), "refused": 0}
-        return {"N": N, "effects": {"0.0": e, "0.1": dict(e, reject=N // 2)}}
-    _blocks(tmp_path, cells[0], good)
-    assert all(r["pass"] for r in assess.assess_a(cells, tmp_path))
-    bad = tmp_path / "bad"
-    _blocks(bad, cells[0], lambda b: {"N": N, "effects": {"0.0": dict(good(b)["effects"]["0.0"], reject=int(.07 * N))}})
-    assert not all(r["pass"] for r in assess.assess_a(cells, bad))
+    e = {"reject": int(.05 * N), "cover2": int(.95 * N), "cover1": int(.95 * N), "refused": 0}
+    blocks = {cells[0]["index"]: {b: {"N": N, "effects": {"0.0": dict(e)}}
+                                 for b in range(cells[0]["blocks"])}}
+    assert all(r["pass"] for r in assess.assess_a(cells, blocks))
+    for block in blocks[cells[0]["index"]].values():
+        block["effects"]["0.0"]["reject"] = int(.07 * N)
+    assert not all(r["pass"] for r in assess.assess_a(cells, blocks))
 
 
-def test_assessor_refuses_missing_block(tmp_path):
-    c = design.cells()[0]
-    (tmp_path / "blocks" / "000").mkdir(parents=True)
-    with pytest.raises(ValueError, match="incomplete"):
-        assess.load_blocks(tmp_path, c)
+@pytest.mark.parametrize("change", [
+    "none", "incomplete", "seed", "context", "cell", "duplicate", "fabricated",
+    "stats", "nonfinite", "orphan", "budget", "ledger",
+])
+def test_checkpoint_resume_evidence(tmp_path, change):
+    c = dict(design.cells()[26], block_size=10, blocks=2)
+    ctx = {"mode": "confirmation", "budget": design.PROPOSED_BUDGET}
+    rec = {"inputs": evidence.inputs(c, 0, 7, ctx), "stats": {"N": 10, "cpu": 0.1,
+           "fdr": {"BH_D2": .02, "BY_D2": .01}}}
+    name = evidence.relative(c, 0)
+    path = tmp_path / name
+    path.parent.mkdir(parents=True)
+    ledger = {"context": ctx, "blocks": {name: evidence.digest(rec)}, "status": "interrupted",
+              "sessions": [{"cpu_seconds": 1, "peak_pss_mib": 10, "blocks": 1}]}
+    seed = 7
+    if change == "seed":
+        seed = 8
+    if change == "context":
+        ledger["context"] = {"mode": "rehearsal"}
+    if change == "cell":
+        rec["inputs"]["cell"] = dict(c, index=75)
+    if change == "stats":
+        rec["stats"]["fdr"]["BH_D2"] = 2
+    if change == "nonfinite":
+        rec["stats"]["cpu"] = float("nan")
+    if change == "fabricated":
+        ledger["status"] = "complete"
+    if change == "budget":
+        ledger["sessions"][0]["cpu_seconds"] = 10000
+    if change == "ledger":
+        ledger["sessions"][0]["blocks"] = 0
+    path.write_text(json.dumps(rec))
+    if change in ("cell", "stats"):
+        ledger["blocks"][name] = evidence.digest(rec)
+    if change in ("duplicate", "orphan"):
+        second = evidence.relative(c, 1)
+        (tmp_path / second).write_text(json.dumps(rec))
+        if change == "duplicate":
+            ledger["blocks"][second] = evidence.digest(rec)
+            ledger["sessions"][0]["blocks"] = 2
+    if change == "none":
+        assert evidence.validate(tmp_path, ledger, [c], seed, ctx) == {c["index"]: {0: rec["stats"]}}
+    else:
+        with pytest.raises(ValueError):
+            evidence.validate(tmp_path, ledger, [c], seed, ctx, complete=change == "incomplete")
+
+
+def test_resume_requires_existing_reviewer_signature(tmp_path):
+    (tmp_path / "ledger.json").write_text("{}")
+    with pytest.raises(AuthorizationError):
+        evidence.authenticated_ledger(tmp_path, {"reviewer": "reviewer"}, "0" * 64)
 
 
 def _git(root, *args):
@@ -89,7 +126,7 @@ def chain(tmp_path):
     _git(root, "commit", "-qm", "lock")
     lock = _git(root, "rev-parse", "HEAD")
     run("reviewer-reveal", "--key", str(rk), "--seed-file", str(seed), "--lock-commit", lock)
-    run("owner-budget", "--key", str(ok), "--lock-commit", lock)
+    run("owner-budget", "--key", str(ok), "--lock-commit", lock, "--output", str(root / "run"))
     _git(root, "add", "-A")
     _git(root, "commit", "-qm", "reveal and budget")
     return {"root": root, "A": A, "seed": json.loads(seed.read_text())["seed"], "ok": ok, "rk": rk, "lock": lock}
@@ -98,6 +135,7 @@ def chain(tmp_path):
 def test_chain_verifies(chain):
     f = auth.verify_all(chain["A"], chain["root"], check_runtime=False)
     assert f["seed"] == chain["seed"] and f["budget"] == design.PROPOSED_BUDGET
+    assert f["output_sha256"] == auth.output_digest(chain["root"] / "run")
 
 
 def test_chain_rejects_code_change_after_lock(chain):
@@ -137,3 +175,63 @@ def test_signing_refuses_equal_keys(tmp_path):
 
 def test_repository_has_no_authorization_yet():
     assert not auth.AUTH.exists()
+
+
+def test_interrupted_runner_accepts_only_completed_blocks_on_resume(tmp_path, monkeypatch):
+    from concurrent.futures import Future
+
+    from autotrader.research_dev.phase1c5.final import runner
+
+    c = dict(design.cells()[26], block_size=10, blocks=2)
+    budget = dict(design.PROPOSED_BUDGET, workers=1)
+    ctx = {"mode": "confirmation", "budget": budget}
+    good_stats = {"N": 10, "cpu": 0.1, "fdr": {"BH_D2": .02, "BY_D2": .01}}
+    requested = []
+
+    class FakePool:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def submit(self, fn, cell, block, master):
+            requested.append(block)
+            future = Future()
+            if requested == [0, 1]:
+                future.set_exception(KeyboardInterrupt())
+            else:
+                future.set_result(good_stats)
+            return future
+
+        def shutdown(self, **kwargs):
+            pass
+
+    for var in runner.THREAD_ENV:
+        monkeypatch.setenv(var, "1")
+    monkeypatch.setattr(runner, "ProcessPoolExecutor", FakePool)
+    monkeypatch.setattr(runner, "proc_pss_bytes", lambda _: 1)
+    ledger = {"context": ctx, "blocks": {}, "status": "running", "sessions": []}
+    result = runner._execute([c], 7, tmp_path, ctx, budget, ledger)
+    assert result["status"] == "interrupted"
+    saved = evidence.read(tmp_path / "ledger.json")
+    assert list(evidence.validate(tmp_path, saved, [c], 7, ctx)[c["index"]]) == [0]
+    result = runner._execute([c], 7, tmp_path, ctx, budget, saved)
+    assert requested == [0, 1, 1]
+    assert result["status"] == "complete"
+    assert len(evidence.validate(tmp_path, saved, [c], 7, ctx, complete=True)[c["index"]]) == 2
+
+
+
+def test_checkpoint_digest_mismatch_refused_before_signature_verification(tmp_path):
+    (tmp_path / "ledger.json").write_text("{}")
+    (tmp_path / "ledger.json.sig").write_text("invalid detached input")
+    with pytest.raises(AuthorizationError, match="independently retained digest"):
+        evidence.authenticated_ledger(tmp_path, {"reviewer": "reviewer"}, "0" * 64)
+
+
+def test_runner_refuses_unapproved_output(tmp_path, monkeypatch):
+    from autotrader.research_dev.phase1c5.final import runner
+
+    monkeypatch.setattr(auth, "verify_all", lambda: {"output_sha256": auth.output_digest(tmp_path / "other")})
+    out = tmp_path / "run"
+    with pytest.raises(AuthorizationError, match="Output directory"):
+        runner.main(["run", str(out)])
+    assert not out.exists()

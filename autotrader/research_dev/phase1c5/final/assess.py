@@ -13,23 +13,15 @@ import numpy as np
 from scipy import stats
 
 from autotrader.research_dev.phase1c4.evidence import cp_lower, cp_upper
-from autotrader.research_dev.phase1c5.final import design
+from autotrader.research_dev.phase1c5.final import authorization, design, evidence
 
 WINDOWS = {"size": (.04, .06), "cover": (.935, .965), "refused": (0.0, .005)}
 TAIL_LEVELS = ("0.005", "0.001", "0.00025")
 FDR_MAX, NULL_REJECT_MAX, BIAS_SE = .06, .06, 3.0
 
 
-def load_blocks(run: Path, cell: dict) -> list[dict]:
-    d = run / "blocks" / f"{cell['index']:03}"
-    files = [d / f"{b:03}.json" for b in range(cell["blocks"])]
-    missing = [f.name for f in files if not f.exists()]
-    if missing:
-        raise ValueError(f"cell {cell['index']} incomplete: {len(missing)} blocks missing")
-    out = [json.loads(f.read_text()) for f in files]
-    if any(b["stats"]["N"] != cell["block_size"] for b in out):
-        raise ValueError(f"cell {cell['index']}: block size differs from the design")
-    return [b["stats"] for b in out]
+def load_blocks(blocks: dict, cell: dict) -> list[dict]:
+    return [blocks[cell["index"]][i] for i in range(cell["blocks"])]
 
 
 def _interval(k: int, n: int, tail: float, extra: int = 0) -> tuple[float, float]:
@@ -109,21 +101,26 @@ def assess_c(cs, run):
     return rows
 
 
-def assess_run(run: Path) -> dict:
+def assess_run(run: Path, checkpoint_sha256: str) -> dict:
+    facts = authorization.verify_all()
     cs = design.cells()
+    with evidence.exclusive(run):
+        ledger = evidence.authenticated_ledger(run, facts, checkpoint_sha256)
+        blocks = evidence.validate(run, ledger, cs, facts["seed"], evidence.context(facts), complete=True)
     by = {k: [c for c in cs if c["claim"] == k] for k in design.CLAIMS}
-    results = {"C5-A": assess_a(by["C5-A"], run), "C5-B1": assess_b1(by["C5-B1"], run),
-               "C5-B2": assess_b2(by["C5-B2"], run), "C5-C": assess_c(by["C5-C"], run)}
+    results = {"C5-A": assess_a(by["C5-A"], blocks), "C5-B1": assess_b1(by["C5-B1"], blocks),
+               "C5-B2": assess_b2(by["C5-B2"], blocks), "C5-C": assess_c(by["C5-C"], blocks)}
     verdicts = {k: ("numerical_pass" if all(r["pass"] for r in v) else "numerical_fail") for k, v in results.items()}
-    return {"matrix_digest": design.matrix_digest(), "verdicts": verdicts, "rows": results,
+    return {"checkpoint_sha256": evidence.digest(ledger), "matrix_digest": design.matrix_digest(), "verdicts": verdicts, "rows": results,
             "note": "numerical evidence for the independent reviewer; qualification is the reviewer's decision"}
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("run", type=Path)
+    p.add_argument("--checkpoint-sha256", required=True)
     a = p.parse_args(argv)
-    out = assess_run(a.run)
+    out = assess_run(a.run, a.checkpoint_sha256)
     (a.run / "assessment.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps(out["verdicts"]))
     return 0

@@ -24,7 +24,8 @@ def generate(family: str, mechanism: str, grid: dict[str, list], *, horizons: li
              selection_protocol: str) -> dict:
     if mechanism not in MECHANISMS:
         raise ValueError("unregistered mechanism: add it by specification addendum, not at run time")
-    if not grid or not horizons or min(horizons) < MIN_HOLDING_PERIODS:
+    if (not grid or "horizon" in grid or any(not values for values in grid.values())
+            or not horizons or any(type(h) is not int or h < MIN_HOLDING_PERIODS for h in horizons)):
         raise ValueError("a family needs a non-empty grid and horizons of at least one session")
     names = sorted(grid)
     configs = [dict(zip(names, values), horizon=h)
@@ -32,7 +33,7 @@ def generate(family: str, mechanism: str, grid: dict[str, list], *, horizons: li
     hypotheses = []
     for i, c in enumerate(configs):
         body = {"family": family, "mechanism": mechanism, "universe": universe, "config": c}
-        hid = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
+        hid = hashlib.sha256(json.dumps(body, sort_keys=True, allow_nan=False).encode()).hexdigest()[:16]
         hypotheses.append({"id": f"{family}-{i:04d}-{hid}", **body})
     declaration = family_declaration(family, search_budget=len(configs), selection_protocol=selection_protocol,
                                      hypothesis_scope=f"{mechanism}: {MECHANISMS[mechanism]}; universe {universe}")

@@ -1,6 +1,6 @@
 # Phase 1C.5 confirmation protocol (frozen; the reviewer approves this file's SHA-256)
 
-Version `1C.5-final.1`. Signature namespace `vibe-trading-1c5`.
+Version `1C.5-final.2`. Signature namespace `vibe-trading-1c5`.
 
 This protocol confirms only the families that met their development criteria in
 `../results/evaluation.json`. Everything that failed or stayed exploratory is excluded:
@@ -64,8 +64,29 @@ A block is admitted only if its projected cost fits under the CPU cap.
 
 ### Checkpoints and resumption
 
-Each block writes one atomic, fsync'd file. A resumed run executes only the missing blocks, and
-they are bit-identical (tested).
+Each accepted block binds the authorized inputs and deterministic seed stream to canonical
+output statistics. The lock, authorization package, version and execution identity are
+bound to the checkpoint. The owner budget command requires `--output /absolute/run/path`
+and signs the canonical directory digest. A single writer owns that directory.
+
+The reviewer independently reconciles each stopped checkpoint and signs its exact
+`ledger.json` with the existing SSH signature namespace. Retain the signed ledger and
+its SHA-256 independently. Example signing command for the reviewer:
+
+```sh
+ssh-keygen -Y sign -f /path/to/reviewer-key -n vibe-trading-1c5 /absolute/run/path/ledger.json
+```
+
+Resume and assessment require `--checkpoint-sha256` from the independently retained
+latest checkpoint. A fresh run omits this argument. Resume refuses unsigned, running,
+mismatched or incomplete ledgers with orphaned
+files. Abrupt interruption requires independent accounting before any recovery.
+Assessment requires the latest signed complete checkpoint and validates every block
+before computing rates. Reviewers may assess a copy. A signed older snapshot is not
+a safe rollback and must be refused by the independently retained checkpoint registry.
+The local poller supplements external aggregate limits. The filesystem alone cannot
+prove compute lifetime, anti-rollback or provenance against a privileged host.
+Earlier protocol versions require fresh approval and a new lock for this revision.
 
 ### Proposed budget
 

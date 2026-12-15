@@ -3,6 +3,7 @@ A pass makes a candidate *eligible for the independent holdout*; it never qualif
 from __future__ import annotations
 
 import math
+from numbers import Real
 
 CRITERIA = {
     "C1": ("net_sharpe_annual", lambda v: v >= 0.5, "net annualised Sharpe >= 0.5"),
@@ -19,7 +20,15 @@ CRITERIA = {
     "C9": ("capacity_usd", lambda v: v >= 100_000, "capacity >= $100,000 (base scenario)"),
 }
 INTEGRITY = ("gross_only", "holdout_accessed", "unregistered_configuration", "leakage_check_failed")
+PROBABILITIES = {
+    "fdr_adjusted_p", "dsr", "pbo", "stability_sign_share",
+    "mc_p_drawdown_gt_25", "regime_positive_share",
+}
 USE_CLASSES = ("public", "collaborative", "founder-only")
+
+
+def _finite_number(value):
+    return isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def evaluate(dossier: dict) -> dict:
@@ -38,11 +47,15 @@ def evaluate(dossier: dict) -> dict:
         v = dossier.get(key)
         if v is None or (isinstance(v, float) and math.isnan(v)):
             missing.append(key)
+        elif not _finite_number(v) or (key in PROBABILITIES and not 0 <= v <= 1):
+            reasons.append(f"{cid} invalid metric: {key}")
         elif not ok(v):
             reasons.append(f"{cid} failed: {text} (observed {v})")
     hl, reb = dossier.get("half_life_periods"), dossier.get("rebalance_periods")
     if hl is None or reb is None:
         missing.append("half_life_periods/rebalance_periods")
+    elif not _finite_number(hl) or not _finite_number(reb) or hl < 0 or reb <= 0:
+        reasons.append("C10 invalid half-life or rebalance interval")
     elif hl < 2 * reb:
         reasons.append(f"C10 failed: half-life {hl} < 2 x rebalance interval {reb}")
     if reasons:

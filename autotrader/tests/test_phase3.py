@@ -110,10 +110,34 @@ def test_pathways_closed_without_data_and_holdout_needs_custodian():
     empty = pathways.eligibility({"spec_registered": True, "custody_gate_closed": True})
     assert all(v["development_discovery"] == "closed" for v in empty.values())
     assert all(any("P3-DATA" in g for g in v["gaps"]) for v in empty.values())
-    full = {d + "2": 10**7 for p in pathways.PATHWAYS.values() for d in p["datasets"]}   # e.g. ...-b2
-    ok = pathways.eligibility({"spec_registered": True, "registered_datasets": full, "custody_gate_closed": True})
-    assert all(v["development_discovery"] == "eligible" and v["holdout_evaluation"] == "closed" for v in ok.values())
-    assert "independent custodian not designated" in ok["P-EQ-XS"]["holdout_gaps"]
+    assert all(v["holdout_evaluation"] == "closed" for v in empty.values())
+
+
+@pytest.mark.parametrize("change", [None, "untrusted", "incomplete", "nonfinite", "rights", "wrong_partition",
+                                   "timestamps", "low_power", "low_ess", "missing_digest", "method"])
+def test_pathway_verified_dataset_scope(change):
+    record = dict(schema="phase3-dataset/1", batch="alpaca-crypto-2021-2023-b1", pathway="P-CRYPTO",
+                  use_class="founder-only", permitted_uses=["diagnostic", "development"], partition="development",
+                  observations=1300, complete=True, point_in_time_verified=True, integrity_verified=True,
+                  timestamps_verified=True, instruments_verified=True, execution_feasible=True, coverage_verified=True,
+                  missing_fraction=.01, approved_max_missing_fraction=.02, effective_sample_size=300,
+                  required_effective_sample_size=250, power=.85, procedures=["EWC_T"])
+    for field in ("snapshot", "manifest", "provenance", "coverage", "instrument", "rights", "analysis"):
+        record[field + "_sha256"] = "a" * 64
+    changes = {"incomplete": {"complete": False}, "rights": {"use_class": "invalid"},
+               "wrong_partition": {"partition": "confirmation"}, "timestamps": {"timestamps_verified": False},
+               "low_power": {"power": .7}, "low_ess": {"effective_sample_size": 30},
+               "missing_digest": {"manifest_sha256": None}, "method": {"procedures": []}}
+    record.update(changes.get(change, {}))
+    anchors = {pathways.evidence_digest(record)} if change not in ("untrusted", "nonfinite") else set()
+    if change == "nonfinite":
+        record["power"] = float("inf")
+    verdict = pathways.eligibility({"spec_registered": True, "audience": "founder-only", "dataset_evidence": [record]},
+                                  trusted_evidence_sha256=anchors)["P-CRYPTO"]
+    assert verdict["development_discovery"] == ("eligible" if change is None else "closed")
+    assert verdict["holdout_evaluation"] == "closed"
+    if change == "incomplete":
+        assert verdict["development_diagnostics"] == "eligible"
 
 
 def test_grammar_counts_every_configuration_and_refuses_unregistered():
@@ -136,3 +160,38 @@ def test_spec_registered_by_digest():
     from autotrader import phase2a_status
     spec = phase2a_status.PHASE_3_ENTRY["spec"]
     assert hashlib.sha256((ROOT / spec["path"]).read_bytes()).hexdigest() == spec["sha256"]
+
+
+def test_constant_and_tied_signals_do_not_manufacture_ic():
+    signal = np.ones((3, 12))
+    returns = np.tile(np.arange(12), (3, 1))
+    assert math.isnan(decay.ic_by_horizon(signal, returns, [1])[1])
+    signal[:, 6:] = 2
+    observed = decay.ic_by_horizon(signal, returns, [1])[1]
+    reverse = decay.ic_by_horizon(signal[:, ::-1], returns[:, ::-1], [1])[1]
+    assert observed == pytest.approx(reverse)
+    assert observed < 1
+
+
+def test_half_life_refuses_missing_or_nonfinite_first_horizon():
+    for first in (float("nan"), float("inf")):
+        assert decay.half_life({1: first, 2: .5, 3: .4, 4: .3})["half_life"] is None
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("fdr_adjusted_p", -0.1), ("dsr", 1.5), ("pbo", False), ("net_sharpe_annual", float("inf")),
+    ("capacity_usd", float("inf")), ("half_life_periods", float("nan")), ("rebalance_periods", 0),
+])
+def test_candidate_refuses_invalid_metrics(key, value):
+    assert candidates.evaluate({**PASSING, key: value})["decision"] != "eligible_for_holdout"
+
+
+@pytest.mark.parametrize(("grid", "horizons"), [
+    ({"horizon": [1], "lookback": [10]}, [1]),
+    ({"lookback": []}, [1]),
+    ({"lookback": [10]}, [1.5]),
+    ({"lookback": [float("nan")]}, [1]),
+])
+def test_grammar_refuses_ambiguous_or_nonfinite_grid(grid, horizons):
+    with pytest.raises(ValueError):
+        hypothesis_grammar.generate("x", "M2", grid, horizons=horizons, universe="u", selection_protocol="p")
