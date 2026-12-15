@@ -22,30 +22,23 @@ from pathlib import Path
 
 from autotrader.research_dev.phase1c4.final.runner import THREAD_ENV, proc_cpu, proc_pss_bytes
 from autotrader.research_dev.phase1c4.final.worker import atomic_write_json, dir_bytes, init
-from autotrader.research_dev.phase1c5.final import VERSION, design
+from autotrader.research_dev.phase1c5.final import VERSION, design, evidence
 from autotrader.research_dev.phase1c5.final.worker import run_block
 
 REHEARSAL_SEED = 0
 PRIOR_S = {"C5-A": 6.0, "C5-B1": 40.0, "C5-B2": 4.0, "C5-C": 6.0}   # conservative first-block CPU guesses
 
 
-def _job(cell: dict, block: int, master: int, out: str, provenance: dict) -> dict:
-    t0 = time.process_time()
-    st = run_block(cell, block, master)
-    rec = {"cell": cell["index"], "block": block, "provenance": provenance, "stats": st}
-    path = Path(out) / "blocks" / f"{cell['index']:03}" / f"{block:03}.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write_json(path, rec)
-    return {"claim": cell["claim"], "cpu": time.process_time() - t0}
+def _job(cell: dict, block: int, master: int) -> dict:
+    return run_block(cell, block, master)
 
 
-def execute(cells, master: int, out: Path, provenance: dict, budget: dict, max_blocks=None, log=print) -> dict:
+def _execute(cells, master: int, out: Path, provenance: dict, budget: dict, ledger: dict,
+             max_blocks=None, log=print) -> dict:
     for var in THREAD_ENV:
         if os.environ.get(var) != "1":
             raise SystemExit(f"{var}=1 is required")
-    out.mkdir(parents=True, exist_ok=True)
     ledger_path = out / "ledger.json"
-    ledger = json.loads(ledger_path.read_text()) if ledger_path.exists() else {"sessions": []}
     prior = sum(s["cpu_seconds"] for s in ledger["sessions"])
     cap, ram, storage = budget["cpu_seconds"], budget["ram_mib"] * 2**20, budget["storage_mib"] * 2**20
     if prior >= cap:
@@ -53,11 +46,13 @@ def execute(cells, master: int, out: Path, provenance: dict, budget: dict, max_b
     queue = []
     for c in cells:
         for b in range(c["blocks"] if max_blocks is None else min(c["blocks"], max_blocks)):
-            if not (out / "blocks" / f"{c['index']:03}" / f"{b:03}.json").exists():
+            if evidence.relative(c, b) not in ledger["blocks"]:
                 queue.append((c, b))
     queue.sort(key=lambda t: -PRIOR_S[t[0]["claim"]])
     session = {"started": time.time(), "cpu_seconds": 0.0, "peak_pss_mib": 0.0, "blocks": 0, "version": VERSION}
     ledger["sessions"].append(session)
+    ledger["status"] = "running"
+    atomic_write_json(ledger_path, ledger)
     per_block, inflight, status, last = {}, {}, "complete", {}
     t_self = time.process_time()
     pool = ProcessPoolExecutor(budget["workers"], mp_context=mp.get_context("spawn"), initializer=init,
@@ -87,7 +82,7 @@ def execute(cells, master: int, out: Path, provenance: dict, budget: dict, max_b
                     status = "budget_exhausted"
                     break
                 queue.pop(0)
-                inflight[pool.submit(_job, c, b, master, str(out), provenance)] = (c, b)
+                inflight[pool.submit(_job, c, b, master)] = (c, b)
                 projected += est(c["claim"])
             if status == "budget_exhausted" and not inflight:
                 break
@@ -100,12 +95,23 @@ def execute(cells, master: int, out: Path, provenance: dict, budget: dict, max_b
                 kill(procs)
                 break
             for f in done:
-                c, _ = inflight.pop(f)
-                r = f.result()
-                per_block[r["claim"]] = max(per_block.get(r["claim"], 0.0), r["cpu"] * 1.15)
+                c, b = inflight.pop(f)
+                stats = f.result()
+                if not evidence.stats_valid(c, stats):
+                    raise ValueError("Invalid worker statistics")
+                rec = {"inputs": evidence.inputs(c, b, master, provenance), "stats": stats}
+                relative = evidence.relative(c, b)
+                path = out / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                atomic_write_json(path, rec)
+                ledger["blocks"][relative] = evidence.digest(rec)
+                claim = c["claim"]
+                per_block[claim] = max(per_block.get(claim, 0.0), stats["cpu"] * 1.15)
                 session["blocks"] += 1
             session["cpu_seconds"] = round(u - prior, 3)
             atomic_write_json(ledger_path, ledger)
+    except KeyboardInterrupt:
+        status = "interrupted"
     except Exception as exc:  # noqa: BLE001 - keep completed blocks, report
         status = f"stopped: {type(exc).__name__}: {exc}"
     finally:
@@ -113,15 +119,28 @@ def execute(cells, master: int, out: Path, provenance: dict, budget: dict, max_b
         pool.shutdown(wait=False, cancel_futures=True)
         kill(procs)
         session.update(cpu_seconds=round(u - prior, 3), ended=time.time(), status=status)
+        missing = sum(evidence.relative(c, b) not in ledger["blocks"] for c in cells for b in range(
+            c["blocks"] if max_blocks is None else min(c["blocks"], max_blocks)))
+        if u >= cap and status == "complete":
+            status = "cpu_cap_reached"
+        if not missing and status == "complete":
+            ledger["status"] = "complete"
+        else:
+            ledger["status"] = "interrupted"
+            if status == "complete":
+                status = "interrupted"
         atomic_write_json(ledger_path, ledger)
-    missing = sum(1 for c in cells for b in range(c["blocks"] if max_blocks is None else min(c["blocks"], max_blocks))
-                  if not (out / "blocks" / f"{c['index']:03}" / f"{b:03}.json").exists())
-    record = {"status": "complete" if not missing else status, "missing_blocks": missing,
+    record = {"status": status, "missing_blocks": missing,
               "cpu_seconds_total": round(sum(s["cpu_seconds"] for s in ledger["sessions"]), 1), "cpu_cap": cap,
               "peak_pss_mib": round(max(s["peak_pss_mib"] for s in ledger["sessions"]), 1),
               "storage_mib": round(dir_bytes(out) / 2**20, 2), "workers": budget["workers"], "usd": 0,
               "per_block_cpu": {k: round(v / 1.15, 3) for k, v in per_block.items()}}
     atomic_write_json(out / "status.json", record)
+    if dir_bytes(out) > storage:
+        ledger["status"] = "interrupted"
+        record["status"] = "storage_cap_reached"
+        atomic_write_json(ledger_path, ledger)
+        atomic_write_json(out / "status.json", record)
     log(json.dumps(record))
     return record
 
@@ -130,7 +149,9 @@ def main(argv=None) -> int:
     from autotrader.research_dev.phase1c5.final import authorization as auth
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("run").add_argument("out", type=Path)
+    run = sub.add_parser("run")
+    run.add_argument("out", type=Path)
+    run.add_argument("--checkpoint-sha256")
     h = sub.add_parser("rehearse")
     h.add_argument("out", type=Path)
     h.add_argument("--blocks", type=int, default=1)
@@ -140,13 +161,34 @@ def main(argv=None) -> int:
     cells = design.cells()
     if a.cmd == "run":
         f = auth.verify_all()
-        prov = {"lock_commit": f["lock_commit"], "version": VERSION, "matrix_digest": f["lock"]["matrix_digest"],
-                "implementation_digest": f["lock"]["implementation_digest"]}
-        return 0 if execute(cells, f["seed"], a.out, prov, f["budget"])["status"] == "complete" else 3
+        if auth.output_digest(a.out) != f["output_sha256"]:
+            raise auth.AuthorizationError("Output directory differs from signed budget")
+        prov = evidence.context(f)
+        with evidence.exclusive(a.out):
+            if (a.out / "ledger.json").exists():
+                ledger = evidence.authenticated_ledger(a.out, f, a.checkpoint_sha256)
+                evidence.validate(a.out, ledger, cells, f["seed"], prov)
+                if ledger["status"] == "running":
+                    raise ValueError("Abrupt interruption requires independent resource reconciliation")
+                if ledger["status"] == "complete":
+                    return 0
+            else:
+                if a.checkpoint_sha256:
+                    raise ValueError("Checkpoint digest supplied but no ledger exists")
+                if any(a.out.glob("blocks/**/*")):
+                    raise ValueError("Cannot start with orphaned blocks")
+                ledger = {"context": prov, "status": "running", "blocks": {}, "sessions": []}
+            result = _execute(cells, f["seed"], a.out, prov, f["budget"], ledger)
+        return 0 if result["status"] == "complete" else 3
     if a.out.resolve().is_relative_to(auth.ROOT.resolve()):
         p.error("rehearsal output must be outside the repository (it is not evidence)")
     budget = dict(design.PROPOSED_BUDGET, cpu_seconds=a.cpu, workers=a.workers)
-    execute(cells, REHEARSAL_SEED, a.out, {"rehearsal": True, "version": VERSION}, budget, max_blocks=a.blocks)
+    prov = {"mode": "rehearsal", "version": VERSION}
+    with evidence.exclusive(a.out):
+        if (a.out / "ledger.json").exists() or any(a.out.glob("blocks/**/*")):
+            raise ValueError("Rehearsal requires a fresh directory")
+        ledger = {"context": prov, "status": "running", "blocks": {}, "sessions": []}
+        _execute(cells, REHEARSAL_SEED, a.out, prov, budget, ledger, max_blocks=a.blocks)
     return 0
 
 

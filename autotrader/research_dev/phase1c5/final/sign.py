@@ -61,6 +61,7 @@ def main(argv=None, root: Path = auth.ROOT) -> int:
     b = sub.add_parser("owner-budget")
     b.add_argument("--key", required=True)
     b.add_argument("--lock-commit", required=True)
+    b.add_argument("--output", required=True, type=Path)
     b.add_argument("--valid-days", type=int, default=7)
     a = p.parse_args(argv)
     A = a.auth_dir or auth.AUTH
@@ -110,7 +111,8 @@ def main(argv=None, root: Path = auth.ROOT) -> int:
     else:
         until = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=a.valid_days)
         _sign(A / "budget_authorization.json", {
-            "schema": "1c5-budget/1", "lock_commit": a.lock_commit, **APPROVED_BUDGET,
+            "schema": "1c5-budget/2", "lock_commit": a.lock_commit, **APPROVED_BUDGET,
+            "output_sha256": auth.output_digest(a.output),
             "location": "local WSL2 machine of the owner; no cloud, no paid service",
             "valid_until": until.replace(microsecond=0).isoformat()}, key)
     return 0

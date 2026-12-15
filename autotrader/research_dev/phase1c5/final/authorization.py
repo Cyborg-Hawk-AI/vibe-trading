@@ -24,7 +24,7 @@ AUTH = FINAL / "authorization"
 RUNTIME = {"python": "3.12.14", "numpy": "2.2.6", "scipy": "1.18.1", "machine": "x86_64"}
 IMPLEMENTATION_FILES = tuple(f"autotrader/research_dev/{p}" for p in (
     "phase1c5/final/__init__.py", "phase1c5/final/design.py", "phase1c5/final/worker.py", "phase1c5/final/runner.py",
-    "phase1c5/final/assess.py", "phase1c5/final/authorization.py", "phase1c5/final/PROTOCOL.md",
+    "phase1c5/final/evidence.py", "phase1c5/final/sign.py", "phase1c5/final/assess.py", "phase1c5/final/authorization.py", "phase1c5/final/PROTOCOL.md",
     "phase1c5/prereg.py", "phase1c5/common.py", "phase1c5/alpha.py", "phase1c5/multiplicity.py",
     "phase1c5/selection.py", "phase1c4/final/generator.py", "phase1c4/final/kernel.py", "phase1c4/final/ewc.py",
     "phase1c4/final/worker.py", "phase1c4/final/runner.py", "phase1c4/final/authorization.py",
@@ -38,6 +38,10 @@ def implementation_digest(root: Path = ROOT) -> str:
         data = (root / rel).read_bytes().replace(b"\r\n", b"\n")
         h.update(f"{rel}\0{sha256_bytes(data)}\n".encode())
     return h.hexdigest()
+
+
+def output_digest(path: Path) -> str:
+    return sha256_bytes(str(path.expanduser().resolve()).encode())
 
 
 def protocol_sha256(root: Path = ROOT) -> str:
@@ -139,7 +143,7 @@ def verify_all(auth: Path = AUTH, root: Path = ROOT, check_runtime: bool = True)
         raise AuthorizationError(f"Runtime {runtime()} differs from lock {lock['runtime']}")
     rev = _load(auth / "seed_reveal.json", "1c5-seed-reveal/1")
     verify_signature(auth / "allowed_signers", facts["reviewer"], auth / "seed_reveal.json")
-    bud = _load(auth / "budget_authorization.json", "1c5-budget/1")
+    bud = _load(auth / "budget_authorization.json", "1c5-budget/2")
     verify_signature(auth / "allowed_signers", facts["owner"], auth / "budget_authorization.json")
     lock_commit = rev.get("lock_commit")
     if not lock_commit or bud.get("lock_commit") != lock_commit:
@@ -164,13 +168,22 @@ def verify_all(auth: Path = AUTH, root: Path = ROOT, check_runtime: bool = True)
         raise AuthorizationError("Revealed seed does not match the commitment")
     if not _time(facts["commitment"]["published_at"]) <= lock_time <= _time(rev["revealed_at"]):
         raise AuthorizationError("Seed must be committed before the lock commit and revealed after it")
+    output_sha256 = bud.get("output_sha256")
+    if (not isinstance(output_sha256, str) or len(output_sha256) != 64
+            or any(c not in "0123456789abcdef" for c in output_sha256)):
+        raise AuthorizationError("Budget must bind the authorized output directory")
     limits = {k: bud.get(k) for k in ("cpu_seconds", "ram_mib", "storage_mib", "workers", "usd")}
-    if limits["usd"] != 0 or not all(isinstance(limits[k], int) and limits[k] > 0
+    if type(limits["usd"]) is not int or limits["usd"] != 0 or not all(type(limits[k]) is int and limits[k] > 0
                                      for k in ("cpu_seconds", "ram_mib", "storage_mib", "workers")):
         raise AuthorizationError("Budget must give positive integer CPU/RAM/storage/worker caps and usd = 0")
     if dt.datetime.now(dt.timezone.utc) > _time(bud["valid_until"]):
         raise AuthorizationError("Budget authorization expired")
-    return {"seed": seed, "budget": limits, "lock_commit": lock_commit, "lock": lock}
+    signed_inputs = ("allowed_signers", "lock.json", *PRE_LOCK[1:], "seed_reveal.json", "budget_authorization.json")
+    package = {name: sha256_bytes((auth / name).read_bytes()) for name in (
+        *signed_inputs, *(name + ".sig" for name in signed_inputs if name.endswith(".json") and name != "lock.json"),
+    )}
+    return {"seed": seed, "budget": limits, "lock_commit": lock_commit, "lock": lock, "reviewer": facts["reviewer"],
+            "output_sha256": output_sha256, "authorization_sha256": sha256_bytes(json.dumps(package, sort_keys=True).encode())}
 
 
 def main(argv=None) -> int:
