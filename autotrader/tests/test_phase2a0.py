@@ -36,7 +36,7 @@ def test_operator_session_excludes_databento_by_default():
     text = (REPO / "ops/acquisition/operator-session.sh").read_text()
     order = text.split("ORDER=(")[1].split(")")[0]
     assert "databento" not in order
-    assert "[databento]=databento-equities-b1" in text
+    assert "[databento]=databento-equities-b2" in text
     assert 'unset DATABENTO_BUDGET_USD' in text
 
 

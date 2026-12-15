@@ -25,9 +25,10 @@ fi
 KIT=${KIT:-$HOME/projects/phase2a-acquisition-kit}
 PY=${PY:-$HOME/projects/research-venv/bin/python}
 STORE_MIB=${STORE_MIB:-49152}
+# faironchain b1 and alpaca-crypto b1 (daily) are published; their IDs are consumed.
 ORDER=(treasury-par-1990-2023-b2 bls-macro-1990-2023-b1 bea-nipa-1990-2023-b1 sec-fsds-2009-2023-b1
-       faironchain-prices-2019-2023-b1 alpaca-stocks-2016-2023-b1 alpaca-crypto-2021-2023-b1)
-declare -A CONDITIONAL=([french-factors]=french-factors-1926-2023-b1 [databento]=databento-equities-b1)
+       alpaca-stocks-2016-2023-b2 alpaca-crypto-2021-2023-b2)
+declare -A CONDITIONAL=([french-factors]=french-factors-1926-2023-b1 [databento]=databento-equities-b2)
 for name in ${INCLUDE_CONDITIONAL:-}; do ORDER+=("${CONDITIONAL[$name]:?unknown provider $name}"); done
 
 echo "== 1. release: clean, published commit"

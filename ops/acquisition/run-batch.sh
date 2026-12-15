@@ -54,7 +54,11 @@ FREE=$(df -B1 --output=avail "$STORE" | tail -1 | tr -d ' ')
 
 WORKER=(systemd-run --quiet --wait --pipe --collect --uid="$W" --gid="$W" "${WORKER_CONFINE[@]}"  # verified by preflight
   --property=ReadWritePaths=$STORE --property=RequiresMountsFor=$STORE)
-CMD=(/usr/bin/env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 "$PY" -I -B -m autotrader.acquisition_batch)
+# env -i clears the unit environment, which would also drop the CREDENTIALS_DIRECTORY that systemd sets for
+# LoadCredential (systemd-run escapes the %d specifier, so it cannot be named on the command line). The shim forwards
+# exactly that one variable, only when systemd set it; nothing else survives env -i.
+CMD=(/bin/sh -c 'exec /usr/bin/env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 ${CREDENTIALS_DIRECTORY:+CREDENTIALS_DIRECTORY="$CREDENTIALS_DIRECTORY"} "$@"' vibe-acq-worker
+     "$PY" -I -B -m autotrader.acquisition_batch)
 CREDS=()  # provider credentials go to the run step only, through systemd LoadCredential (never on disk in the store)
 for name in $("${RUN[@]}" -c '
 import json, sys

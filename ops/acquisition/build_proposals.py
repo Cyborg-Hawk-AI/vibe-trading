@@ -144,18 +144,26 @@ def french():
 
 
 def alpaca():
+    """Hourly crypto bars in 7-day windows (b2). The v1beta3 endpoint cuts hourly pages at about 7 days whatever the
+    limit (measured 2026-12-15: a year request returned 167 bars and a next_page_token), so b1's yearly hourly objects
+    could never fit the single-page rule. The b1 daily objects completed and are published; b2 holds hourly only."""
+    from datetime import datetime, timedelta, timezone
+
     objects = []
     for symbol in ALPACA_SYMBOLS:
-        spans = [("1Day", 2021, 2023)] + [("1Hour", y, y) for y in (2021, 2022, 2023)]
-        for timeframe, first, last in spans:
-            url = (f"https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols={symbol}%2FUSD&timeframe={timeframe}"
-                   f"&start={first}-01-01T00:00:00Z&end={last}-12-31T23:59:59Z&limit=10000&sort=asc")
-            objects.append({"object_id": f"alpaca-{symbol.lower()}-{timeframe.lower()}-{first}-{last}",
+        start, stop = datetime(2021, 1, 1, tzinfo=timezone.utc), datetime(2024, 1, 1, tzinfo=timezone.utc)
+        while start < stop:
+            end = min(start + timedelta(days=7), stop)
+            fmt = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+            url = (f"https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols={symbol}%2FUSD&timeframe=1Hour"
+                   f"&start={fmt(start)}&end={fmt(end - timedelta(seconds=1))}&limit=10000&sort=asc")
+            objects.append({"object_id": f"alpaca-{symbol.lower()}-1hour-{start:%Y%m%d}",
                             "adapter": "alpaca-crypto-bars-v1", "method": "GET", "url": url, "body": None,
-                            "window": {"start": f"{first}-01-01T00:00:00Z", "end": f"{last + 1}-01-01T00:00:00Z"},
+                            "window": {"start": fmt(start), "end": fmt(end)},
                             "instruments": [f"{symbol}/USD"], "fields": ["ohlcv"], "identity": {},
-                            "max_bytes": 4 * 1048576, "max_rows": 10_000})
-    return proposal("alpaca-crypto-2021-2023-b1", "alpaca_crypto", "crypto", LICENSES / "alpaca-crypto.txt",
+                            "max_bytes": 1048576, "max_rows": 200})
+            start = end
+    return proposal("alpaca-crypto-2021-2023-b2", "alpaca_crypto", "crypto", LICENSES / "alpaca-crypto.txt",
                     {"data.alpaca.markets": ipv4("data.alpaca.markets")}, objects, 500)
 
 
@@ -197,7 +205,9 @@ def cohort():
 def alpaca_stocks():
     objects = []
     for kind, symbol in cohort():
-        spans = [("1Day", "raw", 2016, 2023), ("1Day", "all", 2016, 2023)] + [("1Hour", "raw", y, y) for y in range(2016, 2024)]
+        # b2: daily only. b1 failed before any request (credential not forwarded); hourly stock pages are unverified
+        # (crypto hourly pages are cut at 7 days), so hourly waits for a credentialed one-page probe.
+        spans = [("1Day", "raw", 2016, 2023), ("1Day", "all", 2016, 2023)]
         for timeframe, adjustment, first, last in spans:
             url = (f"https://data.alpaca.markets/v2/stocks/bars?symbols={symbol}&timeframe={timeframe}"
                    f"&start={first}-01-01T00:00:00Z&end={last}-12-31T23:59:59Z&limit=10000&adjustment={adjustment}"
@@ -208,7 +218,7 @@ def alpaca_stocks():
                                                                "end": f"{last + 1}-01-01T00:00:00Z"},
                             "instruments": [f"{kind}:{symbol}"], "fields": ["ohlcv"], "identity": {},
                             "max_bytes": 4 * 1048576, "max_rows": 10_000})
-    return proposal("alpaca-stocks-2016-2023-b1", "alpaca_stocks", "equities", LICENSES / "alpaca-stocks.txt",
+    return proposal("alpaca-stocks-2016-2023-b2", "alpaca_stocks", "equities", LICENSES / "alpaca-stocks.txt",
                     {"data.alpaca.markets": ipv4("data.alpaca.markets")}, objects, 500)
 
 
@@ -333,7 +343,7 @@ def databento():
     print(f"Databento quoted total ${spent:.2f} of cap ${DB_BUDGET:.2f}")
     if not objects:
         return None
-    doc = proposal("databento-equities-b1", "databento", "equities", LICENSES / "databento.txt",
+    doc = proposal("databento-equities-b2", "databento", "equities", LICENSES / "databento.txt",
                    {"hist.databento.com": ipv4("hist.databento.com")}, objects, 1000)
     doc["permit"]["retry"]["max_attempts_per_object"] = 1  # a failed download may still be billed
     doc["permit"]["budgets"].update(max_requests=len(objects), max_rows=sum(o["max_rows"] for o in objects),
