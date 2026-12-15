@@ -43,11 +43,16 @@ if [[ ! -e $REL/.complete ]]; then
   echo "$REL/src" > "$T/python/lib/python3.12/site-packages/vibe-acq.pth"
   echo "$COMMIT" > "$T/RELEASE"
   chown -R root:root "$T"; chmod -R go-w,a+rX "$T"
+  . "$T/src/ops/acquisition/preflight-lib.sh"
+  release_digest "$T" > "$T/RUNTIME_DIGEST"; chmod 0644 "$T/RUNTIME_DIGEST"
   mv "$T" "$REL"; trap - EXIT
   touch "$REL/.complete"
 fi
 [[ $(cat "$REL/RELEASE") == "$COMMIT" ]]
+. "$REL/src/ops/acquisition/preflight-lib.sh"
+DIGEST=$(release_digest "$REL")
+[[ -f $REL/RUNTIME_DIGEST && $(cat "$REL/RUNTIME_DIGEST") == "$DIGEST" ]] || {
+  echo "$REL differs from its install-time digest (or predates it). Inspect it, then remove it deliberately to rebuild." >&2; exit 1; }
 ln -sfn "$REL" "$BASE/.current.tmp" && mv -T "$BASE/.current.tmp" "$BASE/current"
-DIGEST=$(cd "$REL" && find . -type f ! -name .complete -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64)
-echo "release $COMMIT runtime digest $DIGEST"
+echo "release $COMMIT runtime digest $DIGEST (matches install)"
 exec bash "$REL/src/ops/acquisition/preflight.sh" "$STORE_MIB"

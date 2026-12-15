@@ -64,7 +64,7 @@ sudo bash /root/stage0.sh "$C" "$STORE_MIB"
 [[ $(sudo readlink -f /opt/vibe-acq/current) == /opt/vibe-acq/releases/$C ]] || { echo "current release is not $C" >&2; exit 1; }
 [[ -z $(sudo find /opt/vibe-acq /root/stage0.sh \( ! -user root -o -perm /022 \) ! -type l -print -quit) ]] \
   || { echo "release tree is not exclusively root-owned and root-writable" >&2; exit 1; }
-sudo env -i PATH=/usr/bin:/bin /opt/vibe-acq/current/python/bin/python3.12 -I -c '
+sudo env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 /opt/vibe-acq/current/python/bin/python3.12 -I -B -c '
 import json, sys
 r = json.load(open("/var/lib/vibe-acq/receipts/latest.json"))
 assert r["status"] == "pass" and r["release"] == sys.argv[1], r

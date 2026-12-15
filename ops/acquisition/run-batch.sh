@@ -8,7 +8,10 @@ umask 022
 BATCH=${1:?batch id}; PARTIAL=${2:-}
 [[ $BATCH =~ ^[A-Za-z0-9_-]{1,80}$ ]] && [[ -z $PARTIAL || $PARTIAL == --allow-partial ]] || { echo "bad arguments" >&2; exit 2; }
 REL=$(readlink -f /opt/vibe-acq/current); PY=$REL/python/bin/python3.12; COMMIT=$(cat "$REL/RELEASE")
-RUN=(env -i PATH=/usr/bin:/bin HOME=/nonexistent PYTHONDONTWRITEBYTECODE=1 "$PY" -I)
+RUN=(env -i PATH=/usr/bin:/bin HOME=/nonexistent PYTHONDONTWRITEBYTECODE=1 "$PY" -I -B)
+. "$REL/src/ops/acquisition/preflight-lib.sh"
+DIGEST=$(release_digest "$REL")
+[[ -f $REL/RUNTIME_DIGEST && $(cat "$REL/RUNTIME_DIGEST") == "$DIGEST" ]] || { echo "$REL differs from its install-time digest" >&2; exit 1; }
 W=vibe-acq; STORE=/var/lib/vibe-acq/store; IMG=/var/lib/vibe-acq/store.img
 PLAN=/etc/vibe-acq/batches/$BATCH.json; KEY=/var/lib/vibe-acq/approvals/$BATCH/authority.pub.raw
 DEST=/var/lib/vibe-acq/published/$BATCH
@@ -19,7 +22,7 @@ for f in "$PLAN" /etc/vibe-acq/worker.json "$KEY"; do
 done
 [[ ! -e $DEST ]] || { echo "$BATCH already published at $DEST" >&2; exit 2; }
 
-"${RUN[@]}" - "$COMMIT" <<'EOF'
+"${RUN[@]}" - "$COMMIT" "$DIGEST" <<'EOF'
 import json, os, sys
 from datetime import UTC, datetime, timedelta
 path = os.path.realpath("/var/lib/vibe-acq/receipts/latest.json")
@@ -27,7 +30,8 @@ info = os.stat(path)
 receipt = json.load(open(path))
 age = datetime.now(UTC) - datetime.fromisoformat(receipt["recorded_at"].replace("Z", "+00:00"))
 if (info.st_uid != 0 or info.st_mode & 0o022 or not path.startswith("/var/lib/vibe-acq/receipts/")
-        or receipt["status"] != "pass" or receipt["release"] != sys.argv[1] or age > timedelta(days=7)):
+        or receipt["status"] != "pass" or receipt["release"] != sys.argv[1] or age > timedelta(days=7)
+        or receipt.get("runtime_digest") != sys.argv[2]):
     sys.exit(f"Preflight receipt is missing, failing, stale or for another release: {path}")
 print(f"preflight receipt {path} ok ({age})")
 EOF
@@ -43,13 +47,9 @@ mountpoint -q "$STORE" || mount -o loop,nodev,nosuid,noexec "$IMG" "$STORE"
 FREE=$(df -B1 --output=avail "$STORE" | tail -1 | tr -d ' ')
 (( FREE >= STORAGE )) || { echo "Store has $FREE bytes free; batch budget needs $STORAGE" >&2; exit 1; }
 
-WORKER=(systemd-run --quiet --wait --pipe --collect --uid="$W" --gid="$W" --working-directory=/
-  --property=ProtectSystem=strict --property=ProtectHome=yes --property=ReadWritePaths=$STORE
-  --property=PrivateTmp=yes --property=NoNewPrivileges=yes --property=RequiresMountsFor=$STORE
-  --property=InaccessiblePaths=-/mnt --property=InaccessiblePaths=-/run/WSL
-  --property=InaccessiblePaths=-/var/lib/vibe-acq/published --property=InaccessiblePaths=-/root
-  --property=ProtectKernelTunables=yes --property=ProtectControlGroups=yes --property=RestrictAddressFamilies=AF_INET)
-CMD=(/usr/bin/env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 "$PY" -I -m autotrader.acquisition_batch)
+WORKER=(systemd-run --quiet --wait --pipe --collect --uid="$W" --gid="$W" "${WORKER_CONFINE[@]}"  # verified by preflight
+  --property=ReadWritePaths=$STORE --property=RequiresMountsFor=$STORE)
+CMD=(/usr/bin/env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 "$PY" -I -B -m autotrader.acquisition_batch)
 CREDS=()  # provider credentials go to the run step only, through systemd LoadCredential (never on disk in the store)
 for name in $("${RUN[@]}" -c '
 import json, sys

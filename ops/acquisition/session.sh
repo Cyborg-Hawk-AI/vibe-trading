@@ -10,11 +10,13 @@ while (( $# )); do
 done
 (( ${#PROPOSALS[@]} )) || { echo "No proposals given" >&2; exit 2; }
 REL=$(readlink -f /opt/vibe-acq/current); OPS=$REL/src/ops/acquisition; PY=$REL/python/bin/python3.12
+. "$REL/src/ops/acquisition/preflight-lib.sh"
+[[ -f $REL/RUNTIME_DIGEST && $(cat "$REL/RUNTIME_DIGEST") == "$(release_digest "$REL")" ]] || { echo "$REL differs from its install-time digest" >&2; exit 1; }
 APPROVED=(); FAILED=(); SKIPPED=()
 for p in "${PROPOSALS[@]}"; do
   b=$(basename "$p" .proposal.json)
   if [[ -e /var/lib/vibe-acq/published/$b ]]; then echo "== $b already published"; continue; fi
-  if [[ -f /etc/vibe-acq/batches/$b.json ]] && "$PY" -I -c '
+  if [[ -f /etc/vibe-acq/batches/$b.json ]] && "$PY" -I -B -c '
 import json, sys
 from datetime import UTC, datetime, timedelta
 expires = datetime.fromisoformat(json.load(open(sys.argv[1]))["authorization"]["permit"]["expires"].replace("Z", "+00:00"))

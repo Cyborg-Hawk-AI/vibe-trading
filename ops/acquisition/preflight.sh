@@ -1,25 +1,59 @@
 #!/usr/bin/env bash
 # Provision the confined worker and record a root-owned preflight receipt.
 # Run by stage0.sh, or again by the operator:  sudo bash /opt/vibe-acq/current/src/ops/acquisition/preflight.sh <STORE_MIB>
-# Writes only root-owned paths. The receipt is required by run-batch.sh (fail closed).
+# Writes only root-owned paths outside the release. The receipt is required by run-batch.sh (fail closed).
+# Root never lets the release interpreter write bytecode (-B): the release tree must stay byte-identical to install.
 set -euo pipefail
 umask 022
 [[ $EUID -eq 0 ]] || { echo "Run with sudo" >&2; exit 2; }
 STORE_MIB=${1:?store size in MiB}
 REL=$(readlink -f /opt/vibe-acq/current); PY=$REL/python/bin/python3.12; COMMIT=$(cat "$REL/RELEASE")
 [[ $REL == /opt/vibe-acq/releases/$COMMIT && -e $REL/.complete ]]
+. "$REL/src/ops/acquisition/preflight-lib.sh"
 W=vibe-acq; STORE=/var/lib/vibe-acq/store; IMG=/var/lib/vibe-acq/store.img; RCPT=/var/lib/vibe-acq/receipts
 DEV=$(getent passwd 1000 | cut -d: -f1)
 TS=$(date -u +%Y%m%dT%H%M%SZ); LOG=/var/log/vibe-acq/preflight-$TS.log
 exec > >(tee "$LOG") 2>&1
 declare -A R; FAIL=0
+# Receipt: written by the system interpreter (root-owned, outside the release), so a failed release is never run.
+finish(){
+  STATUS=$([[ $FAIL == 0 ]] && echo pass || echo fail)
+  RESULTS=$(for k in "${!R[@]}"; do printf '%s=%s\n' "$k" "${R[$k]}"; done | sort)
+  env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -I -B - "$RCPT/preflight-$TS.json" "$STATUS" "$COMMIT" "$STORE_MIB" "${PROBE_IP:-unresolved}" "$LOG" "$RESULTS" "${DIGEST:-unverified}" <<'EOF'
+import hashlib, json, os, platform, sys
+from datetime import UTC, datetime
+path, status, commit, mib, probe, log, results, digest = sys.argv[1:]
+receipt = {"schema": 2, "status": status, "release": commit, "runtime_digest": digest, "store_mib": int(mib),
+           "probe_destination": probe, "kernel": platform.release(),
+           "recorded_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "results": dict(line.split("=") for line in results.splitlines()),
+           "log_sha256": hashlib.sha256(open(log, "rb").read()).hexdigest()}
+fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+with os.fdopen(fd, "w") as out:
+    json.dump(receipt, out, indent=1, sort_keys=True)
+EOF
+  ln -sfn "preflight-$TS.json" "$RCPT/.latest.tmp" && mv -T "$RCPT/.latest.tmp" "$RCPT/latest.json"
+  echo "== preflight $STATUS; receipt $RCPT/preflight-$TS.json"
+  exit $FAIL
+}
 check(){ local name=$1; shift; if "$@"; then R[$name]=pass; echo "PASS $name"; else R[$name]=fail; FAIL=1; echo "FAIL $name"; fi; }
 
 echo "== host"; date -u +%FT%TZ; uname -r; echo "pid1=$(ps -p 1 -o comm=) cgroup=$(stat -fc %T /sys/fs/cgroup)"
 check systemd_pid1 test "$(ps -p 1 -o comm=)" = systemd
 check cgroup2 test "$(stat -fc %T /sys/fs/cgroup)" = cgroup2fs
+
+echo "== release ownership and integrity (before the release interpreter runs)"
+KF=$(ancestor_findings "$REL"; release_findings "$REL"); [[ -z $KF ]] || echo "$KF" | head -20
+check K_release_root_owned test -z "$KF"
+DIGEST=$(release_digest "$REL"); RECORDED=$(cat "$REL/RUNTIME_DIGEST" 2>/dev/null || echo absent)
+echo "runtime digest $DIGEST, recorded at install $RECORDED"
+check L_release_integrity test "$DIGEST" = "$RECORDED"
+[[ ${R[K_release_root_owned]} == pass && ${R[L_release_integrity]} == pass ]] \
+  || { echo "Release unverified: not executing it. Remove it deliberately and rerun stage0."; finish; }
+
 PROBE_IP=$(getent ahostsv4 home.treasury.gov | awk 'NR==1{print $1}')
-echo "probe destination home.treasury.gov -> $PROBE_IP"
+OTHER_IP=1.1.1.1
+echo "probe destination home.treasury.gov -> $PROBE_IP; other public address $OTHER_IP"
 
 echo "== worker identity and storage ($STORE_MIB MiB)"
 id -u "$W" >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin "$W"
@@ -34,66 +68,57 @@ mountpoint -q "$STORE" || mount -o loop,nodev,nosuid,noexec "$IMG" "$STORE"
 chown "$W:$W" "$STORE"; chmod 0700 "$STORE"
 df -B1 --output=size,avail "$STORE" | tail -1
 
-PROBE='import errno,socket,sys
-s=socket.socket(); s.settimeout(3); r=s.connect_ex((sys.argv[1],int(sys.argv[2]))); print(errno.errorcode.get(r,r) if r else "CONNECTED")'
-CONFINE=(--property=ProtectSystem=strict --property=ProtectHome=yes --property=PrivateTmp=yes
-         --property=NoNewPrivileges=yes --property=InaccessiblePaths=-/mnt --property=InaccessiblePaths=-/run/WSL
-         --property=ProtectKernelTunables=yes --property=ProtectControlGroups=yes)
-unit(){ systemd-run --quiet --wait --pipe --collect --uid="$W" --gid="$W" "$@"; }
+# Every worker probe runs under the production confinement (WORKER_CONFINE), with the probe varying only the egress allow-list.
+unit(){ systemd-run --quiet --wait --pipe --collect --uid="$W" --gid="$W" "${WORKER_CONFINE[@]}" "$@"; }
+egress(){ unit --property=IPAddressDeny=any --property=IPAddressAllow="$1/32" "$PY" -I -B -c "$EGRESS_PROBE" "$2" "$3" || true; }
 
-echo "== kernel egress enforcement (system manager, uid $(id -u $W))"
-CAN=$(mktemp -d); python3 -m http.server --bind 127.0.0.1 --directory "$CAN" 18082 >/dev/null 2>&1 & CP=$!
-trap 'kill $CP 2>/dev/null || true; rm -rf "$CAN"' EXIT; sleep 1
+echo "== kernel egress enforcement (system manager, uid $(id -u $W)); evidence model in preflight-lib.sh"
+CAN=$(mktemp -d); CNT=$CAN/accepts
+/usr/bin/python3 -I -B -c "$CANARY" 18082 "$CNT" & CP=$!
+trap 'kill $CP 2>/dev/null || true; rm -rf "$CAN"' EXIT
+for _ in $(seq 50); do [[ -s $CNT ]] && break; sleep 0.1; done
+accepts(){ sleep 0.5; cat "$CNT" 2>/dev/null || echo canary-down; }
 A=$(curl --noproxy '*' -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:18082/ || true)
-B=$(unit --property=IPAddressDeny=any --property=IPAddressAllow=$PROBE_IP/32 "$PY" -I -c "$PROBE" 127.0.0.1 18082 || true)
-C=$(unit --property=IPAddressDeny=any --property=IPAddressAllow=127.0.0.1/32 "$PY" -I -c "$PROBE" 127.0.0.1 18082 || true)
-D=$(unit --property=IPAddressDeny=any --property=IPAddressAllow=$PROBE_IP/32 "$PY" -I -c "$PROBE" "$PROBE_IP" 443 || true)
-E=$(unit --property=IPAddressDeny=any --property=IPAddressAllow=$PROBE_IP/32 "$PY" -I -c "$PROBE" 1.1.1.1 443 || true)
-echo "A host->canary $A | B worker->canary(deny) $B | C control(allow lo) $C | D worker->$PROBE_IP:443 $D | E worker->1.1.1.1 $E"
+N0=$(accepts)
+B=$(egress "$PROBE_IP" 127.0.0.1 18082);   N1=$(accepts)
+C=$(egress 127.0.0.1 127.0.0.1 18082);     N2=$(accepts)
+D=$(egress "$PROBE_IP" "$PROBE_IP" 443)
+E=$(egress "$PROBE_IP" "$OTHER_IP" 443)
+EC=$(egress "$OTHER_IP" "$OTHER_IP" 443)
+echo "A host->canary $A | canary accepts before/after B/after C: $N0/$N1/$N2"
+echo "B worker->canary, loopback not allowed: $B | C control, loopback allowed: $C"
+echo "D worker->$PROBE_IP:443 allowed: $D"
+echo "E worker->$OTHER_IP:443 not allowed: $E | E control, $OTHER_IP allowed: $EC"
 check A_canary_live test "$A" = 200
-check B_loopback_denied_by_kernel bash -c '[[ $0 == EPERM || $0 == EACCES ]]' "$B"
-check C_same_uid_control_connects test "$C" = CONNECTED
-check D_approved_destination_reachable test "$D" = CONNECTED
-check E_other_public_ip_denied bash -c '[[ $0 == EPERM || $0 == EACCES ]]' "$E"
+loopback_denied(){ egress_denied "$B" "$C" && [[ $N0 =~ ^[0-9]+$ && $N1 == "$N0" ]]; }   # and the canary saw no connection
+loopback_control(){ egress_allowed "$C" && [[ $N1 =~ ^[0-9]+$ && $N2 =~ ^[0-9]+$ ]] && (( N2 > N1 )); }
+check B_loopback_denied_by_kernel loopback_denied
+check C_same_uid_control_connects loopback_control
+check D_approved_destination_reachable egress_allowed "$D"
+check E_other_public_ip_denied egress_denied "$E" "$EC"
+check E_control_connects_when_allowed egress_allowed "$EC"
 F=$(systemd-run --quiet --wait --pipe --collect --uid="$DEV" --gid="$DEV" --property=PrivateNetwork=yes \
-    /bin/sh -c 'ip -4 route show; ip -6 route show; python3 -I -c "$1" 1.1.1.1 443' sh "$PROBE" || true)
+    /bin/sh -c 'ip -4 route show; ip -6 route show; python3 -I -B -c "$1" 1.1.1.1 443' sh "$EGRESS_PROBE" || true)
 echo "F research netns: $F"
-check F_research_netns_no_route bash -c '! grep -qE "default|CONNECTED" <<<"$0"' "$F"
+check F_research_netns_no_route bash -c '! grep -qE "default|CONNECTED|SENT" <<<"$0"' "$F"
 
 echo "== filesystem confinement and runtime"
-G=$(unit "${CONFINE[@]}" --property=ReadWritePaths=$STORE "$PY" -I -c '
-import os
-for p in ["/mnt/c", "/run/WSL", "/root"]:
-    try: os.listdir(p); print(p, "READABLE")
-    except OSError as e: print(p, "denied", e.errno)
-print("/home", "READABLE" if os.path.isdir("/home") and os.listdir("/home") else "empty")
-open("/var/lib/vibe-acq/store/.w", "w").write("x"); os.remove("/var/lib/vibe-acq/store/.w"); print("store writable")
-for p in ["/opt/vibe-acq/.w", "/etc/vibe-acq/.w", "/var/lib/vibe-acq/receipts/.w"]:
-    try: open(p, "w"); print(p, "WRITABLE")
-    except OSError: print(p, "read-only")' || true)
+FS_ARGS=(home:/home rw:$STORE/.preflight-w)
+for p in /mnt/c /run/WSL /root /var/lib/vibe-acq/published /etc/vibe-acq/credentials \
+         "/home/$DEV" "/home/$DEV/.config/vibe-trading/credentials.env"; do
+  [[ -e $p ]] && FS_ARGS+=("deny:$p")
+done
+for p in /opt/vibe-acq "$REL" /etc/vibe-acq /var/lib/vibe-acq/receipts; do FS_ARGS+=("ro:$p/.preflight-w"); done
+for a in "${FS_ARGS[@]}"; do [[ $a == rw:* || $a == ro:* ]] && rm -f -- "${a#*:}"; done  # interrupted run
+G=$(unit --property=ReadWritePaths=$STORE --property=RequiresMountsFor=$STORE "$PY" -I -B -c "$FS_PROBE" "${FS_ARGS[@]}" || true)
 echo "$G"
-check G_worker_confined bash -c '! grep -qE "READABLE|WRITABLE" <<<"$0" && grep -q "store writable" <<<"$0"' "$G"
-H=$(unit "${CONFINE[@]}" /usr/bin/env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 "$PY" -I -c \
+check G_worker_confined fs_confined "$G" "${FS_ARGS[@]}"
+H=$(unit /usr/bin/env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 "$PY" -I -B -c \
     'import autotrader.acquisition_batch, autotrader.data; print("runtime import ok")' || true)
 check H_runtime_imports test "$H" = "runtime import ok"
 check I_developer_denied_store bash -c '! sudo -u "$0" ls "$1" >/dev/null 2>&1' "$DEV" "$STORE"
 check J_developer_cannot_write_release bash -c '! sudo -u "$0" touch "$1/.w" 2>/dev/null' "$DEV" "$REL"
-check K_release_root_owned bash -c '[[ -z $(find "$0" \( ! -uid 0 -o -perm /022 \) -print -quit) ]]' "$REL"
+AFTER=$(release_digest "$REL")
+check L2_release_unchanged_by_preflight test "$AFTER" = "$DIGEST"
 
-STATUS=$([[ $FAIL == 0 ]] && echo pass || echo fail)
-RESULTS=$(for k in "${!R[@]}"; do printf '%s=%s\n' "$k" "${R[$k]}"; done | sort)
-"$PY" -I - "$RCPT/preflight-$TS.json" "$STATUS" "$COMMIT" "$STORE_MIB" "$PROBE_IP" "$LOG" "$RESULTS" <<'EOF'
-import hashlib, json, os, platform, sys
-from datetime import UTC, datetime
-path, status, commit, mib, probe, log, results = sys.argv[1:]
-receipt = {"schema": 1, "status": status, "release": commit, "store_mib": int(mib), "probe_destination": probe,
-           "kernel": platform.release(), "recorded_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-           "results": dict(line.split("=") for line in results.splitlines()),
-           "log_sha256": hashlib.sha256(open(log, "rb").read()).hexdigest()}
-fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
-with os.fdopen(fd, "w") as out:
-    json.dump(receipt, out, indent=1, sort_keys=True)
-EOF
-ln -sfn "preflight-$TS.json" "$RCPT/.latest.tmp" && mv -T "$RCPT/.latest.tmp" "$RCPT/latest.json"
-echo "== preflight $STATUS; receipt $RCPT/preflight-$TS.json"
-exit $FAIL
+finish

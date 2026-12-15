@@ -132,3 +132,27 @@ Decision: **NOT ELIGIBLE. No Phase 3 work was initiated.**
 6. Yaz's 2B–2I code and acceptance criteria. See `PHASE_2B_2I_INTERFACES.md`.
 7. Owner decisions on the `longbridge` lock re-pin and the frontend Node pin.
 8. A Phase 3 specification.
+
+## 11. Preflight remediation (2026-12-15, WSL2 receipt `preflight-20261215T082152Z`)
+The founder's first provisioning on release `66de6e4` installed the runtime and then failed four of 13 preflight checks.
+No provider acquisition took place. None of the four failures was an enforcement defect. Each was a probe that assumed the wrong thing.
+Investigation also found one genuine integrity defect. Every check stays fail-closed.
+
+| Check | Root cause | Correction |
+|---|---|---|
+| B, E: egress denied | **Probe assumption, on any Linux (not WSL-specific).** `IPAddressDeny=` drops the SYN in cgroup_skb egress, and `tcp_connect` ignores that -EPERM and retransmits, so the connect timed out (EAGAIN) instead of returning EPERM. | EAGAIN alone is never accepted. Denial now requires all of: <ul><li>the TCP connect discarded (timeout) or refused locally;</li><li>a synchronous UDP `EPERM` to the same destination;</li><li>a differential control (same uid, confinement and destination, with the destination allowed) that connects and sends;</li><li>for loopback, a canary listener that recorded zero connections.</li></ul> |
+| G: worker confined | **Probe defect.** `ProtectHome=yes` makes `/home` inaccessible (EACCES), and the probe listed `/home` outside its `try` and aborted. Nothing after that was checked. | The probe is argument-driven. Each path needs a specific verdict, the probe must report completion, and any other error fails. It now also checks the developer's home directory, the credentials file, `published/` and `/etc/vibe-acq/credentials`. Preflight now probes exactly the production `WORKER_CONFINE`, which it previously probed only in part. |
+| K: release root-owned | **Probe defect.** `find -perm /022` matched all 1,048 symlinks, which always have mode 0777. No file was non-root-owned or writable. | Symlinks are checked for root ownership and for resolving inside the release. Every other entry is checked for uid/gid 0, no group/other write and no setuid/setgid. The check also covers special files, POSIX ACLs and `security.capability`, and every ancestor directory. |
+| (new) L: release integrity | **Genuine defect.** At 08:22:00, root ran the release interpreter without `-B` and wrote `encodings/__pycache__/utf_8_sig.cpython-312.pyc` into the release, so the runtime digest no longer matched the installed tree. | <ul><li>Every root invocation of the release interpreter uses `-B`.</li><li>stage0 records `RUNTIME_DIGEST` before `.complete`.</li><li>Preflight verifies ownership and the digest before running the release interpreter. A failed release is never executed: the receipt is written by the system Python.</li><li>Preflight re-verifies the digest afterwards (L2).</li><li>approve-batch, session and run-batch verify the digest, and run-batch also requires the receipt's `runtime_digest`.</li></ul> |
+
+**Pip isolation, verified.**
+- The runtime is the hash-pinned python-build-standalone interpreter under the release directory, and its only site directory is inside the release.
+- Nothing under `/usr/lib/python3/dist-packages`, `/usr/local/lib/python3.14` or `/usr/local/bin` changed on 2026-12-15.
+- pip ran with `--no-cache-dir`.
+
+**Evidence.**
+- 45 new regression tests: `autotrader/tests/test_acquisition_preflight.py`.
+- The G probe passed under a real systemd 259 sandbox with `ProtectHome=yes`, and the same probe without confinement failed as expected.
+- K passes on the installed release.
+
+The release from `66de6e4` remains, unused. stage0 builds a new release for the remediation commit.

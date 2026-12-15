@@ -12,7 +12,9 @@ umask 077
 SRC=${1:?proposal path}; DAYS=${2:-7}
 [[ $DAYS =~ ^[0-9]+$ ]] && (( DAYS >= 1 && DAYS <= 30 )) || { echo "expiry 1..30 days" >&2; exit 2; }
 REL=$(readlink -f /opt/vibe-acq/current); PY=$REL/python/bin/python3.12; COMMIT=$(cat "$REL/RELEASE")
-RUN=(env -i PATH=/usr/bin:/bin HOME=/nonexistent PYTHONDONTWRITEBYTECODE=1 "$PY" -I)
+. "$REL/src/ops/acquisition/preflight-lib.sh"
+[[ -f $REL/RUNTIME_DIGEST && $(cat "$REL/RUNTIME_DIGEST") == "$(release_digest "$REL")" ]] || { echo "$REL differs from its install-time digest" >&2; exit 1; }
+RUN=(env -i PATH=/usr/bin:/bin HOME=/nonexistent PYTHONDONTWRITEBYTECODE=1 "$PY" -I -B)
 CLI=("${RUN[@]}" -m autotrader.acquisition_batch)
 K=/root/vibe-dev-acq-signing; CALLER=vibe-acq-worker; W=vibe-acq
 install -d -m 0700 "$K"
@@ -50,7 +52,7 @@ systemd-run --quiet --wait --pipe --collect --uid="$W" --gid="$W" \
   --property=ProtectSystem=strict --property=ProtectHome=yes --property=PrivateTmp=yes --property=NoNewPrivileges=yes \
   --property=InaccessiblePaths=-/mnt --property=InaccessiblePaths=-/run/WSL --property=InaccessiblePaths=-/var/lib/vibe-acq \
   --property=RestrictAddressFamilies=AF_INET --property=IPAddressDeny=any $ALLOW --property=RuntimeMaxSec=7200 \
-  /usr/bin/env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 "$PY" -I -m autotrader.acquisition_batch resolve \
+  /usr/bin/env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 "$PY" -I -B -m autotrader.acquisition_batch resolve \
   --proposal - --caller "$CALLER" --expires "$EXPIRES" < proposal.json > resolved.json
 "${CLI[@]}" review --proposal resolved.json | tee summary.txt
 "${CLI[@]}" canonical --proposal resolved.json > permit.canonical.json
