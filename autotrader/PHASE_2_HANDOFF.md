@@ -109,7 +109,7 @@ Decision (re-evaluated 2026-12-15): **NOT ELIGIBLE. No Phase 3 work was initiate
 
 | Gate | Status |
 |---|---|
-| P3-SPEC: canonical Phase 3 specification | Absent from the repository and not invented here |
+| P3-SPEC: canonical Phase 3 specification | Met. v1.0 registered on 2026-12-15 (section 13). |
 | P3-DATA: acquired and registered datasets | 0 observations |
 | P3-CUSTODY: GATE-CUSTODY-001 closed, plus an independent custodian | Partially met. The gate is closed (2026-12-15). No custodian has been designated. |
 | P3-QUAL: Phase 1C.4 and 1C.5 confirmations signed | Unsigned |
@@ -123,7 +123,7 @@ Decision (re-evaluated 2026-12-15): **NOT ELIGIBLE. No Phase 3 work was initiate
 5. Written rights from Alpaca and Databento for Yaz or commercial use, and a French factor licence.
 6. Yaz's 2B–2I code and acceptance criteria. See `PHASE_2B_2I_INTERFACES.md`.
 7. Owner decisions on the `longbridge` lock re-pin and the frontend Node pin.
-8. A Phase 3 specification.
+8. ~~A Phase 3 specification.~~ Registered on 2026-12-15 (section 13).
 
 ## 11. Preflight remediation (2026-12-15, WSL2 receipt `preflight-20261215T082152Z`)
 The founder's first provisioning on release `66de6e4` installed the runtime and then failed four of 13 preflight checks.
@@ -208,3 +208,35 @@ Holdout custody still requires an independent custodian (P3-CUSTODY).
   - **Old receipt surviving an abort.** An abort could leave an earlier pass receipt valid. Preflight now removes `latest.json` first, and stale probe paths use `rm -rf`.
   - **Library sourced before it was verified.** Root sourced `preflight-lib.sh` before verifying it. Every root script now checks that the library and every ancestor are root-owned and not writable by others before sourcing it.
 - Every flow without a fresh pass receipt fails closed.
+
+## 13. Phase 3 registration and closeout status (2026-12-15)
+**The operator session has not run on the remediated release.** Host inspection on 2026-12-15 found:
+- `/opt/vibe-acq/current` is still the failed `66de6e4` release;
+- `latest.json` is the failing receipt `preflight-20261215T082152Z`;
+- `/var/lib/vibe-acq/published/` is empty;
+- no run logs exist;
+- the founder checkout is behind `origin`.
+
+Acquisition, post-acquisition processing, registration and empirical qualification therefore have no input. **0 observations; $0 of Databento credit used.** Nothing was fabricated.
+
+**Phase 3 specification.**
+- `PHASE_3_ALPHA_DISCOVERY_SPEC.md` v1.0 is registered by SHA-256 in `phase2a_status.PHASE_3_ENTRY.spec`.
+- P3-SPEC is met. Its content and every requirement are covered by that document.
+- The holdout custodian's exact requirements are in spec section 12.
+
+**Phase 3 infrastructure.** It is dependency-independent and data-free: `autotrader/phase3/`.
+- `robustness`: stationary-bootstrap Monte Carlo, maximum drawdown, parameter stability, ex-ante regimes.
+- `decay`: IC by horizon, half-life, performance trend.
+- `candidates`: the fail-closed C1–C11 gate.
+- `pathways`: eligibility and priority.
+- `hypothesis_grammar`: registered-family generation with search-budget accounting.
+
+`test_phase3.py` holds the known-answer tests, all on synthetic data. **No empirical discovery was started.** Every pathway is closed on P3-DATA.
+
+**Signatures outstanding.** Claude cannot provide any of these.
+| Package | State | Founder action | Reviewer action |
+|---|---|---|---|
+| Phase 1C.4 (`phase1c4/final/APPROVAL_PACKAGE.md`) | Ready. Implementation `67757ca`, 72.2M trials, budget 4,200 CPU-s, $0 | Round 1: `sign owner-designate` (owner key, reviewer key). Round 2: `sign owner-budget` | Round 1: `reviewer-approve`, `reviewer-commit`. Round 2: `reviewer-reveal` |
+| Phase 1C.5 (`phase1c5/CONFIRMATION_AUTHORIZATION_PACKAGE.md`) | Proposal. The locked `phase1c5/final` runner and its frozen `PROTOCOL.md` must exist before signing. That is agent engineering, not authority. | Round 3: sign the budget (7,200 CPU-s proposed) | Round 3: approve the protocol and implementation digests, and commit the seed. Round 4: reveal the seed and decide |
+
+Both packages share one owner key and one reviewer key. **The founder must first designate an independent reviewer: a person other than the founder, Yaz or any agent.**

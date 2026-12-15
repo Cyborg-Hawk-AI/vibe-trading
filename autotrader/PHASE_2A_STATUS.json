@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-15T08:43:43+00:00",
+ "generated": "2026-12-15T09:05:27+00:00",
  "phase": "2A.0-2A",
  "phase1c": "NOT closed; nothing qualified (autotrader/research_dev/PHASE_1C_CLOSEOUT.md)",
  "providers": [
@@ -2406,36 +2406,44 @@
   ]
  },
  "phase_3_entry": {
-  "decision": "NOT ELIGIBLE; no Phase 3 work initiated",
+  "decision": "NOT ELIGIBLE for empirical discovery (no registered data); dependency-independent infrastructure initiated (autotrader/phase3, synthetic tests only)",
   "evaluated": "2026-12-15",
+  "spec": {
+   "path": "autotrader/PHASE_3_ALPHA_DISCOVERY_SPEC.md",
+   "version": "1.0",
+   "registered": "2026-12-15",
+   "sha256": "b5d1d659b65e90188b53341d1d810fd77017bae1465171ad5b45efccf622a99c",
+   "commissioned_by": "founder mandate 2026-12-15"
+  },
   "requirements": [
    {
     "id": "P3-SPEC",
     "requirement": "canonical Phase 3 specification and acceptance criteria",
-    "status": "absent from the repository; not invented here"
+    "status": "MET: v1.0 registered by digest"
    },
    {
     "id": "P3-DATA",
     "requirement": "acquired, verified, registered empirical datasets",
-    "status": "0 observations; founder provisioning session not yet run"
+    "status": "0 observations; the founder operator session has not run on the remediated release"
    },
    {
     "id": "P3-CUSTODY",
     "requirement": "GATE-CUSTODY-001 closed and an independent holdout custodian",
-    "status": "partially met: GATE-CUSTODY-001 closed 2026-12-15 (Codex 0e5d241, independently reviewed); no independent holdout custodian designated"
+    "status": "partially met: GATE-CUSTODY-001 closed 2026-12-15 (Codex 0e5d241, independently reviewed); no independent holdout custodian designated (spec section 12)"
    },
    {
     "id": "P3-QUAL",
     "requirement": "qualified inference procedures (Phase 1C.4/1C.5 confirmations)",
-    "status": "unsigned; nothing qualified"
+    "status": "unsigned; nothing qualified (development discovery may use development-supported procedures)"
    },
    {
     "id": "P3-RIGHTS",
     "requirement": "data rights for collaborative use",
-    "status": "Alpaca/Databento founder-only; French unlicensed"
+    "status": "Alpaca/Databento founder-only; French unlicensed; founder-only discovery is permitted"
    }
   ],
-  "partial_activities_eligible": "none with every individual prerequisite satisfied: each Phase 3 activity needs a specification and acquired data"
+  "pathways": "autotrader.phase3.pathways.eligibility; all four pathways closed on P3-DATA",
+  "partial_activities_eligible": "infrastructure only: robustness, decay, candidate gate, pathway eligibility and hypothesis grammar, tested on synthetic data"
  },
  "environment_findings": [
   {
