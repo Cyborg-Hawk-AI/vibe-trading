@@ -23,6 +23,8 @@ balances returned by ``fetch_balance``.
 
 from __future__ import annotations
 
+from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
+
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -453,6 +455,9 @@ def place_order(
         any validation or execution failure: ``{"status": "error", "error":
         str}`` (fail-closed; nothing is submitted on a validation error).
     """
+    if broker_write_blocked():
+        return {"status": "blocked", "error": BROKER_WRITES_DISABLED}
+
     cfg = config or load_config()
 
     side_clean = str(side or "").strip().lower()
@@ -556,6 +561,9 @@ def cancel_order(
         "order_status"}``. On any validation or execution failure:
         ``{"status": "error", "error": str}`` (fail-closed).
     """
+    if broker_write_blocked():
+        return {"status": "blocked", "error": BROKER_WRITES_DISABLED}
+
     cfg = config or load_config()
 
     order_id_clean = str(order_id or "").strip()

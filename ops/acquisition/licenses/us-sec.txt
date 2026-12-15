@@ -1,0 +1,13 @@
+Provider: U.S. Securities and Exchange Commission, Division of Economic and Risk Analysis,
+Financial Statement Data Sets (https://www.sec.gov/data-research/sec-markets-data/financial-statement-data-sets).
+Objects: https://www.sec.gov/files/dera/data/financial-statement-data-sets/YYYYqN.zip, one per filing quarter.
+Rights: SEC EDGAR data is a U.S. Government work and is public; https://www.sec.gov/os/accessing-edgar-data says
+"Anyone can access and download this information for free". The SEC states it "cannot guarantee the accuracy of
+the data sets".
+Access rules: declare a User-Agent naming the organisation and a contact e-mail (requests without one are refused
+with HTTP 403); at most 10 requests per second; download only what is needed.
+Permitted use recorded: internal_commercial_research, automated retrieval within the fair-access rules, indefinite retention.
+Attribution: Source: U.S. Securities and Exchange Commission, Financial Statement Data Sets, retrieved <date>.
+Limits: the files were reprocessed in December 2024 to the primary financial statements as rendered by the SEC.
+Each quarterly file is bounded by filing date; the adapter refuses any submission filed or accepted outside the
+signed quarter, so nothing at or after 2024-01-01 can enter. Availability time is the SEC acceptance timestamp.

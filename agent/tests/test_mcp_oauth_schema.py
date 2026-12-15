@@ -229,7 +229,7 @@ def _build_transport(server_config: MCPServerConfig):
     return _build_client(server_config).transport
 
 
-def test_build_client_yields_oauth_streamable_transport() -> None:
+def test_build_client_yields_oauth_streamable_transport(tmp_path) -> None:
     cfg = MCPServerConfig.model_validate(
         {
             "type": "streamableHttp",
@@ -239,6 +239,7 @@ def test_build_client_yields_oauth_streamable_transport() -> None:
                 "scopes": ["trading.read"],
                 "client_name": "Vibe-Trading",
                 "callback_port": 8765,
+                "cache_dir": str(tmp_path / "oauth"),
                 "client_id": "client-id",
                 "client_secret": "client-secret",
                 "client_metadata_url": "https://example.com/oauth/client.json",
@@ -258,14 +259,17 @@ def test_build_client_yields_oauth_streamable_transport() -> None:
     assert transport.auth._client_metadata_url == "https://example.com/oauth/client.json"
 
 
-def test_build_client_uses_explicit_init_timeout_without_widening_tool_timeout() -> None:
+def test_build_client_uses_explicit_init_timeout_without_widening_tool_timeout(tmp_path) -> None:
     cfg = MCPServerConfig.model_validate(
         {
             "type": "streamableHttp",
             "url": "https://agent.robinhood.com/mcp/trading",
             "tool_timeout": 7,
             "init_timeout": 300,
-            "auth": {"type": "oauth", "scopes": ["trading.read"]},
+            "auth": {
+                "type": "oauth", "scopes": ["trading.read"],
+                "callback_port": 8765, "cache_dir": str(tmp_path / "oauth"),
+            },
         }
     )
 

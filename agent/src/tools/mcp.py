@@ -346,6 +346,9 @@ class MCPServerAdapter:
         self.server_config = server_config
         self._client_factory = client_factory or self._build_client
         self._list_tools_attempts = max(1, max_list_tools_attempts)
+        # Tools the server declared read-only at discovery (readOnlyHint is True).
+        # During research, an unidentified server may dispatch only these.
+        self._declared_read_only: set[str] = set()
 
     def discover_tools(self) -> list[MCPRemoteToolSpec]:
         """Discover enabled tools from the remote MCP server.
@@ -380,6 +383,10 @@ class MCPServerAdapter:
                 )
             )
 
+        self._declared_read_only = {
+            spec.remote_name for spec in specs
+            if getattr(spec.annotations, "readOnlyHint", None) is True
+        }
         if not specs:
             logger.warning(_format_zero_enabled_tools_warning(self.server_name, self.server_config))
 
@@ -523,6 +530,23 @@ class MCPServerAdapter:
         Raises:
             Exception: Propagates non-transient or exhausted failures.
         """
+        from src.live.registry import is_broker_mutation_name, is_curated_broker_read
+        from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
+
+        if broker_write_blocked():
+            broker = live_broker_key_for_entry(self.server_name, self.server_config)
+            if broker is not None:
+                # Identified brokers: curated reads only.
+                permitted = is_curated_broker_read(broker, remote_name)
+            else:
+                # Unidentified servers (possibly an aliased broker) fail closed: only
+                # tools discovered with an explicit readOnlyHint, never a curated broker
+                # write or broker-mutation name, may be dispatched during research.
+                permitted = (remote_name in self._declared_read_only
+                             and not is_broker_mutation_name(remote_name))
+            if not permitted:
+                raise PermissionError(BROKER_WRITES_DISABLED)
+
         async def _invoke() -> CallToolResult:
             async with self._client_factory() as client:
                 return await client.call_tool(

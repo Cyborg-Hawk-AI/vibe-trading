@@ -1,0 +1,3474 @@
+{
+  "n_cell_files": 360,
+  "n_complete": 89,
+  "n_incomplete": 0,
+  "n_failed": 271,
+  "incomplete_cells": [],
+  "failed_cells": [
+    {
+      "cell": "0000.json",
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0001.json",
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0002.json",
+      "case": "iid",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0003.json",
+      "case": "iid",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0004.json",
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0005.json",
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0006.json",
+      "case": "iid",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0007.json",
+      "case": "iid",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0008.json",
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0009.json",
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0010.json",
+      "case": "iid",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0011.json",
+      "case": "iid",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0012.json",
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0013.json",
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0014.json",
+      "case": "iid",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0015.json",
+      "case": "iid",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0016.json",
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0017.json",
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0018.json",
+      "case": "iid",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0019.json",
+      "case": "iid",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0020.json",
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0021.json",
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0022.json",
+      "case": "iid",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0023.json",
+      "case": "iid",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0028.json",
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0029.json",
+      "case": "iid",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0032.json",
+      "case": "iid",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0036.json",
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0037.json",
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0038.json",
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0039.json",
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0040.json",
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0041.json",
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0042.json",
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0043.json",
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0044.json",
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0045.json",
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0046.json",
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0047.json",
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0048.json",
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0049.json",
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0050.json",
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0051.json",
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0052.json",
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0053.json",
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0054.json",
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0055.json",
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0056.json",
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0057.json",
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0058.json",
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0059.json",
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0060.json",
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0061.json",
+      "case": "ar_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0063.json",
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0064.json",
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0068.json",
+      "case": "ar_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0070.json",
+      "case": "ar_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0071.json",
+      "case": "ar_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0072.json",
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0073.json",
+      "case": "ar_neg",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0074.json",
+      "case": "ar_neg",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0075.json",
+      "case": "ar_neg",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0076.json",
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0077.json",
+      "case": "ar_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0078.json",
+      "case": "ar_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0079.json",
+      "case": "ar_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0080.json",
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0081.json",
+      "case": "ar_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0082.json",
+      "case": "ar_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0083.json",
+      "case": "ar_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0084.json",
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0085.json",
+      "case": "ar_neg",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0087.json",
+      "case": "ar_neg",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0088.json",
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0089.json",
+      "case": "ar_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0090.json",
+      "case": "ar_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0091.json",
+      "case": "ar_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0092.json",
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0093.json",
+      "case": "ar_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0095.json",
+      "case": "ar_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0096.json",
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0100.json",
+      "case": "ar_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0108.json",
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0109.json",
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0110.json",
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0111.json",
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0112.json",
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0113.json",
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0114.json",
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0115.json",
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0116.json",
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0117.json",
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0118.json",
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0119.json",
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0120.json",
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0121.json",
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0122.json",
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0123.json",
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0124.json",
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0125.json",
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0126.json",
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0127.json",
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0128.json",
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0129.json",
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0130.json",
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0131.json",
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0132.json",
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0133.json",
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0135.json",
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0136.json",
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0137.json",
+      "case": "arma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0138.json",
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0139.json",
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0140.json",
+      "case": "arma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0142.json",
+      "case": "arma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0143.json",
+      "case": "arma_neg",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0144.json",
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0145.json",
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0146.json",
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0147.json",
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0148.json",
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0149.json",
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0150.json",
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0151.json",
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0152.json",
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0153.json",
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0154.json",
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0155.json",
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0156.json",
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0157.json",
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0158.json",
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0159.json",
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0160.json",
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0161.json",
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0162.json",
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0163.json",
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0164.json",
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0165.json",
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0166.json",
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0167.json",
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0168.json",
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0172.json",
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0175.json",
+      "case": "arma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0176.json",
+      "case": "arma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0177.json",
+      "case": "arma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0178.json",
+      "case": "arma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0180.json",
+      "case": "ar2",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0181.json",
+      "case": "ar2",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0182.json",
+      "case": "ar2",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0183.json",
+      "case": "ar2",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0184.json",
+      "case": "ar2",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0185.json",
+      "case": "ar2",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0186.json",
+      "case": "ar2",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0187.json",
+      "case": "ar2",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0188.json",
+      "case": "ar2",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0189.json",
+      "case": "ar2",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0190.json",
+      "case": "ar2",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0191.json",
+      "case": "ar2",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0192.json",
+      "case": "ar2",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0193.json",
+      "case": "ar2",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0194.json",
+      "case": "ar2",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0195.json",
+      "case": "ar2",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0196.json",
+      "case": "ar2",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0200.json",
+      "case": "ar2",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0201.json",
+      "case": "ar2",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0202.json",
+      "case": "ar2",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0203.json",
+      "case": "ar2",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0216.json",
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0217.json",
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0218.json",
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0219.json",
+      "case": "ma_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0220.json",
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0221.json",
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0222.json",
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0223.json",
+      "case": "ma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0224.json",
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0225.json",
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0226.json",
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0227.json",
+      "case": "ma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0228.json",
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0229.json",
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0230.json",
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0231.json",
+      "case": "ma_pos",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0232.json",
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0233.json",
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0234.json",
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0235.json",
+      "case": "ma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0236.json",
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0237.json",
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0238.json",
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0239.json",
+      "case": "ma_pos",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0240.json",
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0242.json",
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0244.json",
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0245.json",
+      "case": "ma_pos",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0248.json",
+      "case": "ma_pos",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0250.json",
+      "case": "ma_pos",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0252.json",
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0256.json",
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0258.json",
+      "case": "ma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one"
+      ]
+    },
+    {
+      "cell": "0260.json",
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0261.json",
+      "case": "ma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0264.json",
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0268.json",
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0269.json",
+      "case": "ma_neg",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0270.json",
+      "case": "ma_neg",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0272.json",
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0280.json",
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0284.json",
+      "case": "ma_neg",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0288.json",
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0289.json",
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0290.json",
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0291.json",
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0292.json",
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0293.json",
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0294.json",
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0295.json",
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0296.json",
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0297.json",
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0298.json",
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0299.json",
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0300.json",
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0301.json",
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0302.json",
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0303.json",
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0304.json",
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0305.json",
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0306.json",
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0307.json",
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0308.json",
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0309.json",
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0310.json",
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0311.json",
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0312.json",
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "size"
+      ]
+    },
+    {
+      "cell": "0313.json",
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0314.json",
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0315.json",
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0320.json",
+      "case": "ar_t9",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0321.json",
+      "case": "ar_t9",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0322.json",
+      "case": "ar_t9",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0323.json",
+      "case": "ar_t9",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0324.json",
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0325.json",
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0326.json",
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0327.json",
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0328.json",
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0329.json",
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0330.json",
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0331.json",
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0332.json",
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0333.json",
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0334.json",
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0335.json",
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 252,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0336.json",
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0337.json",
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0338.json",
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0339.json",
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0340.json",
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0341.json",
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0342.json",
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0343.json",
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0344.json",
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0345.json",
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0346.json",
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0347.json",
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 504,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_one",
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0351.json",
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "mean",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0352.json",
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0354.json",
+      "case": "garch",
+      "effect": 0.1,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0356.json",
+      "case": "garch",
+      "effect": 0.0,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two",
+        "size"
+      ]
+    },
+    {
+      "cell": "0357.json",
+      "case": "garch",
+      "effect": 0.05,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    },
+    {
+      "cell": "0359.json",
+      "case": "garch",
+      "effect": 0.15,
+      "estimand": "sharpe",
+      "n": 1000,
+      "null": 0.0314970394174356,
+      "replications": 35000,
+      "failed_endpoints": [
+        "coverage_two"
+      ]
+    }
+  ],
+  "provenance": {
+    "lock_commit": "6a0633e1c39f4ac469ea4caec878dcdf7d32880d",
+    "master_seed": 7519487738292168936,
+    "protocol_sha256": "e31f3135cd669b89fd3602ffadace284b2a4caef7ccc9b6ca961fd7324955220",
+    "resamples": 1999,
+    "runtime": {
+      "machine": "x86_64",
+      "numpy": "2.2.6",
+      "python": "3.12.14",
+      "scipy": "1.18.1"
+    }
+  },
+  "total_replications": 12600000,
+  "all_360_complete": true
+}

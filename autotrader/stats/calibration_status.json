@@ -1,0 +1,22 @@
+{
+ "protocol_version": "1C.2",
+ "protocol_sha256": "174705d957b895ce6515b8d97bc061f3c2e87d8f84d54d643e069e69ef153aa0",
+ "passing_sample_sizes": {
+  "hac_mean_t": [],
+  "stationary_bootstrap_mean": [],
+  "hac_sharpe": []
+ },
+ "procedures": {
+  "multiplicity": "calibrated",
+  "dsr": "calibrated",
+  "pbo": "calibrated",
+  "adaptive": "calibrated",
+  "signal": "calibrated"
+ },
+ "seed_replicates_pass": true,
+ "evidence": {
+  "calibration_rows_sha256": "95ad4092ca5ec83fd98d9f5a6dddca3b8f8f10833df94a4ef34129c7a69bedea",
+  "run_commit": "363b848",
+  "note": "Raw evidence is kept outside the repository in the Phase 1C review package."
+ }
+}

@@ -26,8 +26,9 @@ DataFrame which we convert with ``to_dict("records")`` before field mapping.
 
 from __future__ import annotations
 
+from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
+
 import json
-import os
 import socket
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -427,6 +428,9 @@ def place_order(
         On success ``{"status": "ok", "order_id", "symbol", "side", "profile",
         ...}``; on any failure ``{"status": "error", "error": ...}``.
     """
+    if broker_write_blocked():
+        return {"status": "blocked", "error": BROKER_WRITES_DISABLED}
+
     cfg = config or load_config()
 
     side_key = str(side or "").strip().lower()
@@ -548,6 +552,9 @@ def cancel_order(
         On success ``{"status": "ok", "order_id", "symbol", "profile", ...}``;
         on any failure ``{"status": "error", "error": ...}``.
     """
+    if broker_write_blocked():
+        return {"status": "blocked", "error": BROKER_WRITES_DISABLED}
+
     cfg = config or load_config()
 
     oid = str(order_id or "").strip()

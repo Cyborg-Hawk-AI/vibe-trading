@@ -17,6 +17,8 @@ payload and never flipped implicitly.
 
 from __future__ import annotations
 
+from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
+
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -389,6 +391,9 @@ def place_order(
         ``{"status": "error", "error": ...}`` payload (no order is sent unless
         every precondition passes).
     """
+    if broker_write_blocked():
+        return {"status": "blocked", "error": BROKER_WRITES_DISABLED}
+
     cfg = config or load_config()
 
     clean_side = str(side or "").strip().lower()
@@ -483,6 +488,9 @@ def cancel_order(
         On any validation or broker error a fail-closed
         ``{"status": "error", "error": ...}`` payload.
     """
+    if broker_write_blocked():
+        return {"status": "blocked", "error": BROKER_WRITES_DISABLED}
+
     cfg = config or load_config()
 
     clean_id = str(order_id or "").strip()

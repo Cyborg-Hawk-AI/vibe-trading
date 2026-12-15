@@ -1,0 +1,72 @@
+{
+ "budget": 5400.0,
+ "cpu_seconds_used": 4707.272461799999,
+ "jobs": [
+  {
+   "at": 1797244605.4344199,
+   "cpu_seconds": 2.808,
+   "job": "alpha@0.02"
+  },
+  {
+   "at": 1797244605.7073035,
+   "cpu_seconds": 0.801,
+   "job": "tail@0.002"
+  },
+  {
+   "at": 1797244622.6503189,
+   "cpu_seconds": 77.519,
+   "job": "family@0.01"
+  },
+  {
+   "at": 1797244678.0101235,
+   "cpu_seconds": 247.301,
+   "job": "selection@0.01"
+  },
+  {
+   "at": 1797244678.394799,
+   "cpu_seconds": 1.318,
+   "job": "eligibility@0.02"
+  },
+  {
+   "at": 1797244717.4134371,
+   "cpu_seconds": 12.414,
+   "job": "family@0.01"
+  },
+  {
+   "at": 1797244723.4826913,
+   "cpu_seconds": 26.671,
+   "job": "selection@0.01"
+  },
+  {
+   "at": 1797244749.957983,
+   "cpu_seconds": 77.364,
+   "job": "alpha"
+  },
+  {
+   "at": 1797244826.2749624,
+   "cpu_seconds": 243.736,
+   "job": "tail"
+  },
+  {
+   "at": 1797244836.9423475,
+   "cpu_seconds": 44.502,
+   "job": "eligibility"
+  },
+  {
+   "at": 1797245116.6189873,
+   "cpu_seconds": 1231.901,
+   "job": "family"
+  },
+  {
+   "at": 1797245744.7368116,
+   "cpu_seconds": 2739.272,
+   "job": "selection"
+  },
+  {
+   "at": 1797245995.749588,
+   "cpu_seconds": 1.667,
+   "job": "timing-for-1C5-confirmation-proposal"
+  }
+ ],
+ "stop": 4860.0
+}

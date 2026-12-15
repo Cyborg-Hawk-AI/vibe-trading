@@ -36,6 +36,8 @@ BEFORE the report is returned, so the preemptive sweep is fully reconstructable.
 
 from __future__ import annotations
 
+from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
+
 import logging
 from typing import Any, Callable
 
@@ -111,6 +113,11 @@ def flatten_and_cancel(
         "flatten_skipped_reason": None,
         "errors": [],
     }
+
+    if broker_write_blocked():
+        report["flatten_skipped_reason"] = BROKER_WRITES_DISABLED
+        report["errors"].append({"phase": "research_lock", "error": BROKER_WRITES_DISABLED})
+        return report
 
     _cancel_resting_orders(broker, submit, read_open_orders, report)
 

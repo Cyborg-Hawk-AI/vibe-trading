@@ -1,0 +1,17 @@
+{
+  "schema": "1c4-approval/1",
+  "decision": "approve",
+  "reviewer_principal": "REVIEWER_PRINCIPAL",
+  "implementation_commit": "FULL 40-HEX COMMIT REVIEWED",
+  "protocol_sha256": "from: python -m autotrader.research_dev.phase1c4.final.authorization digests",
+  "implementation_digest": "from the same command",
+  "matrix_digest": "from the same command",
+  "risks_accepted": [
+    "ma_neg n=252/504 size and coverage near the feasible boundary",
+    "mean power ar_neg n=252 effect .10 development margin -.040 against oracle-.05",
+    "implementation is a reconstruction, not Codex commit 9a872509"
+  ],
+  "independence_attestation": "I did not design, implement, run or tune Phase 1C.4 methods or code, I have no stake in the outcome, and I will not share the seed before the lock commit exists.",
+  "review_notes": "What was reviewed, tests run, any conditions",
+  "approved_at": "YYYY-MM-DDTHH:MM:SSZ"
+}

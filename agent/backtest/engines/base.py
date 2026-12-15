@@ -349,6 +349,8 @@ class BaseEngine(ABC):
         self._active_symbol: str = ""  # set by _rebalance/_close_position for subclass use
         # Fast bar/price access during _execute_bars (None outside the loop).
         self._fast_bars: Optional[dict] = None
+        self.research_events: list[dict] | None = None
+        self.research_positions: list[dict] | None = None
 
     # ── Market rule interface (subclass must implement) ──
 
@@ -605,6 +607,10 @@ class BaseEngine(ABC):
         close_df: pd.DataFrame,
         target_pos: pd.DataFrame,
         codes: List[str],
+        *,
+        liquidate_at_end: bool = True,
+        scheduled_exits: frozenset[pd.Timestamp] = frozenset(),
+        close_times: pd.DatetimeIndex | None = None,
     ) -> None:
         """Bar-by-bar execution with market rule enforcement."""
         # Pre-extract aligned numpy views once: ``_align`` guarantees both
@@ -620,10 +626,12 @@ class BaseEngine(ABC):
         close_mat = {c: close_df[c].to_numpy() for c in close_df.columns}
         prev_fast = self._fast_bars
         self._fast_bars = {
-            "stores": stores, "tp": tp_mat, "close": close_mat, "dates": dates,
+            "stores": stores, "tp": tp_mat, "close": close_mat, "dates": dates, "open_only": close_times is not None,
         }
         try:
-            self._execute_bars_fast(dates, data_map, close_df, target_pos, codes)
+            self._execute_bars_fast(
+                dates, data_map, close_df, target_pos, codes, liquidate_at_end, scheduled_exits, close_times,
+            )
         finally:
             self._fast_bars = prev_fast
 
@@ -634,6 +642,9 @@ class BaseEngine(ABC):
         close_df: pd.DataFrame,
         target_pos: pd.DataFrame,
         codes: List[str],
+        liquidate_at_end: bool,
+        scheduled_exits: frozenset[pd.Timestamp],
+        close_times: pd.DatetimeIndex | None,
     ) -> None:
         """Inner execution loop; requires ``self._fast_bars`` to be set."""
         fast = self._fast_bars or {}
@@ -641,6 +652,7 @@ class BaseEngine(ABC):
         tp_mat: Dict[str, Any] = fast.get("tp", {})
         for i, ts in enumerate(dates):
             self._bar_idx = i
+            scheduled_exit = ts in scheduled_exits
 
             # a. Value the book at prices observable when orders execute.
             # Rebalances happen at the bar open, so using close_df[ts] here
@@ -666,11 +678,19 @@ class BaseEngine(ABC):
                 target_dir = 1 if target_w > 1e-9 else (-1 if target_w < -1e-9 else 0)
                 if target_dir == 0 or target_dir != current_pos.direction:
                     try:
-                        self._rebalance(c, 0.0, data_map.get(c), ts, equity)
+                        if scheduled_exit:
+                            self._rebalance(c, 0.0, data_map.get(c), ts, equity, reason="scheduled_session_exit")
+                        else:
+                            self._rebalance(c, 0.0, data_map.get(c), ts, equity)
                     except Exception as exc:
+                        if fast.get("open_only"):
+                            raise
                         logger.warning(
                             "Rebalance close failed for %s at %s: %s", c, ts, exc
                         )
+
+            if scheduled_exit and self.positions:
+                raise ValueError("Scheduled research exit did not execute")
 
             # c. Price every opening order before committing any of them.  If
             # the requested basket does not fit after fees/lot rounding, apply
@@ -699,6 +719,8 @@ class BaseEngine(ABC):
                             c, target_w * scale, frame, ts, equity
                         )
                     except Exception as exc:
+                        if fast.get("open_only"):
+                            raise
                         logger.warning(
                             "Rebalance open plan failed for %s at %s: %s",
                             c,
@@ -732,7 +754,7 @@ class BaseEngine(ABC):
                 store = stores.get(c)
                 row = store.row(ts) if store is not None else None
                 if row is not None:
-                    self.on_bar(c, row, ts)
+                    self.on_bar(c, row, ts if close_times is None else close_times[i])
 
             # e. Record equity snapshot
             snap_equity = self._calc_equity(close_df, ts)
@@ -750,6 +772,11 @@ class BaseEngine(ABC):
                 for p in self.positions.values():
                     cp = self._price_at(close_df, ts, p.symbol, p.entry_price)
                     total_unrealized += self._calc_pnl(p.symbol, p.direction, p.size, p.entry_price, cp)
+            if self.research_positions is not None:
+                self.research_positions.append({
+                    symbol: self._price_at(close_df, ts, symbol, position.entry_price)
+                    for symbol, position in self.positions.items()
+                })
             self.equity_snapshots.append(EquitySnapshot(
                 timestamp=ts,
                 capital=self.capital,
@@ -759,7 +786,7 @@ class BaseEngine(ABC):
             ))
 
         # f. Force close all remaining positions
-        if len(dates) > 0:
+        if liquidate_at_end and len(dates) > 0:
             last_ts = dates[-1]
             for c in list(self.positions.keys()):
                 pos = self.positions[c]
@@ -779,6 +806,10 @@ class BaseEngine(ABC):
                     equity=self.capital,
                     positions=0,
                 )
+
+    def _research_event(self, kind: str, timestamp: pd.Timestamp, **fields) -> None:
+        if self.research_events is not None:
+            self.research_events.append(dict(kind=kind, bar=self._bar_idx, timestamp=timestamp.isoformat(), **fields))
 
     def _price_at(self, close_df: pd.DataFrame, ts: pd.Timestamp, symbol: str, fallback: float) -> float:
         """Fast path for _safe_price using the aligned close matrix when the
@@ -808,6 +839,15 @@ class BaseEngine(ABC):
             return None
         return df.loc[ts]
 
+    def _execution_bar(self, symbol, frame, timestamp):
+        bar = self._bar_at(symbol, frame, timestamp)
+        if not self._fast_bars or not self._fast_bars.get("open_only"):
+            return bar
+        price = None if bar is None else bar.get("open")
+        if price is None or not np.isfinite(price) or price <= 0:
+            raise ValueError("Missing valid managed execution open")
+        return pd.Series({"open": float(price)}, name=timestamp)
+
     def _calc_open_equity(
         self,
         data_map: Dict[str, pd.DataFrame],
@@ -826,8 +866,10 @@ class BaseEngine(ABC):
 
         equity = self.capital
         for sym, pos in self.positions.items():
-            current_price = self._price_at(close_df, ts, sym, pos.entry_price)
-            bar = self._bar_at(sym, data_map.get(sym), ts)
+            bar = self._execution_bar(sym, data_map.get(sym), ts)
+            current_price = bar.get("open") if bar is not None else None
+            if current_price is None or not np.isfinite(current_price) or current_price <= 0:
+                current_price = self._price_at(close_df, ts, sym, pos.entry_price)
             if bar is not None:
                 open_price = bar.get("open")
                 if (
@@ -886,6 +928,8 @@ class BaseEngine(ABC):
         df: Optional[pd.DataFrame],
         ts: pd.Timestamp,
         equity: float,
+        *,
+        reason: str = "signal",
     ) -> None:
         """Adjust position for *symbol* toward *target_weight*."""
         self._active_symbol = symbol
@@ -895,7 +939,7 @@ class BaseEngine(ABC):
         # Nothing to do
         if current_pos is None and target_dir == 0:
             return
-        bar = self._bar_at(symbol, df, ts)
+        bar = self._execution_bar(symbol, df, ts)
         if bar is None:
             return
 
@@ -906,7 +950,7 @@ class BaseEngine(ABC):
                 if self.can_execute(symbol, 0, bar):
                     open_price = float(bar.get("open", bar.get("close", 0)))
                     price = self.apply_slippage(open_price, -current_pos.direction)
-                    self._close_position(symbol, price, ts, "signal")
+                    self._close_position(symbol, price, ts, reason)
                 else:
                     return  # blocked (e.g. limit-down can't sell)
 
@@ -928,7 +972,7 @@ class BaseEngine(ABC):
         direction = 1 if target_weight > 1e-9 else (-1 if target_weight < -1e-9 else 0)
         if direction == 0 or symbol in self.positions:
             return None
-        bar = self._bar_at(symbol, df, ts)
+        bar = self._execution_bar(symbol, df, ts)
         if bar is None:
             return None
         if not self.can_execute(symbol, direction, bar):
@@ -965,6 +1009,10 @@ class BaseEngine(ABC):
                 f"planned order for {order.symbol} exceeds available capital"
             )
         self.capital -= order.cost
+        self._research_event(
+            "entry", ts, symbol=order.symbol, direction=order.direction, price=order.price,
+            size=order.size, margin=order.margin, fee=order.commission,
+        )
         self.positions[order.symbol] = Position(
             symbol=order.symbol,
             direction=order.direction,
@@ -996,6 +1044,10 @@ class BaseEngine(ABC):
         exit_comm = self.calc_commission(pos.size, exit_price, pos.direction, is_open=False)
 
         self.capital += margin + pnl - exit_comm
+        self._research_event(
+            "exit", exit_time, symbol=symbol, direction=pos.direction, price=exit_price,
+            size=pos.size, margin=margin, fee=exit_comm, gross_pnl=pnl, reason=reason,
+        )
 
         holding_bars = max(self._bar_idx - pos.entry_bar_idx, 0)
 

@@ -1,19 +1,7 @@
-"""Shadow paper-trading gate: the mandatory bridge between backtest and live.
-
-A hard-gate finalist is re-run on the most RECENT ``paper.lookback_days`` of
-market data — a window the evolutionary search never optimized against (the
-search snapshot is frozen; this fetches fresh bars). Same engine, same
-friction, no real orders. The candidate is "live-eligible" only if this
-recent shadow run clears ``PaperConfig`` (net return, drawdown, minimum
-activity).
-
-Verdicts are persisted to ``autotrader/state/paper/<gid>.json``;
-``live_connector`` refuses to arm without a passing record here.
-"""
+"""Shadow paper evaluation with diagnostic verdicts."""
 
 from __future__ import annotations
 
-import copy
 import datetime as dt
 import json
 import logging
@@ -26,6 +14,7 @@ import pandas as pd
 from autotrader.bootstrap import state_dir
 from autotrader.config import PipelineConfig
 from autotrader.data import load_snapshot, prefetch, snapshot_for_interval
+from autotrader.paper_boundary import require_paper_range
 from autotrader.simulator import genome_interval, simulate_genome, warmup_bars
 from autotrader.strategy_space import genome_id
 
@@ -80,10 +69,11 @@ def load_paper_data_map(
     start = end - dt.timedelta(days=cfg.paper.lookback_days + pad_days)
     interval = genome_interval(genome, tuple(cfg.data.intervals))
     window = [str(start), str(end)]
+    require_paper_range(*window)
 
     # Preferred: long frozen daemon history, sliced to recent bars.
     daemon_snap = snapshot_for_interval(DAEMON_SNAPSHOT, interval)
-    daemon_map = load_snapshot(daemon_snap, codes)
+    daemon_map = load_snapshot(daemon_snap, codes, bounds=(str(start), str(end)), range_guard=require_paper_range)
     if daemon_map:
         sliced = _slice_recent(
             daemon_map,
@@ -108,7 +98,7 @@ def load_paper_data_map(
             snapshot=paper_snap, interval=interval, source=cfg.data.source,
             min_bars=min_bars,
         )
-    data_map = load_snapshot(paper_snap, codes)
+    data_map = load_snapshot(paper_snap, codes, bounds=(str(start), str(end)), range_guard=require_paper_range)
     if data_map:
         data_map = _slice_recent(
             data_map,
@@ -150,12 +140,9 @@ def run_paper_validation(
         logger.warning("[paper] %s %s: %s", sleeve, gid, record["error"])
         return record
 
-    paper_cfg = copy.deepcopy(cfg)
-    paper_cfg.data.start_date = window[0]
-    paper_cfg.data.end_date = window[1]
-
     result = simulate_genome(
-        genome, data_map, paper_cfg, sleeve, interval=interval, keep_run_dir=False
+        genome, data_map, cfg, sleeve, partition="paper", interval=interval,
+        paper_window=tuple(window),
     )
     record.update(
         ok=result.ok,
@@ -192,9 +179,5 @@ def paper_verdict(gid: str) -> dict[str, Any] | None:
 
 
 def is_live_eligible(gid: str, max_age_days: float = 14.0) -> bool:
-    """True only for a PASSING paper record fresh enough to still mean something."""
-    record = paper_verdict(gid)
-    if not record or not record.get("passed"):
-        return False
-    age_days = (time.time() - float(record.get("ts", 0))) / 86400.0
-    return age_days <= max_age_days
+    """Paper verdicts confer no live eligibility in the research build."""
+    return False

@@ -1,0 +1,11 @@
+Provider: FairOnChain / Deep Mining Lab (HES-SO, HEG Geneva), Open Prices (https://www.faironchain.org/datasets,
+https://files.deepmining.ch/files/ethereum/prices/). Anonymous token from POST /api/login; no account exists.
+Rights: Creative Commons Attribution-ShareAlike 4.0 International (LICENSE.md in the folder): "You may share and adapt
+them, including for commercial purposes, as long as you give appropriate credit and distribute your adaptations under
+the same license." Internal use carries no share-alike duty; any distributed adaptation must be CC BY-SA 4.0.
+Citation: Tovanich et al., "SoK: Unified Blockchain Data Structure", BCCA 2025, doi:10.1109/BCCA66705.2025.11229695.
+Permitted use recorded: internal_commercial_research.
+Attribution: Source: FairOnChain Open Prices, Deep Mining Lab (HES-SO), CC BY-SA 4.0, retrieved <date>.
+Limits: every file holds its full history through the present day. The confined worker keeps only rows before
+2024-01-01; later rows are never stored or published. Prices come from Ethereum mainnet only: Chainlink oracle
+rounds and individual DEX swaps, which are separate price types.

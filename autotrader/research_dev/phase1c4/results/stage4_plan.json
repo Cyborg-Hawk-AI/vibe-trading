@@ -1,0 +1,18 @@
+{
+ "jobs": 8252,
+ "projected_cpu_s": 64493.015238095235,
+ "stages": [
+  "stage4_boot_mean_1",
+  "stage4_boot_mean_2",
+  "stage4_boot_mean_3",
+  "stage4_boot_mean_4",
+  "stage4_boot_sharpe_1",
+  "stage4_boot_sharpe_2",
+  "stage4_boot_sharpe_3",
+  "stage4_boot_sharpe_4",
+  "stage4_boot_sharpe_5",
+  "stage4_boot_sharpe_power_1",
+  "stage4_nb",
+  "stage4_nb_sharpe_power"
+ ]
+}

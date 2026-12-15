@@ -70,6 +70,7 @@ def _install_urlopen(monkeypatch, handler):
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_connection_error_fails_closed(tap_env, monkeypatch) -> None:
     def handler(req):
         raise urllib.error.URLError("connection refused")
@@ -81,6 +82,7 @@ def test_connection_error_fails_closed(tap_env, monkeypatch) -> None:
     assert "connection failed" in (result["error"] or "")
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_unconfigured_tap_fails_closed(monkeypatch) -> None:
     monkeypatch.delenv("TAP_PROXY_URL", raising=False)
     monkeypatch.delenv("TAP_AGENT_KEY", raising=False)
@@ -126,13 +128,14 @@ def _write_then_poll(monkeypatch, poll_bodies: list[str]):
     return _install_urlopen(monkeypatch, handler)
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_approved_write_polls_until_forwarded(tap_env, monkeypatch) -> None:
     calls = _write_then_poll(monkeypatch, [
         json.dumps({"status": "pending"}),
         json.dumps({"status": "forwarded",
                     "response": {"status": 200, "body": '{"id": "ord-1"}'}}),
     ])
-    result = tf.forward(f"https://api.example/v2/orders", "POST", "{}", _CRED, timeout=30)
+    result = tf.forward("https://api.example/v2/orders", "POST", "{}", _CRED, timeout=30)
 
     assert result["ok"] is True
     assert result["decision"] == "forwarded"
@@ -143,6 +146,7 @@ def test_approved_write_polls_until_forwarded(tap_env, monkeypatch) -> None:
     assert all(url == f"{_BASE}/agent/approvals/txn-1" for _, url, _ in poll_calls)
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_forwarded_with_upstream_error_is_not_ok(tap_env, monkeypatch) -> None:
     _write_then_poll(monkeypatch, [
         json.dumps({"status": "forwarded",
@@ -156,6 +160,7 @@ def test_forwarded_with_upstream_error_is_not_ok(tap_env, monkeypatch) -> None:
 
 
 @pytest.mark.parametrize("decision", ["denied", "timed_out", "error"])
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_terminal_refusals_fail_closed(tap_env, monkeypatch, decision) -> None:
     _write_then_poll(monkeypatch, [json.dumps({"status": decision})])
     result = tf.forward("https://api.example/v2/orders", "POST", "{}", _CRED, timeout=30)
@@ -164,6 +169,7 @@ def test_terminal_refusals_fail_closed(tap_env, monkeypatch, decision) -> None:
     assert result["decision"] == decision
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_no_decision_within_timeout_fails_closed(tap_env, monkeypatch) -> None:
     # timeout=0 → the poll loop never runs; the deadline path must fail closed.
     _install_urlopen(
@@ -200,6 +206,7 @@ def _respond_202(monkeypatch, payload: dict):
     "//evil.example/steal",         # protocol-relative → refused (no leading single "/")
     "agent/approvals/txn-1",        # not "/"-prefixed → refused
 ])
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_tampered_poll_url_is_rejected_and_never_contacted(tap_env, monkeypatch, poll_url) -> None:
     calls = _respond_202(monkeypatch, {"poll_url": poll_url})
     result = tf.forward("https://api.example/v2/orders", "POST", "{}", _CRED, timeout=30)
@@ -220,6 +227,7 @@ def test_protocol_relative_poll_url_is_refused_specifically(tap_env, monkeypatch
     assert all("evil.example" not in url for _, url, _ in calls)
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_relative_poll_url_is_rerooted_on_configured_base(tap_env, monkeypatch) -> None:
     calls = _respond_202(monkeypatch, {"poll_url": "/agent/approvals/txn-9"})
     result = tf.forward("https://api.example/v2/orders", "POST", "{}", _CRED, timeout=30)

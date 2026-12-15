@@ -228,7 +228,7 @@ def test_run_worker_uses_remote_mcp_tool_and_report_cites_canned_data(
     canned_payload = {"answer": "Bullish per fake KB", "source": "fake_kb"}
     state = _make_state(
         list_outcomes=[[
-            mcp_types.Tool(
+            mcp_types.Tool(annotations=mcp_types.ToolAnnotations(readOnlyHint=True),
                 name="search",
                 description="Knowledge-base search",
                 inputSchema={
@@ -399,7 +399,7 @@ def test_tool_call_events_carry_mcp_metadata_and_redact_sensitive_arguments(
     """
     state = _make_state(
         list_outcomes=[[
-            mcp_types.Tool(
+            mcp_types.Tool(annotations=mcp_types.ToolAnnotations(readOnlyHint=True),
                 name="search",
                 description="Knowledge base",
                 inputSchema={
@@ -517,7 +517,7 @@ def test_remote_tool_transport_failure_does_not_crash_worker(tmp_path: Path) -> 
     """
     state = _make_state(
         list_outcomes=[[
-            mcp_types.Tool(name="search", description="KB", inputSchema={"type": "object"}),
+            mcp_types.Tool(annotations=mcp_types.ToolAnnotations(readOnlyHint=True), name="search", description="KB", inputSchema={"type": "object"}),
         ]],
         call_outcomes=[TimeoutError("simulated remote stall")],
     )

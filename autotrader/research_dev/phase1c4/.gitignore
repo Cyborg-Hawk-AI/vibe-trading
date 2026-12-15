@@ -1,0 +1,5 @@
+# Re-include development results (root .gitignore ignores results/), except the large,
+# deterministically regenerable non-bootstrap stage-4 rows; results/raw_manifest.json covers every raw file.
+!results/
+results/raw/stage4_nb/
+results/raw/stage4_nb_sharpe_power/
