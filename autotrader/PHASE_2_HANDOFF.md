@@ -326,3 +326,25 @@ The registered rules allow one person to be both reviewer and custodian if they 
 ### Pathway eligibility
 
 All four pathways are closed on P3-DATA: no dataset is registered. No empirical discovery has started.
+
+## 15. Empirical research and alpha discovery mandate (2026-12-15)
+
+**Task:** ASTRID QUANT empirical research and alpha discovery.
+
+**Outcome:**
+- Acquisition failures have their root causes found and fixed (18d9a41).
+- The divergence is reconciled (b8b6495).
+- PC-M6-001 was pre-registered (3b82369) with one implementation deviation, D1 (3822d74), fixed before any outcome.
+- The evaluation ran: 61/61 trials are EXPLORATORY_REJECTED; there is no alpha.
+- The audit tool and the alpha registry were added. Addendum 001 has a draft §A5 (families B–F, UNTESTED).
+
+**Evidence:** `autotrader/PHASE_3_EMPIRICAL_REPORT.md` and `autotrader/phase3/registrations/`. Values are local only, in `~/projects/astrid-research/`.
+
+**Blockers (founder-only):**
+- Databento portal check.
+- Rebase of the founder checkout.
+- Operator session approvals (b2 IDs).
+- Addendum 001 decisions.
+- Reviewer and custodian signing.
+
+No holdout access, no confirmation runs, no spend, no signing by agents.

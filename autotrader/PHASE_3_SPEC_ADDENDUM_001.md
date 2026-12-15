@@ -120,6 +120,40 @@ datasets have passed sufficiency assessment and before any pathway's results are
 5. **Recording.** The ranking is computed by `phase3.pathways` and recorded with its inputs. Ties
    and pathways ranked below a data gap are reported, not dropped.
 
+## A5. Crypto hypothesis families beyond M6 (proposed; every family UNTESTED until this addendum is approved)
+
+Spec v1.0 admits only mechanism M6 on P-CRYPTO. The families below are proposals. Nothing in them may be evaluated
+before the founder approves this clause. Each family must also register a configuration count before evaluation.
+
+Every family must register the following, as M6 family PC-M6-001 did:
+- economic rationale;
+- signal;
+- data;
+- holding period;
+- execution assumptions;
+- full parameter space and configuration count;
+- expected failure modes;
+- rejection criteria.
+
+Shared rules:
+- long/flat only;
+- 1× gross;
+- next-bar execution;
+- costs are the PC-M6-001 schedule (taker fee, half-spread and square-root impact), with stress at 1×, 2×, 3× and 5×;
+- delisting is a forced exit at the last close.
+
+The criteria are spec C1–C11 plus the Jensen-alpha rule against passive equal-weight crypto.
+
+| Family | Mechanism (proposed) | Data | Max configs | Main failure modes known from the audit |
+|---|---|---|---|---|
+| B mean reversion | M2-crypto: 1–5-day reversal on liquid majors | alpaca-crypto daily, hourly b2 once acquired | 24 | Daily return ACF(1) is about −0.03 to −0.10, smaller than the round-trip cost of about 56 bps on alts; the edge would be cost-dominated |
+| C relative value | M1-crypto: long-only cross-sectional momentum or ranking (no shorts, no borrow) | alpaca-crypto daily | 24 | PC1 explains about 66% of variance, so dispersion is small; there are only 11 to 20 assets at a time; the universe is hindsight-selected |
+| D DEX/oracle | M7 (new): Chainlink-vs-DEX deviation and oracle-staleness signals | FairOnChain b1 (CC BY-SA), diagnostic class | 12 | Median deviation is 36–114 bps with median oracle age around 20 min; stable-pool TVL is $6k–$1.1M; quality flags are on 18–100% of swaps; gas, MEV, failed transactions and confirmation delay are not in the data. Only UNI/USDC has enough depth. This family is the most likely to be non-executable |
+| E volatility and regime | M6 extension: realised-vol regime exposure | alpaca-crypto daily | 16 | It overlaps PC-M6-001 (vol target); trials must be counted jointly with M6 |
+| F ML | Only after B–E baselines exist; feature set limited to registered B–E signals | as B–E | registered per model | Overfitting given about 1,000 effective daily observations |
+
+An addendum is also needed for any strategy use of the FairOnChain data. Until then it stays DEVELOPMENT_DIAGNOSTIC_ONLY.
+
 ## A4. Unchanged
 
 All other v1.0 clauses are unchanged, including:
