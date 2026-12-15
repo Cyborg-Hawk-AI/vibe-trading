@@ -86,7 +86,7 @@ def treasury():
                         "window": {"start": first + "T00:00:00Z", "end": last + "T00:00:00Z"},
                         "instruments": ["US_TREASURY_PAR_CURVE"], "fields": [FIELD],
                         "identity": {"etag": etag, "size": size}, "max_bytes": size, "max_rows": 4096})
-    return proposal("treasury-par-1990-2023-b1", "us_treasury", "rates", LICENSES / "us-treasury.txt",
+    return proposal("treasury-par-1990-2023-b2", "us_treasury", "rates", LICENSES / "us-treasury.txt",
                     {"home.treasury.gov": ipv4("home.treasury.gov")}, objects, 2000)
 
 

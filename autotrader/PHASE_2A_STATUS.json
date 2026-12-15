@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-15T09:05:27+00:00",
+ "generated": "2026-12-15T09:29:31+00:00",
  "phase": "2A.0-2A",
  "phase1c": "NOT closed; nothing qualified (autotrader/research_dev/PHASE_1C_CLOSEOUT.md)",
  "providers": [
@@ -7,7 +7,7 @@
    "provider": "us_treasury",
    "access": "reachable (HEAD/ETag)",
    "licence": "public domain (17 USC 105)",
-   "proposal": "treasury-par-1990-2023-b1: 6 objects",
+   "proposal": "treasury-par-1990-2023-b2: 6 objects (b1 consumed by a failed 2026-12-15 attempt)",
    "rights": "storage, internal research, multi-user: yes",
    "cost_usd": 0,
    "blocker": "owner operator session (sudo + APPROVE)"

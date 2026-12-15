@@ -164,3 +164,20 @@ def test_pending_reservation_excludes_overlap(pilot):
     assert mock.call_count == 1
     with store.connect() as conn:
         assert conn.execute("SELECT count(*) FROM requests").fetchone()[0] == 1
+
+
+# Regression: the 1990-2020 archive files use two-digit years (live failure 2026-12-15, treasury-par-1990-2023-b1).
+def test_archive_two_digit_years_resolve_only_inside_the_window():
+    from datetime import UTC, date, datetime
+    from autotrader.treasury_archive import parse_date, validate_csv
+    w = (datetime(1990, 1, 1, tzinfo=UTC), datetime(2001, 1, 1, tzinfo=UTC))
+    assert parse_date("12/29/00", *w) == date(2000, 12, 29)
+    assert parse_date("01/02/90", *w) == date(1990, 1, 2)
+    assert parse_date("12/29/2000", *w) == date(2000, 12, 29) and parse_date("2000-12-29", *w) == date(2000, 12, 29)
+    for bad in ("12/31/01", "06/15/89", "1/2/90", "12-29-00x"):
+        with pytest.raises(ValueError):
+            parse_date(bad, *w)
+    with pytest.raises(ValueError):   # a window spanning both centuries for the same two digits is ambiguous
+        parse_date("01/02/50", datetime(1940, 1, 1, tzinfo=UTC), datetime(2060, 1, 1, tzinfo=UTC))
+    payload = b"Date,1 Mo,3 Mo\r\n12/29/00,,5.89\r\n01/02/90,,7.83\r\n"
+    assert len(validate_csv(payload, *w, 10)) == 2

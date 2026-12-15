@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 
@@ -25,6 +26,22 @@ def exact_object(endpoint: str, start: datetime, end: datetime):
         raise PermissionError("Only the full documented Treasury object window is allowed")
 
 
+def parse_date(raw: str, start: datetime, end: datetime) -> date:
+    """ISO, MM/DD/YYYY or the archive files' MM/DD/YY. A two-digit year is accepted only when exactly one century
+    places it inside the object's window [start, end); otherwise it is refused, never guessed."""
+    if "-" in raw:
+        return date.fromisoformat(raw)
+    if re.fullmatch(r"\d{2}/\d{2}/\d{4}", raw):
+        return datetime.strptime(raw, "%m/%d/%Y").date()
+    if not re.fullmatch(r"\d{2}/\d{2}/\d{2}", raw):
+        raise ValueError(f"Unrecognised Treasury date {raw!r}")
+    month, day, yy = (int(x) for x in raw.split("/"))
+    fits = [d for d in (date(c + yy, month, day) for c in (1900, 2000)) if start.date() <= d < end.date()]
+    if len(fits) != 1:
+        raise ValueError(f"Two-digit Treasury year {raw!r} is outside or ambiguous for the object window")
+    return fits[0]
+
+
 def validate_csv(payload: bytes, start: datetime, end: datetime, max_rows: int) -> list:
     reader = csv.DictReader(io.StringIO(payload.decode("utf-8-sig")), strict=True)
     fields = reader.fieldnames
@@ -37,7 +54,7 @@ def validate_csv(payload: bytes, start: datetime, end: datetime, max_rows: int) 
         if len(rows) >= max_rows or None in row or None in row.values():
             raise ValueError("Too many observations or malformed Treasury CSV row")
         raw = row["Date"]
-        observation = (date.fromisoformat(raw) if "-" in raw else datetime.strptime(raw, "%m/%d/%Y").date())
+        observation = parse_date(raw, start, end)
         if observation in seen or not start.date() <= observation < end.date():
             raise ValueError("Duplicate or out-of-window Treasury observation")
         seen.add(observation)

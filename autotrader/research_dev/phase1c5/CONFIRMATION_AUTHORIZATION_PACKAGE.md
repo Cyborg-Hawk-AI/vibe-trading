@@ -1,5 +1,9 @@
 # Phase 1C.5 confirmation: consolidated authorization package (PROPOSAL, not launched)
 
+> **Update 2026-12-15.** The locked runner now exists in `final/`. Its protocol is `final/PROTOCOL.md`. The measured
+> budget proposal is 9,000 CPU-s / 1,536 MiB / 50 MiB / 3 workers / $0, replacing section 2. Signing is consolidated
+> with Phase 1C.4 into two pre-run sessions; see `autotrader/REVIEWER_CUSTODIAN_ONBOARDING.md` section 7.
+
 Status: proposal. **No Phase 1C.5 confirmation has been run, signed or implemented as a locked
 runner.** This package is separate from the Phase 1C.4 package
 (`phase1c4/final/APPROVAL_PACKAGE.md`) and from its signed budget of 4,200 CPU-s. Nothing here

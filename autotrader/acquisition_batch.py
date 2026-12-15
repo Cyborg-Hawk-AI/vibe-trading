@@ -58,13 +58,13 @@ class Adapter:
 
 
 def _treasury_rows(payload, obj):
-    from autotrader.treasury_archive import validate_csv
+    from autotrader.treasury_archive import parse_date, validate_csv
 
     rows = validate_csv(payload, obj.window.start, obj.window.end, obj.max_rows)
     out = []
     for row in rows:
         raw = row["Date"]
-        day = date.fromisoformat(raw) if "-" in raw else datetime.strptime(raw, "%m/%d/%Y").date()
+        day = parse_date(raw, obj.window.start, obj.window.end)
         for tenor, value in row.items():
             if tenor != "Date" and value not in {"", "N/A"}:
                 out.append({"series": f"UST_PAR_{tenor.replace(' ', '_').upper()}", "observation_date": day,

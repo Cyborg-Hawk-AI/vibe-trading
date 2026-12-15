@@ -240,3 +240,89 @@ Acquisition, post-acquisition processing, registration and empirical qualificati
 | Phase 1C.5 (`phase1c5/CONFIRMATION_AUTHORIZATION_PACKAGE.md`) | Proposal. The locked `phase1c5/final` runner and its frozen `PROTOCOL.md` must exist before signing. That is agent engineering, not authority. | Round 3: sign the budget (7,200 CPU-s proposed) | Round 3: approve the protocol and implementation digests, and commit the seed. Round 4: reveal the seed and decide |
 
 Both packages share one owner key and one reviewer key. **The founder must first designate an independent reviewer: a person other than the founder, Yaz or any agent.**
+
+## 14. Empirical qualification mandate: acquisition state and preparation (2026-12-15)
+
+### Founder operator session on release `ce2cabe`
+
+**Preflight.** Receipt `preflight-20261215T091156Z` passed all 16 checks. The probe evidence was:
+
+| Probe | Result |
+|---|---|
+| B | `tcp=EAGAIN udp=EPERM`, canary 1/1/2 |
+| E | denial plus an allowed control that connected and sent |
+| Runtime digest | `97a9721c…` |
+
+**Credentials installed:** databento, alpaca-key-id, alpaca-secret, bea.
+
+**Proposals built:** treasury, bls, bea, sec, faironchain, alpaca-stocks, alpaca-crypto and french. **No Databento proposal was built**, because the credit prompt was left blank. **$0 of Databento credit was used.**
+
+**Treasury `treasury-par-1990-2023-b1`: confined resolve failed (exit 1).**
+- Root cause, reproduced offline: the 1990–2000, 2001–2010 and 2011–2020 archive CSVs use two-digit years (`12/29/00`).
+- The parser accepted only `%m/%d/%Y`.
+- The ETags, sizes and pinned IPs all matched the live objects.
+
+Fix:
+- `treasury_archive.parse_date` accepts ISO dates and `MM/DD/YYYY`.
+- A two-digit year is accepted only when exactly one century places it inside the declared window; otherwise the row fails closed.
+- `validate_csv` and `acquisition_batch._treasury_rows` both use it, with a regression test.
+- b1 is consumed, so the batch is renamed **`treasury-par-1990-2023-b2`**.
+- `phase3.pathways` aggregates the `<name>-bN` generations into `<name>-b` families.
+
+Treasury and Databento need a new founder session on the release containing this fix.
+
+**Session state at publication:**
+- BLS resolved and was waiting at the founder's typed `APPROVE`.
+- Nothing has been published yet: `/var/lib/vibe-acq/published` is empty.
+- Post-acquisition processing has no input, and nothing was fabricated.
+
+### Phase 1C.5 locked runner: `research_dev/phase1c5/final/`
+
+**Components:**
+- `design.py`: 86 cells, 43.8M replications.
+- `worker.py`: per-block seeds `SeedSequence([seed, stage, cell, block])`. It reuses the registered development cell functions unchanged.
+- `runner.py`: uses the 1C.4 CPU, PSS and storage monitors; atomic per-block checkpoints; bit-identical resume.
+- `assess.py`: independent; reads block files only; Bonferroni CP and batch-means bounds.
+- `authorization.py` and `sign.py`: namespace `vibe-trading-1c5`.
+- `PROTOCOL.md`: frozen.
+
+**Digests:**
+
+| Item | Value |
+|---|---|
+| Protocol | `4ed4b8b1…acb5` |
+| Implementation | `a487e786…f8fd` |
+| Matrix | `b8ac49cb…b52a` |
+
+**Rehearsal** (public seed 0, one block per cell):
+- projected full cost 5,972 CPU-s;
+- peak PSS 833 MiB.
+
+The proposed caps therefore become 9,000 CPU-s, 1,536 MiB, 50 MiB, 3 workers and $0. This supersedes the 7,200 CPU-s / 512 MiB proposal.
+
+**Tests:** 12 tests, including a full signing chain with throwaway keys and rejection of a 1C.4-namespace signature. The 1C.4 digests are unchanged and its 48 tests pass.
+
+### Onboarding, custodian tool and addendum
+
+**Onboarding.** `REVIEWER_CUSTODIAN_ONBOARDING.md` is the standalone package:
+- independence;
+- duties;
+- keys;
+- three consolidated signing sessions;
+- holdout procedure;
+- expected outputs.
+
+The registered rules allow one person to be both reviewer and custodian if they meet both sets of conditions. Separate keys are required.
+
+**Custodian tool.** `tools/custodian/custodian_tool.py` is standalone and needs only `cryptography`.
+- It provides keygen with a passphrase and mode 600, digest, and signing of custody envelopes.
+- `test_custodian_tool.py` proves its envelopes verify through `validation_custody.signed_record`.
+
+**Addendum.** `PHASE_3_SPEC_ADDENDUM_001.md` is a **draft, not in effect**, written before any empirical results. It covers:
+- intraday 5m–1h research, flagging the conflict with R1 for a founder decision;
+- MVDC (C9a), separate from the $100k scalability threshold (C9b);
+- mechanical crypto priority from measured coverage and power.
+
+### Pathway eligibility
+
+All four pathways are closed on P3-DATA: no dataset is registered. No empirical discovery has started.

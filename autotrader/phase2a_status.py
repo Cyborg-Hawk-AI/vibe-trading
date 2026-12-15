@@ -23,7 +23,7 @@ SNAPSHOTS = Path(__file__).resolve().parent / "state" / "snapshots"
 # (ops/acquisition/verify_providers.py, build_proposals.py with a $0 Databento cap). No key values recorded.
 PROVIDERS = [
     {"provider": "us_treasury", "access": "reachable (HEAD/ETag)", "licence": "public domain (17 USC 105)",
-     "proposal": "treasury-par-1990-2023-b1: 6 objects", "rights": "storage, internal research, multi-user: yes",
+     "proposal": "treasury-par-1990-2023-b2: 6 objects (b1 consumed by a failed 2026-12-15 attempt)", "rights": "storage, internal research, multi-user: yes",
      "cost_usd": 0, "blocker": "owner operator session (sudo + APPROVE)"},
     {"provider": "us_bls", "access": "reachable", "licence": "public domain; cite BLS",
      "proposal": "bls-macro-1990-2023-b1: 4 objects, 15 series", "rights": "yes; v1 API 25 queries/day",

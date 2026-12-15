@@ -52,7 +52,8 @@ def test_regimes_are_ex_ante():
     rng = np.random.default_rng(4)
     m = rng.normal(0, 0.01, 600)
     a = robustness.ex_ante_vol_regimes(m)
-    m2 = m.copy(); m2[400:] *= 10            # change the future only
+    m2 = m.copy()
+    m2[400:] *= 10                           # change the future only
     b = robustness.ex_ante_vol_regimes(m2)
     assert np.array_equal(a[:401], b[:401])   # label at t uses data up to t-1
     assert set(a[a >= 0]) <= {0, 1, 2} and (a[:252] == -1).all()
@@ -95,7 +96,8 @@ PASSING = {"net_sharpe_annual": 0.9, "stress_2x_net_sharpe": 0.3, "fdr_adjusted_
 def test_candidate_gate_fail_closed():
     assert candidates.evaluate(PASSING)["decision"] == "eligible_for_holdout"
     assert candidates.evaluate({**PASSING, "pbo": None})["decision"] == "incomplete"
-    missing = dict(PASSING); missing.pop("holdout_accessed")
+    missing = dict(PASSING)
+    missing.pop("holdout_accessed")
     assert candidates.evaluate(missing)["decision"] == "incomplete"
     assert candidates.evaluate({**PASSING, "pbo": 0.4})["decision"] == "reject"
     assert candidates.evaluate({**PASSING, "half_life_periods": 6})["decision"] == "reject"
@@ -108,7 +110,7 @@ def test_pathways_closed_without_data_and_holdout_needs_custodian():
     empty = pathways.eligibility({"spec_registered": True, "custody_gate_closed": True})
     assert all(v["development_discovery"] == "closed" for v in empty.values())
     assert all(any("P3-DATA" in g for g in v["gaps"]) for v in empty.values())
-    full = {d: 10**7 for p in pathways.PATHWAYS.values() for d in p["datasets"]}
+    full = {d + "2": 10**7 for p in pathways.PATHWAYS.values() for d in p["datasets"]}   # e.g. ...-b2
     ok = pathways.eligibility({"spec_registered": True, "registered_datasets": full, "custody_gate_closed": True})
     assert all(v["development_discovery"] == "eligible" and v["holdout_evaluation"] == "closed" for v in ok.values())
     assert "independent custodian not designated" in ok["P-EQ-XS"]["holdout_gaps"]
