@@ -49,6 +49,11 @@ if [[ ! -e $REL/.complete ]]; then
   touch "$REL/.complete"
 fi
 [[ $(cat "$REL/RELEASE") == "$COMMIT" ]]
+# Root-protection of a file and every ancestor (stat/dirname via the secure PATH), checked before root sources it.
+lib_trusted(){ local p=$1; [[ -f $p && ! -L $p ]] || return 1; while :; do
+  [[ ! -L $p && $(stat -c %u "$p") == 0 ]] && (( (0$(stat -c %a "$p") & 022) == 0 )) || return 1
+  [[ $p == / ]] && return 0; p=$(dirname "$p"); done; }
+lib_trusted "$REL/src/ops/acquisition/preflight-lib.sh" || { echo "preflight-lib.sh or an ancestor is not root-protected" >&2; exit 1; }
 . "$REL/src/ops/acquisition/preflight-lib.sh"
 DIGEST=$(release_digest "$REL")
 [[ -f $REL/RUNTIME_DIGEST && $(cat "$REL/RUNTIME_DIGEST") == "$DIGEST" ]] || {

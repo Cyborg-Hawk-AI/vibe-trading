@@ -9,10 +9,10 @@ umask 022
 STORE_MIB=${1:?store size in MiB}
 REL=$(readlink -f /opt/vibe-acq/current); PY=$REL/python/bin/python3.12; COMMIT=$(cat "$REL/RELEASE")
 [[ $REL == /opt/vibe-acq/releases/$COMMIT && -e $REL/.complete ]]
-. "$REL/src/ops/acquisition/preflight-lib.sh"
 W=vibe-acq; STORE=/var/lib/vibe-acq/store; IMG=/var/lib/vibe-acq/store.img; RCPT=/var/lib/vibe-acq/receipts
 DEV=$(getent passwd 1000 | cut -d: -f1)
 TS=$(date -u +%Y%m%dT%H%M%SZ); LOG=/var/log/vibe-acq/preflight-$TS.log
+rm -f "$RCPT/latest.json"   # until this run writes its receipt, no earlier pass remains valid
 exec > >(tee "$LOG") 2>&1
 declare -A R; FAIL=0
 # Receipt: written by the system interpreter (root-owned, outside the release), so a failed release is never run.
@@ -37,6 +37,13 @@ EOF
   exit $FAIL
 }
 check(){ local name=$1; shift; if "$@"; then R[$name]=pass; echo "PASS $name"; else R[$name]=fail; FAIL=1; echo "FAIL $name"; fi; }
+# Root-protection of a file and every ancestor (stat/dirname via the secure PATH), checked before root sources it.
+lib_trusted(){ local p=$1; [[ -f $p && ! -L $p ]] || return 1; while :; do
+  [[ ! -L $p && $(stat -c %u "$p") == 0 ]] && (( (0$(stat -c %a "$p") & 022) == 0 )) || return 1
+  [[ $p == / ]] && return 0; p=$(dirname "$p"); done; }
+LIB=$REL/src/ops/acquisition/preflight-lib.sh
+lib_trusted "$LIB" || { R[K_release_root_owned]=fail; FAIL=1; echo "FAIL K_release_root_owned: $LIB or an ancestor is not root-protected"; finish; }
+. "$LIB"
 
 echo "== host"; date -u +%FT%TZ; uname -r; echo "pid1=$(ps -p 1 -o comm=) cgroup=$(stat -fc %T /sys/fs/cgroup)"
 check systemd_pid1 test "$(ps -p 1 -o comm=)" = systemd
@@ -109,7 +116,7 @@ for p in /mnt/c /run/WSL /root /var/lib/vibe-acq/published /etc/vibe-acq/credent
   [[ -e $p ]] && FS_ARGS+=("deny:$p")
 done
 for p in /opt/vibe-acq "$REL" /etc/vibe-acq /var/lib/vibe-acq/receipts; do FS_ARGS+=("ro:$p/.preflight-w"); done
-for a in "${FS_ARGS[@]}"; do [[ $a == rw:* || $a == ro:* ]] && rm -f -- "${a#*:}"; done  # interrupted run
+for a in "${FS_ARGS[@]}"; do [[ $a == rw:* || $a == ro:* ]] && rm -rf -- "${a#*:}"; done  # interrupted run
 G=$(unit --property=ReadWritePaths=$STORE --property=RequiresMountsFor=$STORE "$PY" -I -B -c "$FS_PROBE" "${FS_ARGS[@]}" || true)
 echo "$G"
 check G_worker_confined fs_confined "$G" "${FS_ARGS[@]}"

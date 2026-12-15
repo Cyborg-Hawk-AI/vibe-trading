@@ -12,6 +12,11 @@ umask 077
 SRC=${1:?proposal path}; DAYS=${2:-7}
 [[ $DAYS =~ ^[0-9]+$ ]] && (( DAYS >= 1 && DAYS <= 30 )) || { echo "expiry 1..30 days" >&2; exit 2; }
 REL=$(readlink -f /opt/vibe-acq/current); PY=$REL/python/bin/python3.12; COMMIT=$(cat "$REL/RELEASE")
+# Root-protection of a file and every ancestor (stat/dirname via the secure PATH), checked before root sources it.
+lib_trusted(){ local p=$1; [[ -f $p && ! -L $p ]] || return 1; while :; do
+  [[ ! -L $p && $(stat -c %u "$p") == 0 ]] && (( (0$(stat -c %a "$p") & 022) == 0 )) || return 1
+  [[ $p == / ]] && return 0; p=$(dirname "$p"); done; }
+lib_trusted "$REL/src/ops/acquisition/preflight-lib.sh" || { echo "preflight-lib.sh or an ancestor is not root-protected" >&2; exit 1; }
 . "$REL/src/ops/acquisition/preflight-lib.sh"
 [[ -f $REL/RUNTIME_DIGEST && $(cat "$REL/RUNTIME_DIGEST") == "$(release_digest "$REL")" ]] || { echo "$REL differs from its install-time digest" >&2; exit 1; }
 RUN=(env -i PATH=/usr/bin:/bin HOME=/nonexistent PYTHONDONTWRITEBYTECODE=1 "$PY" -I -B)

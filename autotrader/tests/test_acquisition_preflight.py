@@ -265,3 +265,35 @@ def test_install_records_and_consumers_verify_the_digest():
         text = (OPS / name).read_text()
         assert text.index("RUNTIME_DIGEST") < text.index('"$PY"')
     assert 'receipt.get("runtime_digest") != sys.argv[2]' in run
+
+
+# ---- recheck findings: the verifier library is itself verified before root sources it --------------------------------
+LIB_TRUSTED = re.search(r"^lib_trusted\(\)\{.*?done; \}$", (OPS / "preflight.sh").read_text(), re.M | re.S).group(0)
+
+
+def lib_trusted(path) -> bool:
+    return subprocess.run(["bash", "-c", LIB_TRUSTED + '\nlib_trusted "$1"', "bash", str(path)]).returncode == 0
+
+
+@needs_nonroot
+def test_lib_trusted_requires_root_protected_file_and_ancestors(tmp_path):
+    assert lib_trusted("/etc/passwd")
+    f = tmp_path / "lib.sh"; f.write_text("")
+    assert not lib_trusted(f)                         # developer-owned
+    assert not lib_trusted("/tmp")                    # not a file
+    os.symlink("/usr/bin/env", tmp_path / "link")
+    assert not lib_trusted(tmp_path / "link")
+
+
+def test_every_root_script_checks_the_library_before_sourcing_it():
+    for name in ("preflight.sh", "approve-batch.sh", "run-batch.sh", "session.sh", "stage0.sh"):
+        text = (OPS / name).read_text()
+        assert text.count("lib_trusted(){") == 1 and LIB_TRUSTED in text, name
+        sources = [m.start() for m in re.finditer(r'^\s*\. "\$(REL|LIB)', text, re.M)]
+        assert sources and all(text.rindex("lib_trusted \"$", 0, s) < s for s in sources), name
+
+
+def test_preflight_invalidates_old_receipt_and_clears_stale_probe_paths():
+    pre = (OPS / "preflight.sh").read_text()
+    assert pre.index('rm -f "$RCPT/latest.json"') < pre.index('lib_trusted "$LIB"') < pre.index('. "$LIB"')
+    assert 'rm -rf -- "${a#*:}"' in pre

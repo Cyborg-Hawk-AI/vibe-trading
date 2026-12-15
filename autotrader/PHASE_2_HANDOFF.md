@@ -197,3 +197,14 @@ Holdout custody still requires an independent custodian (P3-CUSTODY).
 - **Full `agent/tests`.** No complete locked run exists.
 - **DEP-LONGBRIDGE.** The lock pins `longbridge==4.3.3`, which PyPI no longer offers. The lock is unchanged and needs owner review.
 - **Research venv versus repository lock.** The run recorded 172 version discrepancies, in `test-environment.json`. The research venv is the Phase 1C.3 lock runtime, not `requirements-lock.txt`.
+
+**Preflight review fixes, rechecked independently (2026-12-15).**
+- A second reviewer confirmed the first review's four fixes:
+  - K/L failure stops the run before any release code executes, and the receipt is written by the system Python;
+  - stale probe paths are cleared;
+  - a canary failure is recorded rather than aborting;
+  - the digest is checked in approve-batch and session.
+- That reviewer found two further issues, now fixed and confirmed:
+  - **Old receipt surviving an abort.** An abort could leave an earlier pass receipt valid. Preflight now removes `latest.json` first, and stale probe paths use `rm -rf`.
+  - **Library sourced before it was verified.** Root sourced `preflight-lib.sh` before verifying it. Every root script now checks that the library and every ancestor are root-owned and not writable by others before sourcing it.
+- Every flow without a fresh pass receipt fails closed.
