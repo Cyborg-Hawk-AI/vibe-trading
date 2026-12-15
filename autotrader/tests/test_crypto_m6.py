@@ -89,7 +89,7 @@ def test_full_protocol_on_synthetic_noise_finds_nothing(tmp_path, monkeypatch):
 
 
 def test_run_refuses_an_edited_registration(tmp_path):
-    reg = M.registration()
+    reg = json.loads(json.dumps(M.registration()))   # copy: registration() shares module-level GRID
     reg["grid"]["lookback"].append(320)
     (tmp_path / "reg.json").write_text(json.dumps(reg))
     with pytest.raises(SystemExit, match="differs"):
