@@ -97,8 +97,13 @@ def two(tmp_path):
     return Batch(tmp_path, [treasury_object(A1990), treasury_object(A2001)])
 
 
-def test_batch_acquires_every_object_once_and_promotes_verified_manifest(two, tmp_path):
-    summary = two.run()
+@pytest.mark.parametrize(("mask", "staged_mode"), [(0o022, 0o444), (0o077, 0o400)])
+def test_batch_acquires_every_object_once_and_promotes_verified_manifest(two, tmp_path, mask, staged_mode):
+    previous_mask = os.umask(mask)
+    try:
+        summary = two.run()
+    finally:
+        os.umask(previous_mask)
     assert summary["complete"] == 2 and two.calls == [A1990.rsplit("/", 1)[1], A2001.rsplit("/", 1)[1]]
     manifest = two.promote()
     assert manifest["complete"] and manifest["observations"] == 6 and manifest["failed_attempts"] == 0
@@ -108,11 +113,12 @@ def test_batch_acquires_every_object_once_and_promotes_verified_manifest(two, tm
     assert len(two.calls) == 2
     for entry in manifest["objects"]:
         path = two.store().raw_path(entry["raw_sha256"])
-        assert oct(path.stat().st_mode & 0o777) == "0o444"
+        assert path.stat().st_mode & 0o777 == staged_mode
     published = ab.publish(two.root, "batch-1", tmp_path / "published", two.key.public_key())
     assert encoded(published) == encoded(manifest), (encoded(published)[:400], encoded(manifest)[:400])
     sums = dict(line.split()[::-1] for line in (tmp_path / "published" / "SHA256SUMS").read_text().splitlines())
     assert {name: sha((tmp_path / "published" / name).read_bytes()) for name in sums} == sums
+    assert all((tmp_path / "published" / name).stat().st_mode & 0o777 == 0o444 for name in sums)
 
 
 def test_crashed_worker_resumes_without_redownloading_completed_objects(two):

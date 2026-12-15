@@ -233,13 +233,22 @@ def test_paper_lead_in_and_prospective_blackouts(tmp_path, monkeypatch):
         load_paper_data_map(genome(), PipelineConfig(), ["AAPL.US"], refetch=False)
 
 
-def test_external_cli_returns_receipt_only(setup_custody, tmp_path):
+@pytest.mark.parametrize("runtime_matches", [True, False], ids=["matching-runtime", "changed-runtime"])
+def test_external_cli_returns_receipt_only(setup_custody, tmp_path, runtime_matches):
     import subprocess
     import sys
 
     service, request, authority = setup_custody
     request_path = tmp_path / "synthetic-request.json"
-    request_path.write_text(canonical(request("cli-release")), encoding="utf-8")
+    signed_request = request("cli-release")
+    request_path.write_text(canonical(signed_request), encoding="utf-8")
+    runtime_env = signed_request["candidate"]["identity"]["runtime"]["environment"]
+    # Reproduce only the bound, non-secret settings of this synthetic training run.
+    child_env = {"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"}
+    child_env.update({name: value for name, value in runtime_env.items() if value is not None})
+    if not runtime_matches:
+        original = runtime_env["OPENBLAS_NUM_THREADS"]
+        child_env["OPENBLAS_NUM_THREADS"] = "2" if original == "1" else "1"
     public_path = tmp_path / "synthetic-authority.pub"
     public_path.write_bytes(authority.public_key().public_bytes_raw())
     completed = subprocess.run(
@@ -248,10 +257,26 @@ def test_external_cli_returns_receipt_only(setup_custody, tmp_path):
          "--protected-dir", str(service.protected), "--training-evidence-dir", str(service.training_evidence),
          str(request_path)],
         check=True, capture_output=True, text=True,
-        env={"PATH": "/usr/bin:/bin", "AUTOTRADER_LLM_DISABLE": "1"},
+        env=child_env,
     )
     receipt = json.loads(completed.stdout)
-    assert set(receipt) == {"attempt_id", "status"} and receipt["status"] == "completed"
+    assert set(receipt) == {"attempt_id", "status"}
+    if not runtime_matches:
+        assert receipt["status"] == "denied"
+        with sqlite3.connect(service.database) as conn:
+            events = conn.execute(
+                "SELECT status,detail FROM custody_events WHERE attempt_id=? ORDER BY seq",
+                (receipt["attempt_id"],),
+            ).fetchall()
+            attempt = conn.execute(
+                "SELECT granted,outcome_json FROM attempts WHERE id=?", (receipt["attempt_id"],),
+            ).fetchone()
+        assert [status for status, _ in events] == ["requested", "denied"]
+        assert "dependency context changed: environment" in events[-1][1]
+        assert attempt == (0, None)
+        return
+
+    assert receipt["status"] == "completed"
     with sqlite3.connect(service.database) as conn:
         conn.row_factory = sqlite3.Row
         events = conn.execute("SELECT status,at FROM custody_events WHERE attempt_id=? ORDER BY seq",

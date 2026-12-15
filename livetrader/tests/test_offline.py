@@ -10,7 +10,7 @@ import time
 os.environ["AUTOTRADER_LLM_DISABLE"] = "1"
 
 from livetrader.config import ArenaConfig, NewsConfig, SimConfig  # noqa: E402
-from livetrader.engine.arena import Arena, live_fitness  # noqa: E402
+from livetrader.engine.arena import Arena, HUNTER_SLEEVE, live_fitness  # noqa: E402
 from livetrader.engine.trader import LiveTrader  # noqa: E402
 from livetrader.feeds.base import MarketData, Quote  # noqa: E402
 from livetrader.news.rss import Headline, NewsStore, score_headline, tag_topics  # noqa: E402
@@ -91,23 +91,26 @@ def test_trader_trades_on_synthetic_tape() -> None:
     print(f"PASS trader entries ({len(trader.book.positions)} positions opened)")
 
 
-def test_arena_evolution() -> None:
+def test_arena_evolution(tmp_path, monkeypatch) -> None:
     market = synth_market(8, 600)
     news = NewsStore(NewsConfig())
-    arena_cfg = ArenaConfig(n_traders=12, min_track_s=0.0)
+    arena_cfg = ArenaConfig(n_traders=12, hunter_traders=2, min_track_s=0.0)
+    monkeypatch.setattr(Arena, "_hunter_seed_genomes", staticmethod(lambda limit: []))
     arena = Arena(market, news, arena_cfg, SimConfig(starting_cash=200.0),
-                  seed_genomes=[random_genome(random.Random(3))])
-    assert len(arena.traders) == 12
+                  seed_genomes=[random_genome(random.Random(3))], rng=random.Random(7))
+    assert len(arena.traders) == 14
+    assert sum(t.sleeve == HUNTER_SLEEVE for t in arena.traders) == 2
     arena.evaluate_all()
     summary = arena.evolve()
     assert summary["generation"] == 1
-    assert len(arena.traders) == 12  # culled replaced 1:1
+    assert len(arena.traders) == 14  # culled replaced 1:1
+    assert sum(t.sleeve == HUNTER_SLEEVE for t in arena.traders) == 2
     assert summary["culled"] >= 1
     board = arena.leaderboard(5)
     assert len(board) == 5
     agg = arena.aggregate()
     assert agg["signal_evaluations"] > 0
-    path = arena.save()
+    path = arena.save(tmp_path / "arena_state.json")
     assert path.exists()
     print(f"PASS arena evolution (gen 1, {agg['signal_evaluations']} evals, "
           f"{agg['closed_trades']} closed trades)")
