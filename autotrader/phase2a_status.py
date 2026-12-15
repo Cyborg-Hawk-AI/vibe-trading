@@ -121,7 +121,7 @@ def completion(ledger: dict, cov: dict) -> list[dict]:
         {"item": "2A.0.4 sufficiency", "status": "prospective only", "evidence": "sufficiency_plan.feasibility_matrix"},
         {"item": "2A.0.5 economics", "status": "contract implemented; spreads/impact are assumptions",
          "evidence": "economics.contract (verified fees, assumed spreads)"},
-        {"item": "2A.0.6 custody", "status": "snapshots implemented; independent custody NOT established; GATE-CUSTODY-001 open",
+        {"item": "2A.0.6 custody", "status": "snapshots implemented; independent custody NOT established (no custodian designated); GATE-CUSTODY-001 closed",
          "evidence": "research_snapshot (tests); custody section"},
         {"item": "2A.0.7 model integration", "status": "data-side matrix only",
          "evidence": "model_requirements; Phase 2B-2I library absent"},
@@ -132,23 +132,25 @@ def completion(ledger: dict, cov: dict) -> list[dict]:
 
 CUSTODY_GATE = {
     "id": "GATE-CUSTODY-001",
-    "status": "OPEN on research-validation-v2; remediated locally by Codex, pending independent review and publication",
-    "codex_remediation": {"commit": "9fc4c9afa31611b4d20f59771c6ddc22659bc555",
-                          "finding": "test-environment mismatch (independently identified by Codex)",
-                          "state": "not on the remote and absent from every local repository searched 2026-12-14; "
-                                   "cannot be reviewed or integrated by this agent; pending publication by Codex",
-                          "agent_action": "none: not duplicated; the failing test stays unchanged on this branch"},
-    "codex_arena_fixture": {"commit": "89e77c16429ef34c8d0ce3bdcd2340c056da0bfe",
-                            "state": "not on the remote and absent locally; unreviewed; isolated"},
-    "test": "autotrader/tests/test_validation_custody.py::test_external_cli_returns_receipt_only",
-    "observed": "receipt status 'denied': 'Frozen candidate executable or dependency context changed: environment'",
-    "reproduced": "fails on e483645 and 419074d's parent; restored unchanged after 419074d had altered the test",
-    "agent_diagnosis_unverified": "candidate_identity._RUNTIME_ENVIRONMENT (TZ, thread counts, AUTOTRADER_LLM_DISABLE) "
-                                  "is frozen from the test process; the CLI subprocess receives only PATH and "
-                                  "AUTOTRADER_LLM_DISABLE=1, so the contexts differ unless the parent matches. Passes "
-                                  "14/14 when the parent runs with AUTOTRADER_LLM_DISABLE=1 and no thread variables.",
-    "remediation_owner": "independent Codex remediation (not the implementation agent)",
-    "blocks": ["Class D holdout custody", "independent validation releases", "any qualification relying on custody"],
+    "status": "CLOSED 2026-12-15 (test-environment defect remediated, independently reviewed, integrated non-force)",
+    "root_cause": "candidate_identity._RUNTIME_ENVIRONMENT (TZ, PYTHONHASHSEED, thread counts, AUTOTRADER_LLM_DISABLE) "
+                  "is frozen from the training process; the CLI subprocess received only PATH and "
+                  "AUTOTRADER_LLM_DISABLE, so the custodian correctly denied a changed runtime. Production custody "
+                  "code was correct and is unchanged.",
+    "remediation": {"author": "Codex", "branch": "fix/consolidated-regression-publication",
+                    "commit": "0e5d241817a2f9ecb1a0050a46f551f4eae040e5",
+                    "test_commit": "2d42787 (reapplies 231fe38/809e278)",
+                    "transfer": "git bundle sha256 b33569617616ff6f29f8eba37edc00e1e58457171d2dba12958823e4d225ba02, "
+                                "prerequisite 66de6e4, verified"},
+    "independent_review": {"reviewer": "Claude (not the remediation author)", "date": "2026-12-15",
+                           "criteria": {"matching_runtime_receipt_only_completion": "pass",
+                                        "mismatched_runtime_denied_before_reservation": "pass (events requested, denied)",
+                                        "zero_unauthorized_grants": "pass (granted = 0)",
+                                        "no_unauthorized_outcome": "pass (outcome_json NULL)"},
+                           "evidence": "both parametrized cases pass in the research lock venv and in the "
+                                       "seccomp kernel-socket-denial qualification lane (tools/run_regression.py)"},
+    "test": "autotrader/tests/test_validation_custody.py::test_external_cli_returns_receipt_only[matching-runtime|changed-runtime]",
+    "still_required_for_holdout_custody": "designation of an independent holdout custodian (P3-CUSTODY)",
 }
 
 ALPHA_MDE_RECORD = {
@@ -171,10 +173,10 @@ QUALIFICATION = [
     {"check": "multiple-testing exposure", "result": "BH/BY development-supported to K=1000; FWER procedures not; "
      "registration max_evaluations and journal search budget enforced", "qualified": False},
     {"check": "leakage", "result": "pre-2024 boundary, snapshot identity and eligibility refusals tested on synthetic "
-     "fixtures; custody gate GATE-CUSTODY-001 open", "qualified": False},
+     "fixtures; GATE-CUSTODY-001 closed; no empirical data", "qualified": False},
     {"check": "walk-forward validation", "result": "stats/walkforward.py implemented (purged, refitting); not run on "
      "real data (none acquired)", "qualified": False},
-    {"check": "untouched holdouts", "result": "none exist: no independent custodian, custody gate open; all pre-2024 "
+    {"check": "untouched holdouts", "result": "none exist: no independent custodian (GATE-CUSTODY-001 closed); all pre-2024 "
      "data will be development-visible", "qualified": False},
     {"check": "parameter stability", "result": "not evaluable without acquired data", "qualified": False},
     {"check": "net-of-cost profitability", "result": "not evaluable; only break-even requirements (economics) exist. "
@@ -189,7 +191,7 @@ PHASES = [
     {"phase": "2A.0.2-2A.0.7", "status": "implemented, awaiting data", "evidence": "completion section",
      "blocker": "acquisition"},
     {"phase": "2A governance", "status": "implemented, fail-closed", "evidence": "phase1c5/governance.py, "
-     "research_registration.py", "blocker": "GATE-CUSTODY-001 for holdout custody"},
+     "research_registration.py", "blocker": "independent holdout custodian not designated"},
     {"phase": "2B-2I model library", "status": "interfaces and dependencies documented; implementation not started "
      "here (Yaz's parallel work)", "evidence": "autotrader/PHASE_2B_2I_INTERFACES.md; model_inventory",
      "blocker": "Yaz's library and the phase acceptance criteria must be published to the repository"},
@@ -214,14 +216,14 @@ MODEL_INVENTORY = {
 
 PHASE_3_ENTRY = {
     "decision": "NOT ELIGIBLE; no Phase 3 work initiated",
-    "evaluated": "2026-12-14",
+    "evaluated": "2026-12-15",
     "requirements": [
         {"id": "P3-SPEC", "requirement": "canonical Phase 3 specification and acceptance criteria",
          "status": "absent from the repository; not invented here"},
         {"id": "P3-DATA", "requirement": "acquired, verified, registered empirical datasets",
          "status": "0 observations; founder provisioning session not yet run"},
         {"id": "P3-CUSTODY", "requirement": "GATE-CUSTODY-001 closed and an independent holdout custodian",
-         "status": "open; Codex 9fc4c9a unavailable for review"},
+         "status": "partially met: GATE-CUSTODY-001 closed 2026-12-15 (Codex 0e5d241, independently reviewed); no independent holdout custodian designated"},
         {"id": "P3-QUAL", "requirement": "qualified inference procedures (Phase 1C.4/1C.5 confirmations)",
          "status": "unsigned; nothing qualified"},
         {"id": "P3-RIGHTS", "requirement": "data rights for collaborative use",

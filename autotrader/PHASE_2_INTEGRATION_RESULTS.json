@@ -1,0 +1,51 @@
+{
+ "date": "2026-12-15",
+ "integrated_onto": "82284c0",
+ "codex_head": "0e5d241817a2f9ecb1a0050a46f551f4eae040e5",
+ "bundle_sha256": "b33569617616ff6f29f8eba37edc00e1e58457171d2dba12958823e4d225ba02",
+ "runs": [
+  {
+   "suite": "autotrader targeted + livetrader offline + tools regression network",
+   "env": "WSL Ubuntu, Python 3.12.14, ~/venvs/vt1c4lock, single-threaded BLAS",
+   "passed": 182,
+   "failed": 0,
+   "skipped": 1
+  },
+  {
+   "suite": "custody CLI matching-runtime + changed-runtime",
+   "env": "same",
+   "passed": 2,
+   "failed": 0
+  },
+  {
+   "suite": "tools/run_regression.py qualification (seccomp kernel socket denial)",
+   "env": "same",
+   "passed": 121,
+   "failed": 0,
+   "skipped": 1,
+   "lock_discrepancies_recorded": 172
+  },
+  {
+   "suite": "agent loaders (19) + test_mcp_oauth_schema + test_oauth_token_cache",
+   "env": "Python 3.11, ~/venvs/vtagentlock, akshare 1.18.64, fastmcp 3.4.4",
+   "passed": 415,
+   "failed": 0,
+   "skipped": 4
+  },
+  {
+   "suite": "acquisition preflight regression (82284c0)",
+   "env": "vt1c4lock",
+   "passed": 45,
+   "failed": 0
+  }
+ ],
+ "reused_not_rerun": {
+  "frontend": "277/277 with NODE_OPTIONS=--no-experimental-webstorage (PHASE_2_TEST_RESULTS.json)",
+  "TradingAgents": "576 passed, 2 skipped (PHASE_2_TEST_RESULTS.json)"
+ },
+ "unqualified": [
+  "full agent/tests locked run",
+  "DEP-LONGBRIDGE lock pin longbridge==4.3.3 unavailable (owner review)"
+ ],
+ "gate_closed": "GATE-CUSTODY-001"
+}

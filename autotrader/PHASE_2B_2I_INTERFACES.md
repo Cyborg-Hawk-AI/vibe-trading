@@ -47,6 +47,6 @@ For each model family:
 - **Data:** acquisition (founder runbook).
 - **Universe:** a point-in-time equity universe source (not in scope at $0).
 - **Factors:** French factor licence.
-- **Custody:** GATE-CUSTODY-001 (Codex remediation `9fc4c9a`, pending independent review and
-  publication) and an independent custodian.
+- **Custody:** GATE-CUSTODY-001 was closed on 2026-12-15 (Codex `0e5d241`, independently reviewed). A holdout still needs a designated
+  independent custodian.
 - **Qualification:** Phase 1C.4 and 1C.5 confirmations (signatures).

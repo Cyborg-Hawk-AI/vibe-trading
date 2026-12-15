@@ -66,8 +66,8 @@ Exact figures are in `PHASE_2_TEST_RESULTS.json`.
 | ruff F,E9 on changed files | Pass |
 | gitleaks on staged changes | No leaks |
 
-The one failure is `test_validation_custody.py::test_external_cli_returns_receipt_only` (GATE-CUSTODY-001). It is pre-existing
-and was deliberately left unaltered.
+That failure (`test_validation_custody.py::test_external_cli_returns_receipt_only`, GATE-CUSTODY-001) was closed on 2026-12-15
+by Codex's remediation after independent review. The post-integration evidence is in section 12 and `PHASE_2_INTEGRATION_RESULTS.json`.
 
 ## 6. Environment and dependency findings
 - **ENV-FE-NODE26.**
@@ -90,17 +90,9 @@ and was deliberately left unaltered.
     `vtagentlock` was stopped by the host for low memory and was not restarted. **The agent suite is unqualified.**
 
 ## 7. Codex corrections, reconciled without duplication
-| Commit | Codex finding | State |
-|---|---|---|
-| `9fc4c9a` custody integration | GATE-CUSTODY-001 is a test-environment mismatch | Not on the remote. Absent from every local repository searched on 2026-12-14 and 2026-12-15. Unreviewed and not integrated. The failing test is unchanged. |
-| `89e77c1` arena fixture correction | — | Same as above. Isolated. |
-
-None of this work was duplicated. To close the gate: Codex publishes both commits, an independent reviewer checks four things, and the
-branch is then integrated non-force:
-- matching-runtime completion with a receipt-only result;
-- mismatched-runtime denial;
-- zero unauthorized grants;
-- no unauthorized outcomes.
+Codex's original commits `9fc4c9a` and `89e77c1` were never published. Their content was reapplied as
+`2d42787` (custody test) and `30abf09` (arena fixture) on `fix/consolidated-regression-publication` (`0e5d241`).
+That branch was transferred as a verified bundle and integrated non-force after independent review. Details are in section 12.
 
 ## 8. Qualification status
 - **Nothing is qualified.** Phase 2 implementation being complete does not qualify Phase 2.
@@ -113,19 +105,19 @@ branch is then integrated non-force:
   all-symbol bars and definitions are the planned partial remedy.
 
 ## 9. Phase 3 entry gates
-Decision: **NOT ELIGIBLE. No Phase 3 work was initiated.**
+Decision (re-evaluated 2026-12-15): **NOT ELIGIBLE. No Phase 3 work was initiated.** P3-SPEC, P3-DATA, P3-QUAL and P3-RIGHTS remain unmet.
 
 | Gate | Status |
 |---|---|
 | P3-SPEC: canonical Phase 3 specification | Absent from the repository and not invented here |
 | P3-DATA: acquired and registered datasets | 0 observations |
-| P3-CUSTODY: GATE-CUSTODY-001 closed, plus an independent custodian | Open |
+| P3-CUSTODY: GATE-CUSTODY-001 closed, plus an independent custodian | Partially met. The gate is closed (2026-12-15). No custodian has been designated. |
 | P3-QUAL: Phase 1C.4 and 1C.5 confirmations signed | Unsigned |
 | P3-RIGHTS: data rights for collaborative use | Alpaca and Databento founder-only; French unlicensed |
 
 ## 10. Remaining blockers
 1. The founder operator session. Every empirical gate depends on it.
-2. Codex publishing `9fc4c9a` and `89e77c1`, then an independent review.
+2. ~~Codex remediation and an independent review.~~ Done on 2026-12-15 (section 12).
 3. Designating an independent holdout custodian.
 4. Signatures on the Phase 1C.4 and 1C.5 confirmations.
 5. Written rights from Alpaca and Databento for Yaz or commercial use, and a French factor licence.
@@ -156,3 +148,52 @@ Investigation also found one genuine integrity defect. Every check stays fail-cl
 - K passes on the installed release.
 
 The release from `66de6e4` remains, unused. stage0 builds a new release for the remediation commit.
+
+## 12. Codex consolidated regression integration (2026-12-15)
+**Transfer.**
+- Bundle `consolidated-regression.bundle`, sha256 `b3356961…ba02`. It matches `SHA256SUMS`, and so does the review handoff.
+- `git bundle verify` passes. The bundle's prerequisite is `66de6e4`, and its head is `0e5d241` on `refs/heads/fix/consolidated-regression-publication`.
+- It was imported into the isolated branch `review/codex-0e5d241` and merged non-force onto `82284c0` with no conflicts and no file overlap. The B, E, G, K and L preflight corrections are untouched.
+
+**Review, by an independent reviewer who is not the author.**
+- **Custody test.** The child process now receives exactly the bound, non-secret `_RUNTIME_ENVIRONMENT` values. The test adds a changed-runtime case, which must be:
+  - denied (events `requested`, `denied`, with no reservation);
+  - `granted = 0`;
+  - `outcome_json` NULL.
+
+  Production custody code is unchanged. The test is stricter than before.
+- **Arena fixture.** It matches the production `hunter_traders` cohort, which sits on top of `n_traders`. Seeds are deterministic, and the state goes to `tmp_path`.
+- **OAuth test.** It asserts the existing production `BROKER_WRITES_DISABLED` refusal before dispatch, plus a single attempt for the permitted read.
+- **Loader caches.** They are isolated per test.
+- **Acquisition staging modes.** These are tested under both umasks.
+- **Regression harness (`tools/`, test-only).**
+  - Network lanes are enforced by audit hooks.
+  - The qualification lane uses seccomp kernel socket denial and adds no startup hook, so the signed runtime identity is unchanged.
+  - Lock drift is recorded, not concealed.
+- **Production, status and lock files.** None was changed by the Codex branch.
+
+**Validation of the integrated tree.**
+| Suite | Environment | Result |
+|---|---|---|
+| Custody, acquisition (batch, policy, processing, preflight), phase2a0, frozen identity, treasury archive, livetrader offline, regression-network | WSL Python 3.12.14 research lock venv (`vt1c4lock`) | 182 passed, 1 skipped |
+| Custody CLI, both cases (GATE-CUSTODY-001 criteria) | same | 2 passed |
+| `tools/run_regression.py qualification` (seccomp: AF_INET/AF_INET6 denied) | same | 121 passed, 1 skipped; exit 0 |
+| `agent` loader tests (19 modules) plus MCP OAuth schema and token cache: the eight formerly failing cases | Python 3.11 `vtagentlock`, akshare 1.18.64, fastmcp 3.4.4 | 415 passed, 4 skipped |
+
+**GATE-CUSTODY-001 is CLOSED.** All four criteria pass:
+- matching-runtime completion with a receipt-only result;
+- mismatched-runtime denial before reservation;
+- zero grants;
+- no outcome.
+
+Holdout custody still requires an independent custodian (P3-CUSTODY).
+
+**Not re-run, with evidence reused.**
+- **Frontend.** 277/277 with `--no-experimental-webstorage`.
+- **TradingAgents.** 576 passed, 2 skipped.
+- Neither tree was changed by any integrated commit.
+
+**Still unqualified.**
+- **Full `agent/tests`.** No complete locked run exists.
+- **DEP-LONGBRIDGE.** The lock pins `longbridge==4.3.3`, which PyPI no longer offers. The lock is unchanged and needs owner review.
+- **Research venv versus repository lock.** The run recorded 172 version discrepancies, in `test-environment.json`. The research venv is the Phase 1C.3 lock runtime, not `requirements-lock.txt`.

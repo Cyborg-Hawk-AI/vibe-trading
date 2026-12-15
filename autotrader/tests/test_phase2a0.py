@@ -213,8 +213,15 @@ def test_factor_alpha_mde_known_answer():
     assert "NOT evidence of alpha" in rec["interpretation"]
 
 
-def test_custody_gate_reported_open_and_nothing_qualified():
-    assert phase2a_status.CUSTODY_GATE["status"].startswith("OPEN") and "pending independent review" in phase2a_status.CUSTODY_GATE["status"]
+def test_custody_gate_closed_only_with_independent_review_and_nothing_qualified():
+    gate = phase2a_status.CUSTODY_GATE
+    assert gate["status"].startswith("CLOSED")
+    review = gate["independent_review"]
+    assert review["reviewer"] != gate["remediation"]["author"]
+    assert set(review["criteria"]) == {"matching_runtime_receipt_only_completion", "mismatched_runtime_denied_before_reservation",
+                                       "zero_unauthorized_grants", "no_unauthorized_outcome"}
+    assert all(v.startswith("pass") for v in review["criteria"].values())
+    assert "custodian" in gate["still_required_for_holdout_custody"]
     assert not any(q["qualified"] for q in phase2a_status.QUALIFICATION)
     assert "NOT implemented" in phase2a_status.ROADMAP_ADDENDUM_001["status"]
 
