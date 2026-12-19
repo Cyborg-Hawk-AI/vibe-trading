@@ -1,0 +1,60 @@
+{
+ "estimands": {
+  "sharpe": {
+   "eliminated": {
+    "Z0": [
+     "size 0.1150 high arma_pos n=504 null=0.0000",
+     "cov2 0.8850 arma_pos n=504 null=0.0000",
+     "size 0.1150 high arma_pos n=504 null=0.0315",
+     "cov2 0.8850 arma_pos n=504 null=0.0315",
+     "cov2 0.8850 arma_pos n=1000 null=0.0000"
+    ]
+   },
+   "note": "Z0 is a reference method and is never carried forward",
+   "survivors": [
+    "A",
+    "B",
+    "BC",
+    "C",
+    "D1",
+    "D2",
+    "F"
+   ],
+   "table": {
+    "A": {
+     "D": 5.0,
+     "D_minus_best_se": 0.949094825754891
+    },
+    "B": {
+     "D": 3.999999999999999,
+     "D_minus_best_se": 0.5505086222396935
+    },
+    "BC": {
+     "D": 3.5000000000000004,
+     "D_minus_best_se": 0.0
+    },
+    "C": {
+     "D": 5.0,
+     "D_minus_best_se": 1.0022309007090755
+    },
+    "D1": {
+     "D": 4.5,
+     "D_minus_best_se": 1.0153618366908181
+    },
+    "D2": {
+     "D": 4.5,
+     "D_minus_best_se": 1.1692732308278257
+    },
+    "F": {
+     "D": 4.5,
+     "D_minus_best_se": 0.8974745882284983
+    },
+    "Z0": {
+     "D": 6.5
+    }
+   }
+  }
+ },
+ "registry_sha256": "1f8ef2880dafc5e33d4d2ddabc2bf584c9ff9553e1b9940c75a63c7eb51d1a34",
+ "stage": "stage2_sharpe"
+}

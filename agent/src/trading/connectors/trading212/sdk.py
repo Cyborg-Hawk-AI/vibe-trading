@@ -359,7 +359,7 @@ def place_order(
     time_in_force: str = "day",
 ) -> dict[str, Any]:
     """Refuse Trading 212 order placement before any REST client is touched."""
-    cfg = config or load_config()
+    cfg = config or Trading212Config()
     # ---- HARD GUARD: no verified live safety boundary (must run first) ----
     if cfg.environment != "paper":
         return _order_refused(cfg, _LIVE_ORDER_ERROR, symbol=symbol, side=side)
@@ -383,7 +383,7 @@ def cancel_order(
     symbol: str | None = None,
 ) -> dict[str, Any]:
     """Refuse Trading 212 order cancellation before any REST client is touched."""
-    cfg = config or load_config()
+    cfg = config or Trading212Config()
     # ---- HARD GUARD: no verified live safety boundary (must run first) ----
     if cfg.environment != "paper":
         return _order_refused(cfg, _LIVE_ORDER_ERROR, order_id=order_id, symbol=symbol)

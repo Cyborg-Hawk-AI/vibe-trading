@@ -1,0 +1,86 @@
+{
+ "experiments": [
+  {
+   "id": "EXP-001",
+   "what": "PC-M6-001 first run on snapshot d60c81f1",
+   "commit": "3b82369",
+   "authorized": "yes (pre-remediation gate)",
+   "outcome": "stopped by a numerical refusal before any result was written; defect recorded as deviation D1",
+   "trials": 0,
+   "cpu_seconds": 10.2,
+   "data": "founder-only crypto daily"
+  },
+  {
+   "id": "EXP-002",
+   "what": "PC-M6-001 registered evaluation",
+   "commit": "3822d74",
+   "authorized": "yes (pre-remediation gate); diagnostic-only under a1c979e",
+   "outcome": "61/61 EXPLORATORY_REJECTED; re-check under a1c979e: 61/61 reject",
+   "trials": 61,
+   "cpu_seconds": 252.1,
+   "data": "founder-only crypto daily; results local"
+  },
+  {
+   "id": "EXP-003",
+   "what": "Crypto data audit (qualification, descriptive)",
+   "commit": "6c3f5f3",
+   "authorized": "qualification work",
+   "outcome": "local audit JSON",
+   "trials": 0,
+   "cpu_seconds": 5.0,
+   "data": "founder-only + CC BY-SA; local"
+  },
+  {
+   "id": "EXP-004",
+   "what": "Reproduction of Codex synthetic calibration",
+   "commit": "a1c979e package",
+   "authorized": "synthetic",
+   "outcome": "identical counts (max float diff 1e-18)",
+   "trials": 0,
+   "cpu_seconds": 5.0,
+   "data": "synthetic"
+  },
+  {
+   "id": "EXP-005",
+   "what": "IC-1 inference calibration (18 DGPs x 3 n x 12 estimators x 10,000 reps)",
+   "commit": "260f1ef (design published first)",
+   "authorized": "synthetic",
+   "outcome": "see 05_INFERENCE_CALIBRATION.md",
+   "trials": "54 cells x 12 estimators = 648 estimator-cells",
+   "cpu_seconds": 2845.7,
+   "data": "synthetic"
+  },
+  {
+   "id": "EXP-005b",
+   "what": "IC-2 Dimson/gated calibration (18 DGPs x 3 n x 2 regressions x 7 estimators x 10,000 reps)",
+   "commit": "d90faee (design published first)",
+   "authorized": "synthetic",
+   "outcome": "default DIMSON2:PW_NW|rho<=.7; see 05",
+   "trials": "54 cells x 14 pairs",
+   "cpu_seconds": 268.0,
+   "data": "synthetic"
+  },
+  {
+   "id": "EXP-006",
+   "what": "1C.5 final.2 runner rehearsal (public seed, resources only, prints no rates)",
+   "commit": "260f1ef+",
+   "authorized": "rehearsal mode (not a confirmation)",
+   "outcome": {
+    "status": "complete",
+    "cpu_seconds_total": 133.6,
+    "peak_pss_mib": 946.6,
+    "missing_blocks": 0
+   },
+   "trials": 0,
+   "cpu_seconds": 133.6,
+   "data": "synthetic"
+  }
+ ],
+ "registered_strategy_trials_total": 61,
+ "unregistered_trials": 0,
+ "holdout_accesses": 0,
+ "confirmation_runs": 0,
+ "cpu_seconds_total_logged": 3519.6,
+ "cpu_hours_budget": 8,
+ "spend_usd": 0
+}

@@ -141,18 +141,15 @@ Self-check after writing `signal_engine.py`:
 - `engine`: backtest engine, default `"daily"`. For options strategies, set `"options"` (requires `OptionsSignalEngine`)
 - `initial_cash`: default 1,000,000
 - `commission`: default 0.1%
-- `validation`: optional statistical validation after backtest completes. Omit to skip. Example:
+- `validation`: optional descriptive diagnostics after backtest completes. Omit to skip. Example:
   ```json
   "validation": {
-    "monte_carlo": {"n_simulations": 1000},
-    "bootstrap": {"n_bootstrap": 1000, "confidence": 0.95},
     "walk_forward": {"n_windows": 5}
   }
   ```
-  - `monte_carlo`: permutation test — shuffles trade order to compute p-value (is Sharpe significantly better than random?)
-  - `bootstrap`: resamples daily returns to compute Sharpe 95% confidence interval
-  - `walk_forward`: splits equity curve into N windows, checks performance consistency
-  - Each key is optional — include only the validations you want
+  - `walk_forward`: partitions ONE fixed replay into N sequential segments whose returns compound to the total return. No model is retrained, so this is not walk-forward validation; it is descriptive only.
+  - `monte_carlo` (trade-order permutation) and `bootstrap` (IID return resampling) are QUARANTINED as statistically invalid. They are recorded with status `quarantined` and produce no metrics.
+  - No diagnostic establishes statistical significance, validation success, promotion or live eligibility.
   - Can also run standalone on past results: `python -m backtest.validation <run_dir>`
 
 ## Review Criteria

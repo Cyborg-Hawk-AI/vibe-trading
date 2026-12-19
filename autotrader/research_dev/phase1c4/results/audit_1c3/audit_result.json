@@ -1,0 +1,692 @@
+{
+ "audited_at": "2026-12-14T02:01:32Z",
+ "cells_passing_all": 89,
+ "complement_check": {
+  "alt_both_false": 0,
+  "alt_both_true": 5254071,
+  "alt_trials": 9450000,
+  "effect0_mismatch": 0,
+  "effect0_trials": 3150000
+ },
+ "endpoint_failures_independent": {
+  "coverage_one": 137,
+  "coverage_two": 251,
+  "power": 0,
+  "refused": 0,
+  "size": 82
+ },
+ "limits": [
+  "Raw files were committed by the run operator in 16122d2 after the run; their bytes are verified internally consistent and replay-consistent on sampled trials, not proven to be the unaltered on-box output.",
+  "AWS spend, instance termination and seed-supplier identity are not verifiable from the repository; no AWS access was used."
+ ],
+ "matrix_exact": true,
+ "problems": [],
+ "raw_files": 360,
+ "raw_manifest_sha256": "1226a03ba021bd11e37e5e95312b79802737e2dcbb94153228c6db4655944750",
+ "replay_spot_check": {
+  "all_match": true,
+  "cells": 36,
+  "details": [
+   {
+    "cell": 0,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      3,
+      3
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 10,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 20,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 30,
+    "match": true,
+    "trials": {
+     "0": [
+      7,
+      7
+     ],
+     "17499": [
+      7,
+      7
+     ],
+     "34999": [
+      7,
+      7
+     ]
+    }
+   },
+   {
+    "cell": 40,
+    "match": true,
+    "trials": {
+     "0": [
+      1,
+      1
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 50,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      7,
+      7
+     ],
+     "34999": [
+      7,
+      7
+     ]
+    }
+   },
+   {
+    "cell": 60,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 70,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      7,
+      7
+     ],
+     "34999": [
+      7,
+      7
+     ]
+    }
+   },
+   {
+    "cell": 80,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 90,
+    "match": true,
+    "trials": {
+     "0": [
+      7,
+      7
+     ],
+     "17499": [
+      7,
+      7
+     ],
+     "34999": [
+      7,
+      7
+     ]
+    }
+   },
+   {
+    "cell": 100,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 110,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      7,
+      7
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 120,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 130,
+    "match": true,
+    "trials": {
+     "0": [
+      1,
+      1
+     ],
+     "17499": [
+      7,
+      7
+     ],
+     "34999": [
+      7,
+      7
+     ]
+    }
+   },
+   {
+    "cell": 140,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 150,
+    "match": true,
+    "trials": {
+     "0": [
+      1,
+      1
+     ],
+     "17499": [
+      1,
+      1
+     ],
+     "34999": [
+      7,
+      7
+     ]
+    }
+   },
+   {
+    "cell": 160,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 170,
+    "match": true,
+    "trials": {
+     "0": [
+      7,
+      7
+     ],
+     "17499": [
+      7,
+      7
+     ],
+     "34999": [
+      7,
+      7
+     ]
+    }
+   },
+   {
+    "cell": 180,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 190,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      4,
+      4
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 200,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 210,
+    "match": true,
+    "trials": {
+     "0": [
+      7,
+      7
+     ],
+     "17499": [
+      7,
+      7
+     ],
+     "34999": [
+      7,
+      7
+     ]
+    }
+   },
+   {
+    "cell": 220,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 230,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 240,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 250,
+    "match": true,
+    "trials": {
+     "0": [
+      7,
+      7
+     ],
+     "17499": [
+      4,
+      4
+     ],
+     "34999": [
+      7,
+      7
+     ]
+    }
+   },
+   {
+    "cell": 260,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 270,
+    "match": true,
+    "trials": {
+     "0": [
+      7,
+      7
+     ],
+     "17499": [
+      7,
+      7
+     ],
+     "34999": [
+      7,
+      7
+     ]
+    }
+   },
+   {
+    "cell": 280,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 290,
+    "match": true,
+    "trials": {
+     "0": [
+      7,
+      7
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      7,
+      7
+     ]
+    }
+   },
+   {
+    "cell": 300,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 310,
+    "match": true,
+    "trials": {
+     "0": [
+      7,
+      7
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      7,
+      7
+     ]
+    }
+   },
+   {
+    "cell": 320,
+    "match": true,
+    "trials": {
+     "0": [
+      6,
+      6
+     ],
+     "17499": [
+      3,
+      3
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 330,
+    "match": true,
+    "trials": {
+     "0": [
+      4,
+      4
+     ],
+     "17499": [
+      7,
+      7
+     ],
+     "34999": [
+      7,
+      7
+     ]
+    }
+   },
+   {
+    "cell": 340,
+    "match": true,
+    "trials": {
+     "0": [
+      3,
+      3
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      6,
+      6
+     ]
+    }
+   },
+   {
+    "cell": 350,
+    "match": true,
+    "trials": {
+     "0": [
+      7,
+      7
+     ],
+     "17499": [
+      6,
+      6
+     ],
+     "34999": [
+      7,
+      7
+     ]
+    }
+   }
+  ],
+  "trials": 108
+ },
+ "runtime": {
+  "numpy": "2.2.6",
+  "python": "3.12.14"
+ },
+ "stored_assessment_disagreements": 0,
+ "summary_counts": {
+  "n_complete_reported_as_passing": 89,
+  "n_failed": 271,
+  "total_replications": 12600000
+ },
+ "summary_failed_cell_identity_mismatches": []
+}

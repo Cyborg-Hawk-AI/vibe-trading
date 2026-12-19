@@ -15,7 +15,6 @@ import logging
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pandas as pd
 
 from autotrader.bootstrap import state_dir
@@ -30,13 +29,26 @@ def stress_2x_friction(
     data_map: dict[str, pd.DataFrame],
     cfg: PipelineConfig,
     sleeve: str,
+    *,
+    partition: str,
+    interval: str,
+    paper_window: tuple[str, str] | None = None,
 ) -> dict[str, Any]:
     """Re-run with doubled slippage/fees. Passes if still gate_passed."""
     stressed = copy.deepcopy(cfg)
     stressed.friction.equity_slippage = cfg.friction.equity_slippage * 2.0
     stressed.friction.crypto_slippage = cfg.friction.crypto_slippage * 2.0
     stressed.friction.crypto_taker_fee = cfg.friction.crypto_taker_fee * 2.0
-    result = simulate_genome(genome, data_map, stressed, sleeve, keep_run_dir=False)
+    result = simulate_genome(
+        genome, data_map, stressed, sleeve, partition=partition, interval=interval,
+        paper_window=paper_window,
+    )
+    passed = (
+        result.total_return >= cfg.paper.min_return
+        and result.max_drawdown <= cfg.paper.max_drawdown
+        and result.trade_count >= cfg.paper.min_trades
+        if partition == "paper" else result.gate_passed
+    )
     return {
         "ok": result.ok,
         "gate_passed": result.gate_passed,
@@ -44,7 +56,7 @@ def stress_2x_friction(
         "oos_mean_window_ret": result.oos_mean_window_ret,
         "max_drawdown": result.max_drawdown,
         "total_return": result.total_return,
-        "passed": bool(result.ok and result.gate_passed),
+        "passed": bool(result.ok and passed),
     }
 
 

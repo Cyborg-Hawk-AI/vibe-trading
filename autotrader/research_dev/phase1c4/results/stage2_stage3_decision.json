@@ -1,0 +1,62 @@
+{
+ "estimands": {
+  "mean": {
+   "eliminated": {
+    "F": [
+     "size 0.0075 low ma_neg n=252 null=0.0000",
+     "size 0.0075 low ma_neg n=504 null=0.0000"
+    ],
+    "Z0": [
+     "cov2 0.8975 arma_pos n=504 null=0.0000",
+     "size 0.0975 high ma_pos n=252 null=0.0000",
+     "size 0.0050 low ma_neg n=252 null=0.0000",
+     "size 0.0075 low ma_neg n=504 null=0.0000",
+     "size 0.0100 low ma_neg n=1000 null=0.0000"
+    ]
+   },
+   "note": "Z0 is a reference method and is never carried forward",
+   "survivors": [
+    "A",
+    "B",
+    "BC",
+    "C",
+    "D1",
+    "D2"
+   ],
+   "table": {
+    "A": {
+     "D": 4.249999999999999,
+     "D_minus_best_se": 0.6359878635122662
+    },
+    "B": {
+     "D": 3.25,
+     "D_minus_best_se": 0.3453760523431017
+    },
+    "BC": {
+     "D": 3.0,
+     "D_minus_best_se": 0.0
+    },
+    "C": {
+     "D": 3.749999999999999,
+     "D_minus_best_se": 0.5632730124900935
+    },
+    "D1": {
+     "D": 3.0,
+     "D_minus_best_se": 0.5059802541482619
+    },
+    "D2": {
+     "D": 3.0,
+     "D_minus_best_se": 0.6771288317402157
+    },
+    "F": {
+     "D": 4.25
+    },
+    "Z0": {
+     "D": 4.75
+    }
+   }
+  }
+ },
+ "registry_sha256": "1f8ef2880dafc5e33d4d2ddabc2bf584c9ff9553e1b9940c75a63c7eb51d1a34",
+ "stage": "stage2"
+}

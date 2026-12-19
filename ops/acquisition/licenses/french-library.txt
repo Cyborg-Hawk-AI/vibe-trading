@@ -1,0 +1,12 @@
+Provider: Kenneth R. French Data Library, Tuck School of Business at Dartmouth
+(https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html).
+Objects: ftp/F-F_Research_Data_Factors[_daily]_CSV.zip, ftp/F-F_Research_Data_5_Factors_2x3[_daily]_CSV.zip,
+ftp/F-F_Momentum_Factor[_daily]_CSV.zip.
+Rights: the library states no licence or terms of use; files carry "Copyright <year> Eugene F. Fama and Kenneth R. French".
+The data is published openly for research. The owner decided on 2026-12-11 to acquire it for internal research.
+Written permission was not obtained, so this record is CONDITIONAL.
+Permitted use recorded: internal_commercial_research (owner decision; no redistribution).
+Attribution: Source: Kenneth R. French Data Library, retrieved <date>.
+Limits: every file is a complete history that is revised when CRSP revises its database. The confined worker keeps
+only rows dated before 2024-01-01; later rows are never stored or published. Returns are in percent;
+-99.99 and -999 are missing and are dropped.

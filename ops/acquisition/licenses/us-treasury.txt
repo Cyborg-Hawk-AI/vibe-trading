@@ -1,0 +1,10 @@
+Provider: U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates.
+Objects: CSV archive https://home.treasury.gov/interest-rates-data-csv-archive/ and yearly CSV exports from
+https://home.treasury.gov/resource-center/data-chart-center/interest-rates/ (daily_treasury_yield_curve).
+Rights: 17 U.S.C. 105 (https://www.govinfo.gov/link/uscode/17/105). Works of the U.S. Government are not subject
+to U.S. copyright. Applies to Treasury-authored rates only.
+Permitted use recorded: internal_commercial_research, automated retrieval of the signed objects, indefinite retention.
+Attribution: U.S. Department of the Treasury.
+Limits: rates in percent, not returns. Release times and revisions are not verified, so results are retrospective diagnostics.
+Version control: objects are mutable (Last-Modified 2026-08-19 for archives, daily regeneration for yearly exports);
+each object is bound by strong ETag, size and SHA-256, with If-Match observed to return 412 on mismatch (2026-12-11).

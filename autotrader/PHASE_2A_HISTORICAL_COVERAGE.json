@@ -1,0 +1,690 @@
+{
+ "categories": {
+  "crypto/dex_swaps/events": {
+   "dataset_json_sha256": "77eaf24b7a3acf60132ef7fef6e4dd36c95d0ae1d9807a108e88d64f9a12a526",
+   "evidence_type": "dex_swaps",
+   "instruments": {
+    "DEX_SWAP:AAVE/USDC@UNISWAP_V3:0xdceaf5d0e5e0db9596a47c0c4120654e80b1d706": {
+     "first": "2021-05-05 19:26:40+00:00",
+     "last": "2023-12-21 10:03:47+00:00",
+     "observations": 756
+    },
+    "DEX_SWAP:AAVE/USDT@UNISWAP_V3:0x4d1ad4a9e61bc0e5529d64f38199ccfca56f5a42": {
+     "first": "2021-05-07 03:43:42+00:00",
+     "last": "2023-09-26 03:09:59+00:00",
+     "observations": 735
+    },
+    "DEX_SWAP:AAVE/WETH@SUSHISWAP_V2:0xd75ea151a61d06868e31f8988d28dfe5e9df57b4": {
+     "first": "2020-10-03 11:05:49+00:00",
+     "last": "2023-12-31 23:58:47+00:00",
+     "observations": 104856
+    },
+    "DEX_SWAP:COMP/USDC@UNISWAP_V3:0xf15054bc50c39ad15fdc67f2aedd7c2c945ca5f6": {
+     "first": "2021-05-05 21:18:56+00:00",
+     "last": "2023-10-02 08:05:35+00:00",
+     "observations": 396
+    },
+    "DEX_SWAP:COMP/USDT@UNISWAP_V3:0x68c5ea31aefe12713642aec96999df9319942641": {
+     "first": "2021-07-08 18:02:55+00:00",
+     "last": "2021-10-06 09:21:30+00:00",
+     "observations": 349
+    },
+    "DEX_SWAP:COMP/WETH@SUSHISWAP_V2:0x31503dcb60119a812fee820bb7042752019f2355": {
+     "first": "2020-09-09 19:23:15+00:00",
+     "last": "2023-12-31 23:29:35+00:00",
+     "observations": 124608
+    },
+    "DEX_SWAP:COMP/WETH@UNISWAP_V3:0xea4ba4ce14fdd287f380b55419b1c5b6c3f22ab6": {
+     "first": "2021-05-05 21:41:34+00:00",
+     "last": "2023-12-31 23:50:23+00:00",
+     "observations": 49655
+    },
+    "DEX_SWAP:LINK/USDT@UNISWAP_V3:0xac5a2c404ebba22a869998089ac7893ff4e1f0a7": {
+     "first": "2021-05-27 20:45:20+00:00",
+     "last": "2023-12-31 23:03:59+00:00",
+     "observations": 6781
+    },
+    "DEX_SWAP:LINK/WETH@SUSHISWAP_V2:0xc40d16476380e4037e6b1a2594caf6a6cc8da967": {
+     "first": "2020-09-09 19:28:21+00:00",
+     "last": "2023-12-31 23:13:11+00:00",
+     "observations": 146923
+    },
+    "DEX_SWAP:LINK/WETH@SUSHISWAP_V3:0xa5f43b0ebaefbed5b1f1bfc809af15254ea1e9c4": {
+     "first": "2023-07-17 22:36:35+00:00",
+     "last": "2023-09-19 04:49:11+00:00",
+     "observations": 9
+    },
+    "DEX_SWAP:UNI/USDC@UNISWAP_V3:0xd0fc8ba7e267f2bc56044a7715a489d851dc6d78": {
+     "first": "2021-05-06 04:29:20+00:00",
+     "last": "2023-12-31 23:31:35+00:00",
+     "observations": 40561
+    },
+    "DEX_SWAP:UNI/USDT@UNISWAP_V3:0x3470447f3cecffac709d3e783a307790b0208d60": {
+     "first": "2021-05-06 07:35:39+00:00",
+     "last": "2023-12-31 23:27:11+00:00",
+     "observations": 13333
+    }
+   },
+   "observations": 488962,
+   "parquet_bytes": 53546796,
+   "partitions": 35,
+   "sources": [
+    {
+     "batch_manifest_sha256": "30dde8f3fd319880706ae9616b3d87aa448ee959feb88c65b8926925cc2c79e1",
+     "dataset_id": "faironchain-prices-2019-2023-b1",
+     "net_new": 488962,
+     "rows_offered": 488962
+    }
+   ]
+  },
+  "crypto/oracle_prices/rounds": {
+   "dataset_json_sha256": "a6df19a1dcea2b7f3a886e7a45e0b60b0b58f0c5ec0eba3bed53c15b7cf605b5",
+   "evidence_type": "oracle_prices",
+   "instruments": {
+    "ORACLE:AAVE/USD@CHAINLINK:0x547a514d5e3769680Ce22B2361c10Ea13619e8a9": {
+     "first": "2020-11-05 13:50:44+00:00",
+     "last": "2023-12-31 23:04:11+00:00",
+     "observations": 47629
+    },
+    "ORACLE:COMP/USD@CHAINLINK:0xdbd020CAeF83eFd542f4De03e3cF0C28A4428bd5": {
+     "first": "2020-08-21 20:30:38+00:00",
+     "last": "2023-12-31 23:55:59+00:00",
+     "observations": 48141
+    },
+    "ORACLE:ETH/USD@CHAINLINK:0x5f4ec3df9cbd43714fe2740f5e3616155c5b8419": {
+     "first": "2020-01-15 21:10:28+00:00",
+     "last": "2023-12-31 23:55:11+00:00",
+     "observations": 92078
+    },
+    "ORACLE:LINK/USD@CHAINLINK:0x2c1d072e956AFFC0D435Cb7AC38EF18d24d9127c": {
+     "first": "2019-12-12 23:28:54+00:00",
+     "last": "2023-12-31 23:53:47+00:00",
+     "observations": 52033
+    },
+    "ORACLE:UNI/USD@CHAINLINK:0x553303d460EE0afB37EdFf9bE42922D8FF63220e": {
+     "first": "2020-11-24 20:14:51+00:00",
+     "last": "2023-12-31 23:54:47+00:00",
+     "observations": 42969
+    },
+    "ORACLE:USDC/USD@CHAINLINK:0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6": {
+     "first": "2021-02-17 18:10:10+00:00",
+     "last": "2023-12-31 08:00:23+00:00",
+     "observations": 1804
+    },
+    "ORACLE:USDT/USD@CHAINLINK:0x3E7d1eAB13ad0104d2750B8863b489D65364e32D": {
+     "first": "2021-02-17 18:09:12+00:00",
+     "last": "2023-12-31 17:17:23+00:00",
+     "observations": 1450
+    }
+   },
+   "observations": 286104,
+   "parquet_bytes": 11693783,
+   "partitions": 27,
+   "sources": [
+    {
+     "batch_manifest_sha256": "30dde8f3fd319880706ae9616b3d87aa448ee959feb88c65b8926925cc2c79e1",
+     "dataset_id": "faironchain-prices-2019-2023-b1",
+     "net_new": 286104,
+     "rows_offered": 286104
+    }
+   ]
+  },
+  "crypto/spot_bars/daily": {
+   "dataset_json_sha256": "ed7ac2b9b3aaf4bcb69ac66ae5ed7fe6df0f799fc6665529f4e9c82d2779dd54",
+   "evidence_type": "market_prices",
+   "instruments": {
+    "CRYPTO_SPOT:AAVE/USD@ALPACA": {
+     "bars_without_trades": 27,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 899.0000000000001,
+       "10": 891.4263357713584,
+       "20": 940.4639215930495,
+       "5": 887.8232696444145
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.5002905625020541,
+       "10": 0.5024113315298221,
+       "20": 0.4891376429591675,
+       "5": 0.5034297709072182
+      },
+      "n": 899,
+      "sd_pct": 5.35424597638186
+     },
+     "first": "2021-07-15 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 900
+    },
+    "CRYPTO_SPOT:ALGO/USD@ALPACA": {
+     "bars_without_trades": 0,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 894.0000000000001,
+       "10": 1050.9460425713892,
+       "20": 1085.2099876645793,
+       "5": 1034.1181705336824
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.5674794006528951,
+       "10": 0.5233938933003356,
+       "20": 0.5150649173060355,
+       "5": 0.5276352186536208
+      },
+      "n": 894,
+      "sd_pct": 6.056406592002217
+     },
+     "first": "2021-01-01 00:00:00+00:00",
+     "last": "2023-06-14 00:00:00+00:00",
+     "observations": 895
+    },
+    "CRYPTO_SPOT:AVAX/USD@ALPACA": {
+     "bars_without_trades": 32,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 773.0000000000001,
+       "10": 665.3872018890863,
+       "20": 601.1182214459151,
+       "5": 703.7743673219318
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.5351564661564642,
+       "10": 0.5768106926571036,
+       "20": 0.6068628856505015,
+       "5": 0.5608591399856653
+      },
+      "n": 773,
+      "sd_pct": 5.310882425372169
+     },
+     "first": "2021-11-18 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 774
+    },
+    "CRYPTO_SPOT:BAT/USD@ALPACA": {
+     "bars_without_trades": 19,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 1093.9999999999998,
+       "10": 1338.429368394841,
+       "20": 1347.063657763295,
+       "5": 1318.065690078888
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.49328627600022873,
+       "10": 0.44597443617004645,
+       "20": 0.4445428547484319,
+       "5": 0.44940631030347805
+      },
+      "n": 1094,
+      "sd_pct": 5.823765194819836
+     },
+     "first": "2021-01-01 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 1095
+    },
+    "CRYPTO_SPOT:BCH/USD@ALPACA": {
+     "bars_without_trades": 13,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 1094.0,
+       "10": 1028.5972034127533,
+       "20": 1102.7154025102407,
+       "5": 1129.0626481485192
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.44956472676534975,
+       "10": 0.4636371421386069,
+       "20": 0.4477846164501896,
+       "5": 0.4425291358510033
+      },
+      "n": 1094,
+      "sd_pct": 5.307586154198054
+     },
+     "first": "2021-01-01 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 1095
+    },
+    "CRYPTO_SPOT:BTC/USD@ALPACA": {
+     "bars_without_trades": 0,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 1093.9999999999998,
+       "10": 1063.1181685773383,
+       "20": 1076.4560878791387,
+       "5": 1084.2728123159093
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.2884475291458859,
+       "10": 0.2926070016896753,
+       "20": 0.29078856548154747,
+       "5": 0.2897384950846688
+      },
+      "n": 1094,
+      "sd_pct": 3.4054275630624105
+     },
+     "first": "2021-01-01 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 1095
+    },
+    "CRYPTO_SPOT:CRV/USD@ALPACA": {
+     "bars_without_trades": 37,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 135.0,
+       "10": 173.26438646676766,
+       "20": 222.19515211114046,
+       "5": 173.15695442719684
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.9106818132024004,
+       "10": 0.8038571801477019,
+       "20": 0.709849463148334,
+       "5": 0.8041065106632055
+      },
+      "n": 135,
+      "sd_pct": 3.776849770719324
+     },
+     "first": "2023-08-18 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 136
+    },
+    "CRYPTO_SPOT:DOGE/USD@ALPACA": {
+     "bars_without_trades": 2,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 1094.0,
+       "10": 1077.0608847835672,
+       "20": 1034.921728184441,
+       "5": 1112.6540059644153
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.7285304572845146,
+       "10": 0.7342369676869218,
+       "20": 0.7490358794583263,
+       "5": 0.722397618952436
+      },
+      "n": 1094,
+      "sd_pct": 8.601071075607562
+     },
+     "first": "2021-01-01 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 1095
+    },
+    "CRYPTO_SPOT:DOT/USD@ALPACA": {
+     "bars_without_trades": 28,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 134.99999999999997,
+       "10": 152.19359186848257,
+       "20": 137.27591694765144,
+       "5": 142.03842961864964
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.857472506310474,
+       "10": 0.807586229006786,
+       "20": 0.8503347187556309,
+       "5": 0.8359574202575795
+      },
+      "n": 135,
+      "sd_pct": 3.556176034161194
+     },
+     "first": "2023-08-18 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 136
+    },
+    "CRYPTO_SPOT:ETH/USD@ALPACA": {
+     "bars_without_trades": 0,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 1094.0,
+       "10": 1098.7434806862018,
+       "20": 1133.2506814614458,
+       "5": 1122.2691464143513
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.37741617255893195,
+       "10": 0.37660060333492734,
+       "20": 0.3708225812231099,
+       "5": 0.37263243578693517
+      },
+      "n": 1094,
+      "sd_pct": 4.45579631270708
+     },
+     "first": "2021-01-01 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 1095
+    },
+    "CRYPTO_SPOT:GRT/USD@ALPACA": {
+     "bars_without_trades": 3,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 898.9999999999999,
+       "10": 1095.9441192207132,
+       "20": 1010.0619777149752,
+       "5": 1044.0699008132199
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.5597506556609257,
+       "10": 0.5069676546452632,
+       "20": 0.5280808822460682,
+       "5": 0.5194092372630221
+      },
+      "n": 899,
+      "sd_pct": 5.990604101865933
+     },
+     "first": "2021-07-15 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 900
+    },
+    "CRYPTO_SPOT:LINK/USD@ALPACA": {
+     "bars_without_trades": 4,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 1094.0,
+       "10": 1326.698082987434,
+       "20": 1413.8607844935784,
+       "5": 1306.3660412930324
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.4863125763225447,
+       "10": 0.4416091985618369,
+       "20": 0.42778035583424157,
+       "5": 0.44503249243383364
+      },
+      "n": 1094,
+      "sd_pct": 5.7414333087772516
+     },
+     "first": "2021-01-01 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 1095
+    },
+    "CRYPTO_SPOT:LTC/USD@ALPACA": {
+     "bars_without_trades": 3,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 1094.0,
+       "10": 1246.8424241351486,
+       "20": 1479.4611846370592,
+       "5": 1205.8226425170726
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.41833900191350815,
+       "10": 0.3918602682988545,
+       "20": 0.3597370999208651,
+       "5": 0.39846969702687485
+      },
+      "n": 1094,
+      "sd_pct": 4.9389335108492425
+     },
+     "first": "2021-01-01 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 1095
+    },
+    "CRYPTO_SPOT:MATIC/USD@ALPACA": {
+     "bars_without_trades": 4,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 902.9999999999999,
+       "10": 930.0910554691961,
+       "20": 781.208893721555,
+       "5": 903.3487453767802
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.7104069783167908,
+       "10": 0.6999843979755723,
+       "20": 0.7637786328509651,
+       "5": 0.7102698357863956
+      },
+      "n": 903,
+      "sd_pct": 7.619864642824966
+     },
+     "first": "2021-01-01 00:00:00+00:00",
+     "last": "2023-06-23 00:00:00+00:00",
+     "observations": 904
+    },
+    "CRYPTO_SPOT:MKR/USD@ALPACA": {
+     "bars_without_trades": 78,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 1094.0,
+       "10": 1151.7964777789343,
+       "20": 1134.537589292303,
+       "5": 1232.8049847061409
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.48516026174860555,
+       "10": 0.47283107335325714,
+       "20": 0.4764139152122306,
+       "5": 0.4570320870265826
+      },
+      "n": 1094,
+      "sd_pct": 5.727829018863482
+     },
+     "first": "2021-01-01 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 1095
+    },
+    "CRYPTO_SPOT:SHIB/USD@ALPACA": {
+     "bars_without_trades": 16,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 292.0,
+       "10": 361.40803025778627,
+       "20": 393.8199269474705,
+       "5": 373.13106136586106
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.5340129347653289,
+       "10": 0.48000338853349334,
+       "20": 0.45982688371431985,
+       "5": 0.47240284075947697
+      },
+      "n": 292,
+      "sd_pct": 3.2571620418215654
+     },
+     "first": "2023-03-14 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 293
+    },
+    "CRYPTO_SPOT:SOL/USD@ALPACA": {
+     "bars_without_trades": 10,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 914.0,
+       "10": 788.5121802787368,
+       "20": 697.700825719553,
+       "5": 888.7936658244143
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.6609012119313682,
+       "10": 0.711550032721962,
+       "20": 0.7564409434972843,
+       "5": 0.6702073258874965
+      },
+      "n": 914,
+      "sd_pct": 7.131909257806874
+     },
+     "first": "2021-01-01 00:00:00+00:00",
+     "last": "2023-07-06 00:00:00+00:00",
+     "observations": 915
+    },
+    "CRYPTO_SPOT:SUSHI/USD@ALPACA": {
+     "bars_without_trades": 101,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 890.9999999999998,
+       "10": 982.0613401250957,
+       "20": 1002.795082939277,
+       "5": 957.7087560740467
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.5759762358459687,
+       "10": 0.5486231253050518,
+       "20": 0.542921848899948,
+       "5": 0.5555545236886601
+      },
+      "n": 891,
+      "sd_pct": 6.136766231848277
+     },
+     "first": "2021-07-23 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 892
+    },
+    "CRYPTO_SPOT:TRX/USD@ALPACA": {
+     "bars_without_trades": 0,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 331.0,
+       "10": 585.3649408087509,
+       "20": 704.039514592697,
+       "5": 511.47276285633507
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.5827545290537494,
+       "10": 0.43821405272546526,
+       "20": 0.3995776026604726,
+       "5": 0.4688008588247267
+      },
+      "n": 331,
+      "sd_pct": 3.7843893972718274
+     },
+     "first": "2022-04-01 00:00:00+00:00",
+     "last": "2023-04-19 00:00:00+00:00",
+     "observations": 332
+    },
+    "CRYPTO_SPOT:UNI/USD@ALPACA": {
+     "bars_without_trades": 62,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 1094.0000000000002,
+       "10": 1295.1204097642967,
+       "20": 1174.1933901897091,
+       "5": 1252.3874070295667
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.49635416709527524,
+       "10": 0.45618947328665665,
+       "20": 0.47910479527569694,
+       "5": 0.4639070657359313
+      },
+      "n": 1094,
+      "sd_pct": 5.859984887623173
+     },
+     "first": "2021-01-01 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 1095
+    },
+    "CRYPTO_SPOT:USDC/USD@ALPACA": {
+     "bars_without_trades": 84,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 135.0,
+       "10": 690.7759258192149,
+       "20": 1120.1497074893473,
+       "5": 368.5707115686992
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.005419053209337216,
+       "10": 0.0023956408103578694,
+       "20": 0.0018812749152398763,
+       "5": 0.0032796680500988295
+      },
+      "n": 135,
+      "sd_pct": 0.02247431493029308
+     },
+     "first": "2023-08-18 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 136
+    },
+    "CRYPTO_SPOT:USDT/USD@ALPACA": {
+     "bars_without_trades": 6,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 1094.0000000000007,
+       "10": 3341.150009834493,
+       "20": 6125.64553115371,
+       "5": 2158.6134491079456
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.007253296526159244,
+       "10": 0.004150458789273088,
+       "20": 0.003065265960180399,
+       "5": 0.005163648296431743
+      },
+      "n": 1094,
+      "sd_pct": 0.0856328219776669
+     },
+     "first": "2021-01-01 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 1095
+    },
+    "CRYPTO_SPOT:XTZ/USD@ALPACA": {
+     "bars_without_trades": 39,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 134.99999999999997,
+       "10": 211.9751663143158,
+       "20": 251.04109813137356,
+       "5": 199.52285697324152
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.7211350712083189,
+       "10": 0.5754942770334088,
+       "20": 0.5288239168307111,
+       "5": 0.5931809211391055
+      },
+      "n": 135,
+      "sd_pct": 2.9907469204564796
+     },
+     "first": "2023-08-18 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 136
+    },
+    "CRYPTO_SPOT:YFI/USD@ALPACA": {
+     "bars_without_trades": 152,
+     "daily_log_return_information": {
+      "effective_n_by_bandwidth": {
+       "0": 758.9999999999999,
+       "10": 747.5321647679153,
+       "20": 789.2104289765608,
+       "5": 713.5087892877093
+      },
+      "mde_mean_pct_alpha05_power80_by_bandwidth": {
+       "0": 0.5551467530038096,
+       "10": 0.5593887782609379,
+       "20": 0.5444177598160492,
+       "5": 0.5725705788254867
+      },
+      "n": 759,
+      "sd_pct": 5.459147827524985
+     },
+     "first": "2021-12-02 00:00:00+00:00",
+     "last": "2023-12-31 00:00:00+00:00",
+     "observations": 760
+    }
+   },
+   "observations": 19059,
+   "parquet_bytes": 1636199,
+   "partitions": 61,
+   "sources": [
+    {
+     "batch_manifest_sha256": "ed13235bdab4b4111d3c603db7458d740faf7a4ab688756b26fc15af3f77a98e",
+     "dataset_id": "alpaca-crypto-2021-2023-b1",
+     "net_new": 19059,
+     "rows_offered": 19059
+    }
+   ]
+  }
+ },
+ "limits": [
+  "counts are stored observations, not independent evidence; overlapping sources are deduplicated by key",
+  "indicators, fundamentals, oracle answers and DEX swaps are not tradable returns of the target universe",
+  "effective n and minimum detectable effects are diagnostic and confer no qualification",
+  "instrument keys are instrument_id|adjustment where adjustments differ; raw and adjusted bars are not independent"
+ ],
+ "observations_by_evidence_type": {
+  "dex_swaps": 488962,
+  "market_prices": 19059,
+  "oracle_prices": 286104
+ },
+ "root_relative": "autotrader/state/data/historical"
+}

@@ -1,0 +1,6 @@
+{
+  "schema": "1c4-seed-commitment/1",
+  "commitment_sha256": "from: python -m autotrader.research_dev.phase1c4.final.authorization commit-seed --seed S --salt-hex H",
+  "algorithm": "sha256(f\"{seed}:{salt_hex}\"), seed a 63-bit integer, salt_hex at least 32 hex characters",
+  "published_at": "YYYY-MM-DDTHH:MM:SSZ"
+}

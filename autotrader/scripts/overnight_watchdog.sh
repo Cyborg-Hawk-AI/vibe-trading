@@ -61,10 +61,9 @@ while true; do
     sleep 5
     start_daemon
   else
-    cycle=$(python3 -c "import json; print(json.load(open('$STATE/daytrade_state.json')).get('cycle','?'))" 2>/dev/null || echo "?")
-    rung=$(python3 -c "import json; print(json.load(open('$STATE/daytrade_state.json')).get('ladder_rung',0))" 2>/dev/null || echo "?")
+    cycle=$(python3 -c "import json; print(json.load(open('$STATE/daytrade_research_state.json')).get('cycle','?'))" 2>/dev/null || echo "?")
     last=$(tail -1 "$LOG" 2>/dev/null | head -c 200)
-    log "OK: pid=$(cat "$PIDFILE") cycle=$cycle ladder_rung=$rung | $last"
+    log "OK: pid=$(cat "$PIDFILE") cycle=$cycle | $last"
   fi
   sleep "$INTERVAL"
 done

@@ -866,7 +866,11 @@ def _maybe_inject_fundamentals_for_factor_panel(
 
 # --- Main entry ---
 
-def main(run_dir: Path) -> None:
+def main(
+    run_dir: Path,
+    *,
+    strict_dates: bool = False,
+) -> None:
     """Load config, fetch data, run the selected backtest engine.
 
     With ``source="auto"``, routes each code through the appropriate loader.
@@ -910,6 +914,12 @@ def main(run_dir: Path) -> None:
     source = config.get("source", "tushare")
     codes = config.get("codes", [])
 
+    if strict_dates:
+        if config.get("fundamental_fields") or _fund_columns_required(_selected_factor_specs(config)):
+            raise RuntimeError("Fundamental data is not yet approved for strict research validation.")
+        if config.get("event_feeds"):
+            raise RuntimeError("External event enrichment is disabled in strict research validation.")
+
     # Load signal engine
     signal_path = run_dir / "code" / "signal_engine.py"
     if not signal_path.exists():
@@ -936,7 +946,10 @@ def main(run_dir: Path) -> None:
         print(json.dumps({"error": f"SignalEngine interface error: {exc}"}))
         sys.exit(1)
 
-    fetch_result = fetch_data_map(config)
+    fetch_result = fetch_data_map(
+        config,
+        strict_dates=strict_dates,
+    )
     data_map = fetch_result.data_map
     codes = fetch_result.codes
     source = fetch_result.source
@@ -1093,6 +1106,8 @@ def _fetch_auto(codes: List[str], config: dict, interval: str = "1D") -> dict:
             loader = LoaderCls()
 
         src_name = getattr(loader, "name", "unknown")
+        if src_name == "local" and config.get("_research_bounded_fetch"):
+            raise PermissionError("Strict research fetch requires a bounded provider or vetted snapshot")
         normalized_codes = _normalize_codes(market_codes, src_name)
         result_codes = normalized_codes
         fields = config.get("extra_fields") if src_name == "tushare" else None
@@ -1102,6 +1117,8 @@ def _fetch_auto(codes: List[str], config: dict, interval: str = "1D") -> dict:
         if not result:
             for fb_name in FALLBACK_CHAINS.get(market, []):
                 if fb_name == src_name or fb_name not in LOADER_REGISTRY:
+                    continue
+                if fb_name == "local" and config.get("_research_bounded_fetch"):
                     continue
                 fb_loader = LOADER_REGISTRY[fb_name]()
                 if not fb_loader.is_available():
@@ -1118,7 +1135,11 @@ def _fetch_auto(codes: List[str], config: dict, interval: str = "1D") -> dict:
     return merged
 
 
-def fetch_data_map(config: dict) -> DataFetchResult:
+def fetch_data_map(
+    config: dict,
+    *,
+    strict_dates: bool = False,
+) -> DataFetchResult:
     """Fetch and sanitize bars through the canonical loader registry.
 
     This is the shared entry point for backtest execution and reconstruction
@@ -1131,6 +1152,12 @@ def fetch_data_map(config: dict) -> DataFetchResult:
         Data and effective routing metadata. The input config is not mutated.
     """
     config = copy.deepcopy(config)
+    if strict_dates:
+        from backtest.research_access import require_unprotected_range
+
+        require_unprotected_range(config["start_date"], config["end_date"])
+        raise PermissionError("Managed research requires an approved bounded provider and acquisition permit")
+
     source = str(config.get("source") or "tushare")
     codes = list(config.get("codes") or [])
     interval = str(config.get("interval") or "1D")
@@ -1191,6 +1218,39 @@ def fetch_data_map(config: dict) -> DataFetchResult:
         effective_sources=effective_sources,
     )
 
+def _restrict_data_map(
+    data_map: dict,
+    start_date: str,
+    end_date: str,
+) -> dict:
+    """Restrict observations to [start_date, end_date)."""
+    import pandas as pd
+
+    start = pd.Timestamp(start_date)
+    end = pd.Timestamp(end_date)
+
+    if pd.isna(start) or pd.isna(end) or start >= end:
+        raise ValueError("Invalid market data date range.")
+
+    restricted = {}
+
+    for code, frame in data_map.items():
+        index = pd.DatetimeIndex(frame.index)
+
+        lower = start
+        upper = end
+
+        if index.tz is not None:
+            lower = start.tz_localize(index.tz)
+            upper = end.tz_localize(index.tz)
+
+        mask = (index >= lower) & (index < upper)
+        subset = frame.loc[mask].copy()
+
+        if not subset.empty:
+            restricted[code] = subset
+
+    return restricted
 
 def _sanitize_data_map(data_map: dict) -> dict:
     """Drop structurally-invalid OHLC bars from every fetched frame.

@@ -64,6 +64,7 @@ def test_validate_ohlc_passthrough_when_no_ohlc_columns() -> None:
     assert validate_ohlc(other).equals(other)
 
 
+@pytest.mark.usefixtures("synthetic_dates_in_protected_window")
 def test_local_loader_drops_dirty_bar(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

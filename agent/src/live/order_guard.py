@@ -36,9 +36,10 @@ no quote is obtainable — so the notional/exposure/leverage caps stay enforceab
 
 from __future__ import annotations
 
+from src.live.research_lock import BROKER_WRITES_DISABLED, broker_write_blocked
+
 import json
 import logging
-import os
 from datetime import datetime, timezone
 from typing import Any
 
@@ -138,6 +139,9 @@ class LiveOrderGuardTool(MCPRemoteTool):
             structured refusal envelope (``status: "blocked"``) carrying the
             decision and, for quantitative breaches, the :class:`BreachEvent`.
         """
+        if broker_write_blocked():
+            return self._deny(reason=BROKER_WRITES_DISABLED, checked=["research_lock"], mandate=None)
+
         mandate = load_mandate(self.broker)
         if mandate is None or mandate.schema_version != MANDATE_SCHEMA_VERSION:
             return self._deny(

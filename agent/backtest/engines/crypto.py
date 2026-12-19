@@ -68,6 +68,8 @@ class CryptoEngine(BaseEngine):
             self.funding_rate, self._funding_applied, self._funding_daily_done,
         )
         self.capital -= fee
+        if fee:
+            self._research_event("financing", timestamp, symbol=symbol, cost=float(fee))
 
         if check_crypto_liquidation(symbol, bar, self.positions):
             pos = self.positions.get(symbol)

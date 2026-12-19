@@ -38,6 +38,13 @@ class TestAttributionLayersPresence:
         assert "Layer 4" in _SYSTEM_PROMPT
         assert "Monte Carlo" in _SYSTEM_PROMPT
 
+    def test_system_prompt_never_requests_quarantined_inference(self):
+        from src.agent.context import _SYSTEM_PROMPT
+
+        assert "QUARANTINED" in _SYSTEM_PROMPT
+        assert '"monte_carlo"' not in _SYSTEM_PROMPT
+        assert "p-value >" not in _SYSTEM_PROMPT
+
 
 @pytest.mark.unit
 class TestAttributionSkillReferences:

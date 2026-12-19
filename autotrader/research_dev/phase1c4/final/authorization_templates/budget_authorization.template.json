@@ -1,0 +1,11 @@
+{
+  "schema": "1c4-budget/1",
+  "lock_commit": "FULL 40-HEX LOCK COMMIT",
+  "cpu_seconds": 4200,
+  "ram_mib": 512,
+  "storage_mib": 100,
+  "workers": 3,
+  "usd": 0,
+  "location": "local WSL2 machine of the owner; no cloud, no paid service",
+  "valid_until": "YYYY-MM-DDTHH:MM:SSZ"
+}

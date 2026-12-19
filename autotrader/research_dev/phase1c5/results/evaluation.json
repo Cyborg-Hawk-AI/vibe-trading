@@ -1,0 +1,279 @@
+{
+ "alpha": {
+  "EWC_T": {
+   "cells": 16,
+   "development_supported": true,
+   "failures": []
+  },
+  "HC0_N": {
+   "cells": 16,
+   "development_supported": false,
+   "failures": [
+    "ar_pos/base/n252 size 0.1132",
+    "ar_pos/base/n252 cov2 0.8533",
+    "ar_pos/base/n252 cov1 0.8868",
+    "ar_pos/base/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ar_pos/collinear/n252 size 0.1186",
+    "ar_pos/collinear/n252 cov2 0.8435",
+    "ar_pos/collinear/n252 cov1 0.8814",
+    "ar_pos/collinear/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/base/n252 size 0.0000",
+    "ma_neg/base/n252 cov2 1.0000",
+    "ma_neg/base/n252 cov1 1.0000",
+    "ma_neg/base/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/collinear/n252 size 0.0000",
+    "ma_neg/collinear/n252 cov2 0.9999",
+    "ma_neg/collinear/n252 cov1 1.0000",
+    "ma_neg/collinear/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ar_pos/collinear/n1000 size 0.1135",
+    "ar_pos/collinear/n1000 cov2 0.8492",
+    "ar_pos/collinear/n1000 cov1 0.8865",
+    "ar_pos/collinear/n1000 outside confirmation-feasible window by > 2 MC SE",
+    "ar_pos/base/n1000 size 0.1136",
+    "ar_pos/base/n1000 cov2 0.8482",
+    "ar_pos/base/n1000 cov1 0.8864",
+    "ar_pos/base/n1000 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/base/n1000 size 0.0000",
+    "ma_neg/base/n1000 cov2 1.0000",
+    "ma_neg/base/n1000 cov1 1.0000",
+    "ma_neg/base/n1000 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/collinear/n1000 size 0.0001",
+    "ma_neg/collinear/n1000 cov2 1.0000",
+    "ma_neg/collinear/n1000 cov1 0.9999",
+    "ma_neg/collinear/n1000 outside confirmation-feasible window by > 2 MC SE"
+   ]
+  },
+  "NW_FB": {
+   "cells": 16,
+   "development_supported": false,
+   "failures": [
+    "ar_pos/collinear/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/base/n252 size 0.0314",
+    "ma_neg/base/n252 cov2 0.9750",
+    "ma_neg/base/n252 cov1 0.9686",
+    "ma_neg/base/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/collinear/n252 size 0.0334",
+    "ma_neg/collinear/n252 cov2 0.9732",
+    "ma_neg/collinear/n252 cov1 0.9666",
+    "ma_neg/collinear/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/base/n1000 cov2 0.9651",
+    "ma_neg/base/n1000 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/collinear/n1000 size 0.0391",
+    "ma_neg/collinear/n1000 outside confirmation-feasible window by > 2 MC SE"
+   ]
+  },
+  "NW_N": {
+   "cells": 16,
+   "development_supported": false,
+   "failures": [
+    "iid/collinear/n252 size 0.0611",
+    "iid/collinear/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ar_pos/base/n252 size 0.0693",
+    "ar_pos/base/n252 cov2 0.9216",
+    "ar_pos/base/n252 cov1 0.9307",
+    "ar_pos/base/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ar_pos/collinear/n252 size 0.0750",
+    "ar_pos/collinear/n252 cov2 0.9149",
+    "ar_pos/collinear/n252 cov1 0.9250",
+    "ar_pos/collinear/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/base/n252 size 0.0082",
+    "ma_neg/base/n252 cov2 0.9949",
+    "ma_neg/base/n252 cov1 0.9918",
+    "ma_neg/base/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/collinear/n252 size 0.0076",
+    "ma_neg/collinear/n252 cov2 0.9946",
+    "ma_neg/collinear/n252 cov1 0.9924",
+    "ma_neg/collinear/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ar_pos/collinear/n1000 size 0.0605",
+    "ar_pos/collinear/n1000 cov2 0.9299",
+    "ar_pos/collinear/n1000 outside confirmation-feasible window by > 2 MC SE",
+    "ar_pos/base/n1000 size 0.0608",
+    "ar_pos/base/n1000 cov2 0.9330",
+    "ar_pos/base/n1000 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/base/n1000 size 0.0122",
+    "ma_neg/base/n1000 cov2 0.9933",
+    "ma_neg/base/n1000 cov1 0.9878",
+    "ma_neg/base/n1000 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/collinear/n1000 size 0.0141",
+    "ma_neg/collinear/n1000 cov2 0.9913",
+    "ma_neg/collinear/n1000 cov1 0.9859",
+    "ma_neg/collinear/n1000 outside confirmation-feasible window by > 2 MC SE"
+   ]
+  },
+  "OLS_IID": {
+   "cells": 16,
+   "development_supported": false,
+   "failures": [
+    "ar_pos/base/n252 size 0.1107",
+    "ar_pos/base/n252 cov2 0.8581",
+    "ar_pos/base/n252 cov1 0.8893",
+    "ar_pos/base/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ar_pos/collinear/n252 size 0.1165",
+    "ar_pos/collinear/n252 cov2 0.8507",
+    "ar_pos/collinear/n252 cov1 0.8835",
+    "ar_pos/collinear/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/base/n252 size 0.0000",
+    "ma_neg/base/n252 cov2 1.0000",
+    "ma_neg/base/n252 cov1 1.0000",
+    "ma_neg/base/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/collinear/n252 size 0.0000",
+    "ma_neg/collinear/n252 cov2 0.9999",
+    "ma_neg/collinear/n252 cov1 1.0000",
+    "ma_neg/collinear/n252 outside confirmation-feasible window by > 2 MC SE",
+    "ar_pos/collinear/n1000 size 0.1128",
+    "ar_pos/collinear/n1000 cov2 0.8505",
+    "ar_pos/collinear/n1000 cov1 0.8872",
+    "ar_pos/collinear/n1000 outside confirmation-feasible window by > 2 MC SE",
+    "ar_pos/base/n1000 size 0.1127",
+    "ar_pos/base/n1000 cov2 0.8493",
+    "ar_pos/base/n1000 cov1 0.8873",
+    "ar_pos/base/n1000 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/base/n1000 size 0.0000",
+    "ma_neg/base/n1000 cov2 1.0000",
+    "ma_neg/base/n1000 cov1 1.0000",
+    "ma_neg/base/n1000 outside confirmation-feasible window by > 2 MC SE",
+    "ma_neg/collinear/n1000 size 0.0001",
+    "ma_neg/collinear/n1000 cov2 1.0000",
+    "ma_neg/collinear/n1000 cov1 0.9999",
+    "ma_neg/collinear/n1000 outside confirmation-feasible window by > 2 MC SE"
+   ]
+  }
+ },
+ "eligibility": {
+  "cells": 68,
+  "development_supported": false,
+  "failures": [
+   "ma_neg/sharpe/n252 post-screen size 0.0385",
+   "ar_t9/sharpe/n252 in-scope pass rate 0.852",
+   "ar_t9/sharpe/n252 post-screen size 0.0610"
+  ]
+ },
+ "family": {
+  "BH_D2": {
+   "cells": 36,
+   "criterion": "family_fdr",
+   "development_supported": true,
+   "failed_cells": [],
+   "max_error_rate": 0.0555
+  },
+  "BONF_D2": {
+   "cells": 36,
+   "criterion": "family_fwer",
+   "development_supported": false,
+   "failed_cells": [
+    "n252/K50/rho0.0/pi0.0",
+    "n252/K1000/rho0.0/pi0.0",
+    "n1000/K10/rho0.0/pi0.0"
+   ],
+   "max_error_rate": 0.054
+  },
+  "BY_D2": {
+   "cells": 36,
+   "criterion": "family_fdr",
+   "development_supported": true,
+   "failed_cells": [],
+   "max_error_rate": 0.0185
+  },
+  "HOLM_D2": {
+   "cells": 36,
+   "criterion": "family_fwer",
+   "development_supported": false,
+   "failed_cells": [
+    "n252/K50/rho0.0/pi0.0",
+    "n252/K1000/rho0.0/pi0.0",
+    "n1000/K10/rho0.0/pi0.0",
+    "n1000/K200/rho0.0/pi0.2"
+   ],
+   "max_error_rate": 0.0595
+  },
+  "MAXT_MBB": {
+   "cells": 36,
+   "criterion": "family_fwer",
+   "development_supported": false,
+   "failed_cells": [
+    "n252/K10/rho0.5/pi0.0",
+    "n252/K10/rho0.0/pi0.0",
+    "n252/K10/rho0.9/pi0.0",
+    "n252/K10/rho0.0/pi0.2",
+    "n252/K10/rho0.5/pi0.2",
+    "n252/K10/rho0.9/pi0.2",
+    "n252/K50/rho0.0/pi0.0",
+    "n252/K50/rho0.5/pi0.0",
+    "n252/K50/rho0.5/pi0.2",
+    "n252/K50/rho0.0/pi0.2",
+    "n252/K50/rho0.9/pi0.0",
+    "n252/K50/rho0.9/pi0.2",
+    "n252/K200/rho0.0/pi0.2",
+    "n252/K200/rho0.0/pi0.0",
+    "n252/K200/rho0.5/pi0.0",
+    "n252/K200/rho0.5/pi0.2",
+    "n252/K200/rho0.9/pi0.0",
+    "n252/K200/rho0.9/pi0.2",
+    "n252/K1000/rho0.0/pi0.0",
+    "n252/K1000/rho0.0/pi0.2",
+    "n252/K1000/rho0.5/pi0.0",
+    "n252/K1000/rho0.5/pi0.2",
+    "n1000/K10/rho0.0/pi0.0",
+    "n1000/K10/rho0.0/pi0.2",
+    "n252/K1000/rho0.9/pi0.0",
+    "n1000/K10/rho0.5/pi0.0",
+    "n1000/K10/rho0.5/pi0.2",
+    "n1000/K10/rho0.9/pi0.0",
+    "n1000/K10/rho0.9/pi0.2",
+    "n252/K1000/rho0.9/pi0.2",
+    "n1000/K200/rho0.0/pi0.0",
+    "n1000/K200/rho0.0/pi0.2",
+    "n1000/K200/rho0.5/pi0.0",
+    "n1000/K200/rho0.5/pi0.2",
+    "n1000/K200/rho0.9/pi0.0",
+    "n1000/K200/rho0.9/pi0.2"
+   ],
+   "max_error_rate": 0.0815
+  }
+ },
+ "prereg_digest": "b6cf7b2a76cf8c7bfb126524f0f0da4b9669a1c5198b5663792f45cac9098eb7",
+ "qualification": "none: development evidence only (dev seed, self-implemented, no independent review)",
+ "selection": {
+  "HOLDOUT": {
+   "cells": 12,
+   "development_supported": true,
+   "failed_cells": []
+  },
+  "HOLDOUT_REUSE5": {
+   "max_null_rejection": 0.2315,
+   "role": "failure demonstration"
+  },
+  "MAXT_FULL": {
+   "development_supported": false,
+   "max_null_false_rejection": 0.148,
+   "note": "inherits MAXT_MBB; no pre-registered pass rule"
+  },
+  "NAIVE": {
+   "max_null_rejection": 1.0,
+   "role": "failure demonstration"
+  }
+ },
+ "tail": {
+  "0.00025": {
+   "failures": [],
+   "tail_calibrated_dev": true
+  },
+  "0.001": {
+   "failures": [],
+   "tail_calibrated_dev": true
+  },
+  "0.005": {
+   "failures": [],
+   "tail_calibrated_dev": true
+  },
+  "5e-05": {
+   "failures": [
+    "arma_neg/mean",
+    "arma_neg/sharpe"
+   ],
+   "tail_calibrated_dev": false
+  },
+  "smallest_supported_level": 0.00025
+ },
+ "version": "1C.5-dev.1"
+}

@@ -1,0 +1,13 @@
+{
+ "prereg_commit": "e483645bab3613bfd1304e29b7959aa75a560c04",
+ "deviations": [
+  {"id": 1, "what": "Small-scale benchmark runs (0.2-2% of each matrix) before the full stages, with outcomes discarded (only CPU printed, nothing saved); 368.8 CPU-s recorded in the ledger.",
+   "why": "The pre-registration made the K=1000 replication count conditional on a benchmark; benchmarking every stage protected the fail-closed budget.", "effect_on_outcomes": "none"},
+  {"id": 2, "what": "MAXT_MBB resampling rewritten from an explicit gather of block means to count-matrix products, after the first benchmark and before any full-scale run.",
+   "why": "10-20x faster; first benchmark projected 7,747 + 24,727 CPU-s, exceeding the budget.", "effect_on_outcomes": "none: same random draws and the same statistic; max abs difference 2.7e-15 (test_maxt_count_matrix_equals_explicit_gather)"},
+  {"id": 3, "what": "K=1000 family cells used N=1000 (the registered default), since the benchmark was below the 600 s per-cell threshold.", "why": "registered rule", "effect_on_outcomes": "none"},
+  {"id": 4, "what": "evaluate.py (written after outcomes) encodes the registered CRITERIA text. Interpretations: (a) alpha's '2 MC SE' uses sqrt(.05*.95/N) for size and coverage; (b) the FDR '2 MC SE' uses the bound sqrt(FDR/N), valid because FDP is in [0,1]; (c) the eligibility out-of-scope rule is applied to every out-of-scope cell except AR(.9), which has its own rule.",
+   "why": "the registered text did not fix these formulas", "effect_on_outcomes": "none of the dispositions changes under (a) or (b) with the binomial SE sqrt(p(1-p)/N) of the observed rate"},
+  {"id": 5, "what": "1.7 CPU-s of timing measurements after the stages (family and selection without MAXT_MBB) for the confirmation budget proposal.", "why": "budget proposal from measurements, not guesses", "effect_on_outcomes": "none (not used in any disposition)"}
+ ]
+}

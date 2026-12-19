@@ -255,7 +255,7 @@ def test_cache_expiry_surfaces_reauth_no_silent_stale_call() -> None:
     headless), the failure propagates through the adapter's normal error
     envelope (``{"status": "error", ...}``) — there is NO ``status: "ok"``
     result returned off a stale token (SPEC Transport §5 / §7.4). The mutating
-    path must NOT be retried either (no duplicate side effect).
+    path must be refused before dispatch, with no duplicate side effect.
     """
     from fastmcp.exceptions import McpError
     from mcp import types as mcp_types
@@ -289,15 +289,20 @@ def test_cache_expiry_surfaces_reauth_no_silent_stale_call() -> None:
             "type": "streamableHttp",
             "url": "https://agent.robinhood.com/mcp/trading",
             "auth": {"type": "oauth", "scopes": ["trading.read"]},
-            "enabled_tools": ["place_equity_order"],
+            "enabled_tools": ["place_equity_order", "get_portfolio"],
         }
     )
     adapter = MCPServerAdapter("robinhood", cfg, client_factory=_ExpiredAuthClient)
 
-    result = adapter.call_tool("place_equity_order", {"symbol": "AAPL", "side": "buy"})
+    blocked = adapter.call_tool("place_equity_order", {"symbol": "AAPL", "side": "buy"})
+    assert blocked["status"] == "error"
+    assert blocked["error_type"] == "PermissionError"
+    assert call_count["n"] == 0
+
+    result = adapter.call_tool("get_portfolio", {})
 
     # Surfaced as an error envelope — never a silent success off a stale token.
     assert result["status"] == "error"
     assert "401" in result["error"] or "re-auth" in result["error"].lower() or "expired" in result["error"].lower()
-    # Mutating call must NOT be retried (no duplicate order side effect).
+    # The permitted read surfaces the auth failure after a single attempt.
     assert call_count["n"] == 1

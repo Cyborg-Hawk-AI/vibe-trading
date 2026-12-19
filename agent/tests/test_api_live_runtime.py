@@ -17,6 +17,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from fastapi.testclient import TestClient
 
 import api_server
@@ -141,6 +142,21 @@ def test_authorize_unknown_broker_rejected(tmp_path: Path, monkeypatch) -> None:
 # --------------------------------------------------------------------------- #
 
 
+def test_research_runner_start_denies_before_loading_mandate(tmp_path, monkeypatch):
+    client = _client(tmp_path, monkeypatch)
+    from src.live.research_lock import BROKER_WRITES_DISABLED
+
+    def unexpected(*_args, **_kwargs):
+        pytest.fail("Research-locked API attempted to inspect mandate or broker support")
+
+    monkeypatch.setattr(api_server, "_active_mandate_state", unexpected)
+    monkeypatch.setattr("src.trading.service.broker_supports_live_runner", unexpected)
+    response = client.post("/live/runner/start", json={"broker": "robinhood"})
+    assert response.status_code == 409
+    assert response.json()["detail"] == BROKER_WRITES_DISABLED
+
+
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_runner_start_requires_committed_mandate(tmp_path: Path, monkeypatch) -> None:
     client = _client(tmp_path, monkeypatch)
 
@@ -150,6 +166,7 @@ def test_runner_start_requires_committed_mandate(tmp_path: Path, monkeypatch) ->
     assert "mandate" in response.json()["detail"].lower()
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_runner_start_rejects_readonly_connector_without_runner(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -163,6 +180,7 @@ def test_runner_start_rejects_readonly_connector_without_runner(
     assert "runner" in detail
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_runner_start_blocked_by_kill_switch(tmp_path: Path, monkeypatch) -> None:
     client = _client(tmp_path, monkeypatch)
     monkeypatch.setattr(
@@ -178,6 +196,7 @@ def test_runner_start_blocked_by_kill_switch(tmp_path: Path, monkeypatch) -> Non
     assert "kill switch" in response.json()["detail"].lower()
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_runner_start_success_then_idempotent(tmp_path: Path, monkeypatch) -> None:
     client = _client(tmp_path, monkeypatch)
     monkeypatch.setattr(
@@ -359,6 +378,7 @@ def test_build_live_runner_wires_a_real_runner(tmp_path, monkeypatch) -> None:
     assert runner.runner_id == "robinhood"
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_runner_start_returns_503_when_broker_unavailable(tmp_path, monkeypatch) -> None:
     client = _client(tmp_path, monkeypatch)
     monkeypatch.setattr(

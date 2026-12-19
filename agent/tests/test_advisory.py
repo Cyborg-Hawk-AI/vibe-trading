@@ -273,6 +273,7 @@ def test_orchestrator_catches_exception() -> None:
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_gate_advisory_disabled_by_default(
     live_runtime: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -300,6 +301,7 @@ def test_gate_advisory_disabled_by_default(
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_gate_advisory_enabled_with_mock_provider(
     live_runtime: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -342,6 +344,7 @@ def test_gate_advisory_enabled_with_mock_provider(
         clear_advisory_providers()
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_gate_advisory_reject_is_observational(
     live_runtime: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -375,6 +378,7 @@ def test_gate_advisory_reject_is_observational(
         clear_advisory_providers()
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_gate_advisory_provider_failure_is_observational(
     live_runtime: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

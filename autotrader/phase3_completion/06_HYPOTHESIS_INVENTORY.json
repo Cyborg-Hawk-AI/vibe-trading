@@ -1,0 +1,622 @@
+{
+ "inventory": [
+  {
+   "benchmark": "passive EW crypto",
+   "configurations": 61,
+   "cpu_hours_estimate": 0.07,
+   "datasets": [
+    "alpaca-crypto daily"
+   ],
+   "duplicate_of": null,
+   "economic_rationale": "slow diffusion of information and trend-following flows",
+   "executability_0_1": 0.4,
+   "execution": "next open, Alpaca costs",
+   "expected_return_source": "trend premium net of crash risk",
+   "failure_modes": [
+    "costs on illiquid alts",
+    "short sample",
+    "regime dependence"
+   ],
+   "family": "A",
+   "gates": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)"
+   ],
+   "holding_period": "1-7 d",
+   "id": "A1",
+   "name": "time-series trend, vol-managed (PC-M6-001)",
+   "parameter_space": "60-config grid",
+   "plausibility_1_3": 2,
+   "rejection_criteria": "spec C1-C11 (fail-closed) + BY-adjusted EWC_T (or Addendum 002 procedure) Jensen alpha vs the stated benchmark <= .05; any registered robustness failure rejects",
+   "signal": "sign of 10-160d return / SMA / Donchian",
+   "statistical_requirements": {
+    "effective_years_available": 3.0,
+    "mde_sharpe_at_budget": 2.3,
+    "power_at_target_sharpe_1": 0.078
+   },
+   "status": "EXPLORATORY_REJECTED"
+  },
+  {
+   "benchmark": "passive EW of same universe",
+   "configurations": 12,
+   "cpu_hours_estimate": 0.02,
+   "datasets": [
+    "alpaca-crypto daily"
+   ],
+   "duplicate_of": null,
+   "economic_rationale": "as A1 restricted to tradeable assets",
+   "executability_0_1": 0.7,
+   "execution": "next open; participation cap 1% ADV",
+   "expected_return_source": "trend premium",
+   "failure_modes": [
+    "A1 already rejected (counts 61 prior trials)",
+    "few assets after screen"
+   ],
+   "family": "A",
+   "gates": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)"
+   ],
+   "holding_period": "7 d",
+   "id": "A2",
+   "name": "TS trend, liquidity-screened (PC-M6-002)",
+   "parameter_space": "12 configs (3 signals x 2 lookbacks x 2 vol)",
+   "plausibility_1_3": 2,
+   "rejection_criteria": "spec C1-C11 (fail-closed) + BY-adjusted EWC_T (or Addendum 002 procedure) Jensen alpha vs the stated benchmark <= .05; any registered robustness failure rejects",
+   "signal": "A1 signals on assets with registered ADV floor, participation-capped sizing",
+   "statistical_requirements": {
+    "effective_years_available": 3.0,
+    "mde_sharpe_at_budget": 2.01,
+    "power_at_target_sharpe_1": 0.182
+   },
+   "status": "UNTESTED"
+  },
+  {
+   "benchmark": "passive EW",
+   "configurations": 9,
+   "cpu_hours_estimate": 0.02,
+   "datasets": [
+    "alpaca-crypto daily"
+   ],
+   "duplicate_of": "C2",
+   "economic_rationale": "investor under-reaction across coins",
+   "executability_0_1": 0.6,
+   "execution": "long-only, no borrow",
+   "expected_return_source": "cross-sectional momentum",
+   "failure_modes": [
+    "PC1 ~66% of variance: little dispersion",
+    "survivorship"
+   ],
+   "family": "A",
+   "gates": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)",
+    "Addendum 001 approval (mechanism not in spec v1.0)"
+   ],
+   "holding_period": "7 d",
+   "id": "A3",
+   "name": "cross-sectional relative strength (long-only top-k)",
+   "parameter_space": "lookback x k",
+   "plausibility_1_3": 1,
+   "rejection_criteria": "spec C1-C11 (fail-closed) + BY-adjusted EWC_T (or Addendum 002 procedure) Jensen alpha vs the stated benchmark <= .05; any registered robustness failure rejects",
+   "signal": "rank of 30-90d return, hold top-k",
+   "statistical_requirements": {
+    "effective_years_available": 3.0,
+    "mde_sharpe_at_budget": 1.95,
+    "power_at_target_sharpe_1": 0.21
+   },
+   "status": "UNTESTED"
+  },
+  {
+   "benchmark": "passive BTC/ETH",
+   "configurations": 9,
+   "cpu_hours_estimate": 0.02,
+   "datasets": [
+    "alpaca-crypto daily"
+   ],
+   "duplicate_of": null,
+   "economic_rationale": "liquidity provision to overreacting flows",
+   "executability_0_1": 0.5,
+   "execution": "next open",
+   "expected_return_source": "liquidity premium",
+   "failure_modes": [
+    "ACF(1) -0.03..-0.10 below round-trip cost",
+    "5-day reversal baseline lost ~100%"
+   ],
+   "family": "B",
+   "gates": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)",
+    "Addendum 001 approval (mechanism not in spec v1.0)"
+   ],
+   "holding_period": "1-5 d",
+   "id": "B1",
+   "name": "short-horizon reversal (majors)",
+   "parameter_space": "lookback x horizon",
+   "plausibility_1_3": 1,
+   "rejection_criteria": "spec C1-C11 (fail-closed) + BY-adjusted EWC_T (or Addendum 002 procedure) Jensen alpha vs the stated benchmark <= .05; any registered robustness failure rejects",
+   "signal": "negative of 1-5d return",
+   "statistical_requirements": {
+    "effective_years_available": 3.0,
+    "mde_sharpe_at_budget": 1.95,
+    "power_at_target_sharpe_1": 0.21
+   },
+   "status": "UNTESTED"
+  },
+  {
+   "benchmark": "passive",
+   "configurations": 12,
+   "cpu_hours_estimate": 0.3,
+   "datasets": [
+    "alpaca-crypto hourly (b2)"
+   ],
+   "duplicate_of": null,
+   "economic_rationale": "inventory pressure at hourly horizon",
+   "executability_0_1": 0.4,
+   "execution": "next bar, 60-min minimum",
+   "expected_return_source": "liquidity premium",
+   "failure_modes": [
+    "needs b2 acquisition",
+    "Addendum A1 R1 conflict"
+   ],
+   "family": "B",
+   "gates": [
+    "crypto b2 acquisition",
+    "Addendum 001 A1 decision",
+    "Addendum 001 approval (mechanism not in spec v1.0)"
+   ],
+   "holding_period": "1-6 h",
+   "id": "B2",
+   "name": "intraday reversal (hourly, >=60 min hold)",
+   "parameter_space": "lookback x hold",
+   "plausibility_1_3": 1,
+   "rejection_criteria": "spec C1-C11 (fail-closed) + BY-adjusted EWC_T (or Addendum 002 procedure) Jensen alpha vs the stated benchmark <= .05; any registered robustness failure rejects",
+   "signal": "negative of 1-6h return",
+   "statistical_requirements": {
+    "effective_years_available": 3.0,
+    "mde_sharpe_at_budget": 2.01,
+    "power_at_target_sharpe_1": 0.182
+   },
+   "status": "UNTESTED"
+  },
+  {
+   "benchmark": "passive pair",
+   "configurations": 16,
+   "cpu_hours_estimate": 0.2,
+   "datasets": [
+    "alpaca-crypto daily"
+   ],
+   "duplicate_of": null,
+   "economic_rationale": "common-factor mispricing reverting",
+   "executability_0_1": 0.4,
+   "execution": "long the cheap leg only",
+   "expected_return_source": "convergence",
+   "failure_modes": [
+    "spurious cointegration",
+    "no shorting halves the edge",
+    "selection bias over pairs"
+   ],
+   "family": "C",
+   "gates": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)",
+    "Addendum 001 approval (mechanism not in spec v1.0)"
+   ],
+   "holding_period": "5-30 d",
+   "id": "C1",
+   "name": "pairs / cointegration, long-only legs",
+   "parameter_space": "window x entry z",
+   "plausibility_1_3": 1,
+   "rejection_criteria": "spec C1-C11 (fail-closed) + BY-adjusted EWC_T (or Addendum 002 procedure) Jensen alpha vs the stated benchmark <= .05; any registered robustness failure rejects",
+   "signal": "Engle-Granger/Johansen residual z on rolling windows",
+   "statistical_requirements": {
+    "effective_years_available": 3.0,
+    "mde_sharpe_at_budget": 2.06,
+    "power_at_target_sharpe_1": 0.158
+   },
+   "status": "UNTESTED"
+  },
+  {
+   "benchmark": "passive EW",
+   "configurations": 9,
+   "cpu_hours_estimate": 0.02,
+   "datasets": [
+    "alpaca-crypto daily"
+   ],
+   "duplicate_of": null,
+   "economic_rationale": "cross-sectional dispersion",
+   "executability_0_1": 0.5,
+   "execution": "long-only",
+   "expected_return_source": "idiosyncratic reversal/momentum",
+   "failure_modes": [
+    "low dispersion"
+   ],
+   "family": "C",
+   "gates": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)",
+    "Addendum 001 approval (mechanism not in spec v1.0)"
+   ],
+   "holding_period": "7 d",
+   "id": "C2",
+   "name": "relative-value basket (long-only ranking)",
+   "parameter_space": "window x k",
+   "plausibility_1_3": 1,
+   "rejection_criteria": "spec C1-C11 (fail-closed) + BY-adjusted EWC_T (or Addendum 002 procedure) Jensen alpha vs the stated benchmark <= .05; any registered robustness failure rejects",
+   "signal": "residual vs market factor",
+   "statistical_requirements": {
+    "effective_years_available": 3.0,
+    "mde_sharpe_at_budget": 1.95,
+    "power_at_target_sharpe_1": 0.21
+   },
+   "status": "UNTESTED"
+  },
+  {
+   "benchmark": "hold-stable",
+   "configurations": 12,
+   "cpu_hours_estimate": 0.3,
+   "datasets": [
+    "faironchain"
+   ],
+   "duplicate_of": null,
+   "economic_rationale": "Chainlink deviation threshold + heartbeat create predictable lag",
+   "executability_0_1": 0.1,
+   "execution": "AMM swap with gas, impact, MEV, failure, delay",
+   "expected_return_source": "information transmission",
+   "failure_modes": [
+    "no gas/MEV/failure data: executability unverifiable",
+    "shallow pools"
+   ],
+   "family": "D",
+   "gates": [
+    "Addendum 001 A5 + strategy-use clause for FairOnChain",
+    "execution evidence (gas, MEV) acquisition"
+   ],
+   "holding_period": "minutes-hours",
+   "id": "D1",
+   "name": "oracle staleness / DEX-oracle deviation",
+   "parameter_space": "threshold x age",
+   "plausibility_1_3": 1,
+   "rejection_criteria": "spec C1-C11 (fail-closed) + BY-adjusted EWC_T (or Addendum 002 procedure) Jensen alpha vs the stated benchmark <= .05; any registered robustness failure rejects",
+   "signal": "deviation bps and oracle age",
+   "statistical_requirements": {
+    "effective_years_available": 3.0,
+    "mde_sharpe_at_budget": 2.01,
+    "power_at_target_sharpe_1": 0.182
+   },
+   "status": "UNTESTED"
+  },
+  {
+   "benchmark": "cash",
+   "configurations": 3,
+   "cpu_hours_estimate": 0.01,
+   "datasets": [
+    "alpaca-crypto daily"
+   ],
+   "duplicate_of": null,
+   "economic_rationale": "peg arbitrage by issuers",
+   "executability_0_1": 0.5,
+   "execution": "Alpaca USDT/USD",
+   "expected_return_source": "peg restoration",
+   "failure_modes": [
+    "few events (3 days >1%)",
+    "tail default risk"
+   ],
+   "family": "D",
+   "gates": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)",
+    "Addendum 001 approval (mechanism not in spec v1.0)"
+   ],
+   "holding_period": "1-10 d",
+   "id": "D2",
+   "name": "stablecoin depeg reversion",
+   "parameter_space": "threshold",
+   "plausibility_1_3": 1,
+   "rejection_criteria": "spec C1-C11 (fail-closed) + BY-adjusted EWC_T (or Addendum 002 procedure) Jensen alpha vs the stated benchmark <= .05; any registered robustness failure rejects",
+   "signal": "|price-1| above threshold",
+   "statistical_requirements": {
+    "effective_years_available": 3.0,
+    "mde_sharpe_at_budget": 1.71,
+    "power_at_target_sharpe_1": 0.346
+   },
+   "status": "UNTESTED"
+  },
+  {
+   "benchmark": "passive EW",
+   "configurations": 8,
+   "cpu_hours_estimate": 0.02,
+   "datasets": [
+    "alpaca-crypto daily"
+   ],
+   "duplicate_of": null,
+   "economic_rationale": "volatility clustering; risk-managed exposure",
+   "executability_0_1": 0.6,
+   "execution": "next open",
+   "expected_return_source": "vol-timing premium",
+   "failure_modes": [
+    "overlaps A1 vol target: trials counted jointly with M6"
+   ],
+   "family": "E",
+   "gates": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)"
+   ],
+   "holding_period": "7 d",
+   "id": "E1",
+   "name": "realised-vol regime exposure",
+   "parameter_space": "window x threshold",
+   "plausibility_1_3": 2,
+   "rejection_criteria": "spec C1-C11 (fail-closed) + BY-adjusted EWC_T (or Addendum 002 procedure) Jensen alpha vs the stated benchmark <= .05; any registered robustness failure rejects",
+   "signal": "30d realised vol percentile",
+   "statistical_requirements": {
+    "effective_years_available": 3.0,
+    "mde_sharpe_at_budget": 1.93,
+    "power_at_target_sharpe_1": 0.222
+   },
+   "status": "UNTESTED"
+  },
+  {
+   "benchmark": "best single baseline",
+   "configurations": 20,
+   "cpu_hours_estimate": 0.5,
+   "datasets": [
+    "alpaca-crypto daily"
+   ],
+   "duplicate_of": null,
+   "economic_rationale": "combination of weak signals",
+   "executability_0_1": 0.5,
+   "execution": "next open",
+   "expected_return_source": "diversified premia",
+   "failure_modes": [
+    "~1,000 effective obs",
+    "requires A-E baselines first"
+   ],
+   "family": "F",
+   "gates": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)",
+    "A-E baselines complete",
+    "Addendum 001 approval (mechanism not in spec v1.0)"
+   ],
+   "holding_period": "7 d",
+   "id": "F1",
+   "name": "elastic-net over registered A-E signals",
+   "parameter_space": "alpha x l1 ratio (nested CV)",
+   "plausibility_1_3": 1,
+   "rejection_criteria": "spec C1-C11 (fail-closed) + BY-adjusted EWC_T (or Addendum 002 procedure) Jensen alpha vs the stated benchmark <= .05; any registered robustness failure rejects",
+   "signal": "linear score",
+   "statistical_requirements": {
+    "effective_years_available": 3.0,
+    "mde_sharpe_at_budget": 2.11,
+    "power_at_target_sharpe_1": 0.141
+   },
+   "status": "UNTESTED"
+  },
+  {
+   "benchmark": "F1",
+   "configurations": 27,
+   "cpu_hours_estimate": 2.0,
+   "datasets": [
+    "alpaca-crypto daily"
+   ],
+   "duplicate_of": null,
+   "economic_rationale": "nonlinear interactions",
+   "executability_0_1": 0.5,
+   "execution": "next open",
+   "expected_return_source": "diversified premia",
+   "failure_modes": [
+    "overfitting",
+    "nonstationarity"
+   ],
+   "family": "F",
+   "gates": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)",
+    "F1 complete",
+    "Addendum 001 approval (mechanism not in spec v1.0)"
+   ],
+   "holding_period": "7 d",
+   "id": "F2",
+   "name": "gradient-boosted trees over registered signals",
+   "parameter_space": "depth x rounds x lr (nested CV)",
+   "plausibility_1_3": 1,
+   "rejection_criteria": "spec C1-C11 (fail-closed) + BY-adjusted EWC_T (or Addendum 002 procedure) Jensen alpha vs the stated benchmark <= .05; any registered robustness failure rejects",
+   "signal": "GBT score",
+   "statistical_requirements": {
+    "effective_years_available": 3.0,
+    "mde_sharpe_at_budget": 2.16,
+    "power_at_target_sharpe_1": 0.121
+   },
+   "status": "UNTESTED"
+  },
+  {
+   "benchmark": "SPY / FF factors",
+   "configurations": 12,
+   "cpu_hours_estimate": 1.0,
+   "datasets": [
+    "equities daily (b2)"
+   ],
+   "duplicate_of": null,
+   "economic_rationale": "documented factor premia",
+   "executability_0_1": 0.8,
+   "execution": "next open, Alpaca equities, borrow not assumed",
+   "expected_return_source": "systematic premia",
+   "failure_modes": [
+    "premia are risk, not alpha: must beat factor model",
+    "needs SEC fundamentals"
+   ],
+   "family": "G",
+   "gates": [
+    "alpaca-stocks b2 + sec-fsds b1 acquisition",
+    "P-EQ-XS pinned evidence"
+   ],
+   "holding_period": "21 d",
+   "id": "G1",
+   "name": "equity cross-sectional value/momentum/quality",
+   "parameter_space": "factor x quantile",
+   "plausibility_1_3": 2,
+   "rejection_criteria": "spec C1-C11 (fail-closed) + BY-adjusted EWC_T (or Addendum 002 procedure) Jensen alpha vs the stated benchmark <= .05; any registered robustness failure rejects",
+   "signal": "book-to-market, 12-1 momentum, profitability",
+   "statistical_requirements": {
+    "effective_years_available": 8.0,
+    "mde_sharpe_at_budget": 1.23,
+    "power_at_target_sharpe_1": 0.575
+   },
+   "status": "UNTESTED"
+  },
+  {
+   "benchmark": "SPY",
+   "configurations": 8,
+   "cpu_hours_estimate": 0.5,
+   "datasets": [
+    "databento equities (b2)"
+   ],
+   "duplicate_of": null,
+   "economic_rationale": "illiquidity compensation",
+   "executability_0_1": 0.4,
+   "execution": "capacity-limited",
+   "expected_return_source": "liquidity premium",
+   "failure_modes": [
+    "capacity tiny for illiquid names"
+   ],
+   "family": "H",
+   "gates": [
+    "databento b2",
+    "P-EQ-LIQ pinned evidence"
+   ],
+   "holding_period": "21 d",
+   "id": "H1",
+   "name": "liquidity/turnover premium (equities)",
+   "parameter_space": "window x quantile",
+   "plausibility_1_3": 1,
+   "rejection_criteria": "spec C1-C11 (fail-closed) + BY-adjusted EWC_T (or Addendum 002 procedure) Jensen alpha vs the stated benchmark <= .05; any registered robustness failure rejects",
+   "signal": "Amihud illiquidity",
+   "statistical_requirements": {
+    "effective_years_available": 8.0,
+    "mde_sharpe_at_budget": 1.18,
+    "power_at_target_sharpe_1": 0.63
+   },
+   "status": "UNTESTED"
+  },
+  {
+   "benchmark": "60/40",
+   "configurations": 8,
+   "cpu_hours_estimate": 0.1,
+   "datasets": [
+    "macro monthly"
+   ],
+   "duplicate_of": null,
+   "economic_rationale": "business-cycle risk premia",
+   "executability_0_1": 0.9,
+   "execution": "monthly rebalance ETFs",
+   "expected_return_source": "time-varying premia",
+   "failure_modes": [
+    "few independent cycles (~5 recessions in 34y)",
+    "publication lags (point-in-time vintages)"
+   ],
+   "family": "I",
+   "gates": [
+    "treasury b2, bls b1, bea b1 acquisition",
+    "P-MACRO pinned evidence"
+   ],
+   "holding_period": "1 m",
+   "id": "I1",
+   "name": "macro-conditioned allocation",
+   "parameter_space": "indicator x threshold",
+   "plausibility_1_3": 2,
+   "rejection_criteria": "spec C1-C11 (fail-closed) + BY-adjusted EWC_T (or Addendum 002 procedure) Jensen alpha vs the stated benchmark <= .05; any registered robustness failure rejects",
+   "signal": "yield-curve slope, unemployment change",
+   "statistical_requirements": {
+    "effective_years_available": 34.0,
+    "mde_sharpe_at_budget": 0.57,
+    "power_at_target_sharpe_1": 1.0
+   },
+   "status": "UNTESTED"
+  }
+ ],
+ "schedule_with_no_open_gates": {
+  "blocked": {
+   "A2": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)"
+   ],
+   "B1": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)",
+    "Addendum 001 approval (mechanism not in spec v1.0)"
+   ],
+   "B2": [
+    "crypto b2 acquisition",
+    "Addendum 001 A1 decision",
+    "Addendum 001 approval (mechanism not in spec v1.0)"
+   ],
+   "C1": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)",
+    "Addendum 001 approval (mechanism not in spec v1.0)"
+   ],
+   "C2": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)",
+    "Addendum 001 approval (mechanism not in spec v1.0)"
+   ],
+   "D1": [
+    "Addendum 001 A5 + strategy-use clause for FairOnChain",
+    "execution evidence (gas, MEV) acquisition"
+   ],
+   "D2": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)",
+    "Addendum 001 approval (mechanism not in spec v1.0)"
+   ],
+   "E1": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)"
+   ],
+   "F1": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)",
+    "A-E baselines complete",
+    "Addendum 001 approval (mechanism not in spec v1.0)"
+   ],
+   "F2": [
+    "pinned qualified P-CRYPTO development snapshot (currently: incomplete, PIT unverified, power .50)",
+    "F1 complete",
+    "Addendum 001 approval (mechanism not in spec v1.0)"
+   ],
+   "G1": [
+    "alpaca-stocks b2 + sec-fsds b1 acquisition",
+    "P-EQ-XS pinned evidence"
+   ],
+   "H1": [
+    "databento b2",
+    "P-EQ-LIQ pinned evidence"
+   ],
+   "I1": [
+    "treasury b2, bls b1, bea b1 acquisition",
+    "P-MACRO pinned evidence"
+   ]
+  },
+  "priority": {
+   "A1": 0.0,
+   "A2": 0.2498,
+   "A3": 0.0,
+   "B1": 0.1029,
+   "B2": 0.056,
+   "C1": 0.0527,
+   "C2": 0.1029,
+   "D1": 0.014,
+   "D2": 0.1713,
+   "E1": 0.2612,
+   "F1": 0.047,
+   "F2": 0.0202,
+   "G1": 0.46,
+   "H1": 0.168,
+   "I1": 1.6364
+  },
+  "runnable": []
+ },
+ "totals": {
+  "families": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "E",
+   "F",
+   "G",
+   "H",
+   "I"
+  ],
+  "hypotheses": 15,
+  "inventory_sha256": "6b1e6e1abedc4241b8fcffb21071644595d1f006932b80aee9fbe9066bf2c9e2",
+  "log_note": "priority uses declared constants; scheduler cannot launch evaluations",
+  "max_power_at_sharpe_1": 1.0,
+  "registered_configurations": 226,
+  "tested_configurations": 61
+ }
+}

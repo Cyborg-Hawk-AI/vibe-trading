@@ -1,0 +1,69 @@
+{
+  "schema": "1c4-readiness/1",
+  "prepared_by": "Claude (development and execution agent; not a reviewer)",
+  "prepared_at": "2026-12-14",
+  "implementation": {
+    "commit": "67757cae5d3321414ddeaa451bd8d0d7c0151dff",
+    "version": "1C.4-final.1-reconstruction",
+    "superseded_commit": "0f657b500f221fa8d040dbc868d7b31268efcab2 (first push; its lock check rejected unrelated concurrent commits)",
+    "provenance": "New implementation by Claude. Codex commit 9a872509d13d41ef129d9dba979cdfb41b357811 was not recoverable: no Codex CLI in Windows or WSL, no bundle or reference in local Codex data, object absent from every GitHub ref.",
+    "protocol_sha256": "a8ffe2ed396fd4d3c869ef2948c42a0ff3bd68f9d8c67249e3d09d70d06b350a",
+    "implementation_digest": "4d1d0a5f303af7482806c9797b1e5ceca709a11850976504353e562a23140d1a",
+    "matrix_digest": "479155b592bd01916da5aadd3451330b15037c843fd39c16e2190bb0935fba61",
+    "total_trials": 72200000,
+    "digests_computed_in": "fresh WSL checkout of origin/research-validation-v2 at 67757ca"
+  },
+  "runtime": {"python": "3.12.14", "numpy": "2.2.6", "scipy": "1.18.1", "machine": "x86_64", "venv": "~/venvs/vt1c4lock"},
+  "tests": {
+    "final_package": "47 passed (Windows worktree and fresh WSL checkout)",
+    "with_development_and_frozen_suites": "152 passed: final 47 + development 54 + frozen stats/1C.3/multiplicity/returns/inference/frozen-identity 51",
+    "equivalence_checks": [
+      "D2 flags, estimates and standard errors identical to development candidate D2 (mean, Sharpe; n = 252/504/1000)",
+      "nu = 15/25/40 by exact integer rule; equal to the development rule for n = 50..2999",
+      "linear DGP paths equal the frozen tf2ss recursion to 1e-12 given the same state and innovations; initial-state covariance equals the frozen Lyapunov solution",
+      "ar_t9 and garch rows bitwise equal to frozen confirmation_1c3.sample given the same draws",
+      "stress draws equal development dgp.draw to 1e-12 given the same seed",
+      "stationary moments from t = 1; agreement in distribution with the frozen sampler",
+      "core matrix equals the frozen 1C.3 matrix (except replications); 380 cells; 72.2M trials",
+      "resume after interruption is bitwise identical to an uninterrupted run",
+      "tampered checkpoints and provenance mismatches refused",
+      "storage, CPU and RAM caps stop the run with checkpoints kept and the remaining workload reported",
+      "unthreaded BLAS required",
+      "runner and independent assessor agree on counts, intervals and pass/fail",
+      "authorization chain: valid chain accepted; unsigned budget change, budget signed by reviewer, code change after the lock, wrong seed reveal, and reviewer key equal to owner key all refused",
+      "this repository holds no authorization records, so `runner run` refuses and creates no output (checked in the fresh checkout)"
+    ]
+  },
+  "resource_rehearsal": {
+    "seed": "public rehearsal seed 0 (not confirmation evidence; outputs discarded, no rates computed)",
+    "trials": 1900000,
+    "design": "one 5,000-trial block in each of the 380 cells, 3 spawned workers",
+    "cpu_seconds": 73.68,
+    "cell_cpu_seconds": 69.06,
+    "fixed_overhead_cpu_seconds": 4.62,
+    "peak_aggregate_pss_mib": 414.5,
+    "storage_mib": 0.581,
+    "wall_seconds": 28.5,
+    "earlier_rehearsals": "First design (full scipy/pandas imports in workers) stopped by the RAM monitor at 666 MiB with nothing written. Second design peaked at 499 MiB. The numpy-only worker kernel then brought peak PSS to 414.5 MiB."
+  },
+  "projection_full_run": {
+    "cpu_seconds": "about 2,450 of cell work plus about 60 overhead: about 2,500 (about 60% of the proposed 4,200 s cap)",
+    "largest_contributors_cpu_seconds": {"garch n=1000": 228, "ar_t9 n=1000": 183, "garch n=504": 145, "garch n=252": 135, "arma_neg n=1000": 135},
+    "peak_pss_mib": "about 415 with 3 workers (proposed cap 512)",
+    "storage_mib": "about 22 (proposed cap 100)",
+    "wall_minutes": "about 14 with 3 workers",
+    "usd": 0
+  },
+  "branch_reconciliation": {
+    "inspected": ["origin/research-validation-v2", "origin/phase1c3-results", "origin/main", "origin/phase1b-final-remediation", "origin/phase1b-research-remediation", "local phase2a-batch-acquisition", "local phase2a-independent-remediation", "local phase1c-statistical-calibration", "local phase1b-final-remediation (WSL and Windows clones)", "PR refs 1-12 (dependabot dependency bumps, excluded)"],
+    "result": "Every accepted Phase 1B/1C/2A branch is already an ancestor of research-validation-v2; nothing was missing, nothing merged. Dependabot branches are unreviewed dependency bumps that would change the locked runtime, so they are deliberately not integrated."
+  },
+  "development_evidence_outside_git": {
+    "files": 420,
+    "bytes": 131854400,
+    "verified_against": "results/raw_manifest.json at a2c31f0 (manifest_sha256 584edd15a4da9c0e4a58bcb5a6a8686caa2b1522abfd7798d4d9fb6dd179fb4e): all 1,243 raw files verified",
+    "archive": "phase1c4_dev_raw_omitted.tar (originals, not regenerated), 132,372,480 bytes, sha256 5af18d12b0289b7dfa25607d1ec03703aa3aa630c790eb2301b777dbf8823e8b",
+    "locations": ["GitHub release asset: https://github.com/Cyborg-Hawk-AI/vibe-trading/releases/tag/phase1c4-dev-raw-v1 (tag at a2c31f0; downloaded back and checksum verified)", "WSL: ~/projects/phase1c4-evidence/", "original files: C:\\Users\\jacki\\Projects\\vt-rv2\\autotrader\\research_dev\\phase1c4\\results\\raw\\"]
+  },
+  "authorization_status": "missing: designation, approval, seed commitment, lock, reveal, budget. Confirmation not run."
+}

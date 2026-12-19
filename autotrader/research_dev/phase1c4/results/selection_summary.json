@@ -1,0 +1,119 @@
+{
+ "cells": {
+  "K=10|rho=0.0": {
+   "N": 2000,
+   "bonferroni": 0.0475,
+   "by": 0.017,
+   "holm": 0.0475,
+   "mc_se_at_05": 0.004873397172404482,
+   "naive_selected": 0.3905,
+   "romano_wolf": 0.08333333333333333,
+   "romano_wolf_N": 300,
+   "unadjusted_any": 0.3905,
+   "winners_curse_annual_sharpe": 2.0533580457633156
+  },
+  "K=10|rho=0.5": {
+   "N": 2000,
+   "bonferroni": 0.0415,
+   "by": 0.02,
+   "holm": 0.0415,
+   "mc_se_at_05": 0.004873397172404482,
+   "naive_selected": 0.2515,
+   "romano_wolf": 0.056666666666666664,
+   "romano_wolf_N": 300,
+   "unadjusted_any": 0.2515,
+   "winners_curse_annual_sharpe": 1.4681682714895465
+  },
+  "K=10|rho=0.9": {
+   "N": 2000,
+   "bonferroni": 0.0165,
+   "by": 0.007,
+   "holm": 0.0165,
+   "mc_se_at_05": 0.004873397172404482,
+   "naive_selected": 0.1135,
+   "romano_wolf": 0.07,
+   "romano_wolf_N": 300,
+   "unadjusted_any": 0.1135,
+   "winners_curse_annual_sharpe": 0.637787815324074
+  },
+  "K=1|rho=0.0": {
+   "N": 2000,
+   "bonferroni": 0.061,
+   "by": 0.061,
+   "holm": 0.061,
+   "mc_se_at_05": 0.004873397172404482,
+   "naive_selected": 0.061,
+   "unadjusted_any": 0.061,
+   "winners_curse_annual_sharpe": 0.039599756035870744
+  },
+  "K=200|rho=0.0": {
+   "N": 2000,
+   "bonferroni": 0.058,
+   "by": 0.01,
+   "holm": 0.058,
+   "mc_se_at_05": 0.004873397172404482,
+   "naive_selected": 1.0,
+   "unadjusted_any": 1.0,
+   "winners_curse_annual_sharpe": 3.451599260288043
+  },
+  "K=200|rho=0.5": {
+   "N": 2000,
+   "bonferroni": 0.03,
+   "by": 0.0075,
+   "holm": 0.03,
+   "mc_se_at_05": 0.004873397172404482,
+   "naive_selected": 0.679,
+   "unadjusted_any": 0.679,
+   "winners_curse_annual_sharpe": 2.4664644607135267
+  },
+  "K=200|rho=0.9": {
+   "N": 2000,
+   "bonferroni": 0.003,
+   "by": 0.0015,
+   "holm": 0.003,
+   "mc_se_at_05": 0.004873397172404482,
+   "naive_selected": 0.2045,
+   "unadjusted_any": 0.2045,
+   "winners_curse_annual_sharpe": 1.1323791467069342
+  },
+  "K=50|rho=0.0": {
+   "N": 2000,
+   "bonferroni": 0.051,
+   "by": 0.01,
+   "holm": 0.051,
+   "mc_se_at_05": 0.004873397172404482,
+   "naive_selected": 0.9275,
+   "romano_wolf": 0.13333333333333333,
+   "romano_wolf_N": 300,
+   "unadjusted_any": 0.9275,
+   "winners_curse_annual_sharpe": 2.9218620044967816
+  },
+  "K=50|rho=0.5": {
+   "N": 2000,
+   "bonferroni": 0.0385,
+   "by": 0.014,
+   "holm": 0.0385,
+   "mc_se_at_05": 0.004873397172404482,
+   "naive_selected": 0.486,
+   "romano_wolf": 0.09666666666666666,
+   "romano_wolf_N": 300,
+   "unadjusted_any": 0.486,
+   "winners_curse_annual_sharpe": 2.071706223703701
+  },
+  "K=50|rho=0.9": {
+   "N": 2000,
+   "bonferroni": 0.0095,
+   "by": 0.0055,
+   "holm": 0.0095,
+   "mc_se_at_05": 0.004873397172404482,
+   "naive_selected": 0.1645,
+   "romano_wolf": 0.11666666666666667,
+   "romano_wolf_N": 300,
+   "unadjusted_any": 0.1645,
+   "winners_curse_annual_sharpe": 0.9367025506618628
+  }
+ },
+ "marginal_test": "D2 EWC nu=15, t_nu",
+ "n": 252,
+ "serial": "AR(1) .3 Gaussian"
+}

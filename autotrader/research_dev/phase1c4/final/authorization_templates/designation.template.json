@@ -1,0 +1,12 @@
+{
+  "schema": "1c4-designation/1",
+  "owner_principal": "OWNER_PRINCIPAL",
+  "owner_name": "Research program owner",
+  "reviewer_principal": "REVIEWER_PRINCIPAL",
+  "reviewer_name": "REVIEWER FULL NAME",
+  "reviewer_github_login": "REVIEWER_GITHUB_LOGIN",
+  "reviewer_key_fingerprint": "SHA256:... (ssh-keygen -l -E sha256 -f reviewer.pub)",
+  "excluded_from_review": ["claude", "codex", "OWNER_PRINCIPAL", "every person or agent who implemented, ran or will run Phase 1C.4"],
+  "scope": "Independent review and seed supply for the Phase 1C.4 D2 confirmation (mean and Sharpe) only",
+  "designated_at": "YYYY-MM-DDTHH:MM:SSZ"
+}

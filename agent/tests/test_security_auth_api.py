@@ -310,6 +310,7 @@ def test_rebound_host_cannot_start_live_runner(
     assert "robinhood" not in api_server._runner_tasks
 
 
+@pytest.mark.usefixtures("legacy_broker_simulation")
 def test_allowed_loopback_host_can_start_live_runner_dev_mode(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

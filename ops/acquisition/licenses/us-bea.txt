@@ -1,0 +1,9 @@
+Provider: U.S. Bureau of Economic Analysis, Data API (https://apps.bea.gov/API/docs/index.htm), NIPA dataset.
+Access: registered 36-character UserID, injected at run time by the service manager; it is never signed, logged or stored.
+BEA responses echo the request including the UserID, so the worker stores only the parsed observations (staged extract).
+Rights: BEA data are U.S. Government works in the public domain. The API terms of service (https://apps.bea.gov/API/_pdf/bea_api_tos.pdf)
+were accepted at registration; their PDF could not be machine-read here, so request-rate obligations follow the
+user guide and the batch keeps a 1-second request interval.
+Permitted use recorded: internal_commercial_research, indefinite retention.
+Attribution: Source: U.S. Bureau of Economic Analysis, NIPA tables, retrieved <date> via the BEA Data API.
+Limits: current vintage values (revised), not real-time vintages; observation dates are period labels, not release times.

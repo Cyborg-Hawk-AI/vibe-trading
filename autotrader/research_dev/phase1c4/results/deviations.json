@@ -1,0 +1,21 @@
+[
+ {
+  "id": 1,
+  "stage": "stage2",
+  "what": "The first Stage 2 launch used 10 workers on 6 physical cores and re-read the D1 critical-value JSON from the slow /mnt/c filesystem for every dataset, inflating CPU per job about 3x. It was stopped after 18/180 chunks (operator kill also ended the runner before 8 completed chunks were written to the ledger). The run resumed with 5 workers, a cached table and continuous per-job admission; the ledger was reconciled from each checkpoint's stored cpu_seconds.",
+  "statistical_effect": "none: datasets, bootstrap indices and every computed value are determined by the registered seeds; caching and scheduling do not change outputs. The 18 earlier chunks are kept and pooled.",
+  "budget_effect": "about 0.05 CPU-hours of avoidable overhead charged to the ledger"
+ },
+ {
+  "id": 2,
+  "stage": "implementation (pre-commit)",
+  "what": "Before the pre-registration commit, tests found (a) last-ulp differences from the frozen 1C.3 code due to summation order, fixed by mirroring the frozen accumulation; (b) floor(0.4*1000^(2/3)) = 39 from floating error, fixed with a 1e-9 guard so the registered nu = 40; (c) a wrong recollected stationary-bootstrap variance weighting, re-derived and numerically verified.",
+  "statistical_effect": "none on registered outcomes: all fixes precede the pre-registration commit 87129e4 and any candidate scoring."
+ },
+ {
+  "id": 3,
+  "stage": "execution order after stage 3",
+  "what": "Measured stage-2 throughput (1.76 CPU-h ledger) left ~1.84 CPU-h below the 3.6 h stop, less than the pre-registered stage-4 bootstrap allocations (~2 h each for mean BC at N=4,000 and Sharpe at N=2,000). Execution order was set to: E3 alpha, E4 selection, stage-5 stress for the non-bootstrap survivors (cheap), then stage 4 in its pre-registered priority order (non-bootstrap N=20,000 first, then the best bootstrap survivor for the mean). Within each stage-4 priority block jobs run chunk-major so a budget stop leaves uniform precision across cells.",
+  "statistical_effect": "none: no criterion, N target, seed or candidate rule changed; unfinished allocations are reported as the remaining experiment."
+ }
+]
